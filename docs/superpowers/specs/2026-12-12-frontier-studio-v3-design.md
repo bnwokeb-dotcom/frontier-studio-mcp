@@ -732,3 +732,56 @@ publish→measure→iterate loop (CTR, retention curves, thumbnail/title
 A/B) that compounds across a series. v3 supports the loop with
 per-film packaging assets and metrics notes; it does not promise
 outcomes.
+
+## 17. Character design system upgrade (audit of Frontier_Studio cast, 2026-12-12)
+
+Audited live: five staged characters (Elias Voss, Daniel Voss, Maya, the
+Boy, the Mother) — descriptor/voice/acting files read, sheet images
+viewed. Verdict: the writing is film-grade (one-to-two-line identity,
+actable behaviour, distinctive voice) and the Gemini-3-Pro-Image sheets
+match their descriptors faithfully under the headless-turnaround law.
+The weakness is depth for series scale:
+
+- Descriptors are single lines (~200 chars); no `biological_markers.json`
+  on any staged character (iris, bone structure, signature marks,
+  build/height) although v1's store already supports it.
+- Sheets are one 3-panel image: no expression range, no profile view,
+  no hands insert (several characters are defined by their hands),
+  no full-body height reference, no cross-character scale calibration.
+- Voice blocks are one line — no pitch/register/pace/accent structure
+  usable for casting or clone reference selection.
+- Approved sheets are overwritten in place; no version history or lock
+  pointer, so identity can silently drift between productions.
+
+Upgrade (Character Bible v2, mandatory for hero cast):
+
+1. **DNA record:** `biological_markers.json` required at register for
+   hero characters — iris hex, bone structure, signature marks,
+   asymmetries, build + height (cm), hair system, skin texture notes.
+   Backfilled from approved sheets and human-confirmed.
+2. **Sheet pack v2** (versioned, never overwritten; `sheets/locked.json`
+   points at the approved version): face identity close-up, expression
+   range strip derived from `acting.md`, full-body front/back/profile
+   with cm ruler, hands insert for signature gestures, wardrobe layers
+   front/back with weathering states. Nano Banana 3 renders with the
+   locked sheet attached as reference for multi-turn consistency;
+   Pro lane for labelled/ruler sheets. Human lock after vision-QC
+   scoring against the descriptor (contradictions listed, not vibes).
+3. **Scale discipline:** per-film height-chart plate (whole cast,
+   measured) generated from packs; `size_ref` enforced in staging and
+   storyboard so relative heights survive every camera setup.
+4. **Wardrobe/prop state ledger:** per-sequence costume state tokens on
+   shots; prop counts and states tracked like geo (the anti-"three
+   falcons, two returned" counting law) and validated by shot table.
+5. **Structured voice block:** register/pitch, pace, accent/dialect,
+   breath/laugh signature, sounding age — feeds Voice Lab §6.6
+   (60s reference selection, audition lines built from acting beats,
+   Gemini replication + VPS lanes, embedding consistency scoring).
+   The five staged characters are the migration test set.
+6. **Creature path:** parent-DNA inheritance, anatomy profile,
+   locomotion rig, collar/harness integration points, ocular spec —
+   silhouette-first elevation sheets before any surface detail, per
+   §16.2 creature law.
+7. **Drift alarms:** face-embedding distance of every new sheet,
+   staging composite, and storyboard panel against the locked pack;
+   breaches flag for human re-lock, never auto-accept.
