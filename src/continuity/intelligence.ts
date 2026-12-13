@@ -7,6 +7,7 @@ import type { BiologicalMarkers } from '../store/asset.js';
 import { ensureDir, readJson, writeJsonAtomic } from '../store/fs.js';
 import type { StudioPaths } from '../store/paths.js';
 import { ingestAndNormalizeAudio } from '../tools/audio.js';
+import { scanDialogueLine } from '../dialogue/scan.js';
 
 export type ContinuationRelation =
   | 'standalone'
@@ -57,6 +58,7 @@ export interface ShotTableRow {
   light_lock: string;
   last_frame: string;
   speaker_id?: string;
+  dialogue_spoken?: string[];
 }
 
 export interface ShotTablePlan {
@@ -225,6 +227,18 @@ export async function validateShotTable(
     for (const trap of traps) {
       if (rowText.includes(trap.toLowerCase())) {
         violations.push(`Shot "${row.shot_id}" triggers direction trap "${trap}" — rewrite using a plain feeling + physical anchor and live idle business.`);
+      }
+    }
+
+    for (const spoken of row.dialogue_spoken ?? []) {
+      const scan = scanDialogueLine(spoken);
+      const killFlags = scan.flags.filter((f) => !f.startsWith('exposition'));
+      if (killFlags.length > 0) {
+        violations.push(`Shot "${row.shot_id}" dialogue fails the no-model-prose kill list (${killFlags.join(', ')}) — rewrite with a tactic and a concrete circumstance: "${spoken}"`);
+      }
+      const expoFlags = scan.flags.filter((f) => f.startsWith('exposition'));
+      if (expoFlags.length > 0) {
+        warnings.push(`Shot "${row.shot_id}" dialogue recites shared history (${expoFlags.join(', ')}) — intimates do not narrate what they lived.`);
       }
     }
 
@@ -527,6 +541,9 @@ export async function enrollCharacterVoice(
   voice_sample_path?: string;
   profile: CharacterVoiceProfile;
 }> {
+  if (input.clone_remote && process.env.STUDIO_LIVE !== '1') {
+    throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable remote voice cloning');
+  }
   const charDir = paths.assetDir(input.film_id, 'characters', input.character_id);
   try {
     await readFile(`${charDir}/descriptor.md`, 'utf8');
