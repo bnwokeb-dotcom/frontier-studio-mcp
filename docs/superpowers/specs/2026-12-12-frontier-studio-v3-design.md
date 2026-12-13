@@ -633,3 +633,102 @@ endpoints (session-cookie calls copied from the web app). They are
 unstable, unsupported, and account-threatening; research-probing them
 does not change that verdict. If Google ships a public Flow API, it is
 added as a third lane behind the same contract.
+
+## 16. Accepted niche, style bible, and highest-quality pipeline
+
+Evidence (2026-12-12): the MCP repo's research bibles
+(`docs/research/dark_mythological_master_bible.md`,
+`youtube_viral_screenplay_playbook.md`, built from a live YouTube audit
+of 10M–102M-view AI films) and the staged productions in
+`C:\Users\hp\Documents\PROJECTS\Frontier_Studio` (`film_last_deal`,
+`film_paper_boats` — locked descriptors, geo-blocks, sheets/plates,
+shots, ledger).
+
+### 16.1 The accepted niche
+
+**Photorealistic Dark Mythological Procedural Thriller** ("The Forbidden
+World" / *The Black Accord* universe) for 16–20 minute YouTube flagships
+plus 3–5 feeder 9:16 Shorts per film. DNA: human caught inside a
+dangerous nonhuman civilization governed by hidden enforceable rules
+(Institution · Treaty · Enforcement · Biology · Resource · Jurisdiction
+· Leverage · Price). Creature = click, civilization = immersion, rules =
+suspense, exploiting the rules = payoff. Flagship pilots already
+scored in-repo: *THE BLACK ACCORD* (9.4/10), *THE GOD THAT ASKED TO DIE*
+(9.2), *THE PRISONER'S FOREST* (8.8).
+
+The two Frontier_Studio films are the pipeline's proof profiles in the
+same craft DNA — photoreal cinematic realism, motivated light, locked
+geography: *The Last Deal* (noir drama, tungsten key vs cold blue fill,
+35mm language) and *Paper Boats* (warm-memory two-look drama). v3 ships
+style profiles, not one fixed look: `dark_mythic_flagship` (default for
+the accepted niche), `noir_drama`, `warm_memory` — each a locked style
+asset with palette, light law, lens set, and prompt hygiene rules.
+
+### 16.2 Optical and lighting law (anti-slop)
+
+- *Sicario × Dune* law: overcast chalk daylight / directional stone
+  skylight (5600K) carving silhouettes against ink alcoves, ~8:1
+  contrast — but shadows stay legible at 150px mobile size (no crushed
+  near-black mud; luminance floor checked on plates).
+- Locked palette: Obsidian Slate `#0D0F12`, Weathered Limestone
+  `#9B978C`, Oxidized Bronze `#8C6B3F`, Parchment/Bone `#D6CEBE`, one
+  anomaly accent ≤5% of frame. No teal-orange mud, no neon fog soup.
+- Prompt hygiene: clean sensor language ("35mm anamorphic capture, raw
+  limestone porosity, damp textures, skin pores, zero cross-hatching");
+  banned-token list (`8K masterpiece Unreal glowing runes`) enforced at
+  prompt compile — these tokens cause texture artifacts under motion.
+- Lenses by job: 24mm geography/scale, 35mm interiors, 50mm procedure,
+  85mm pressure (eyes, hands, seals, contact).
+- Creature law: functional anatomy (asymmetric scarring, osteoderms
+  parting around hardware), recessed corneal-lens eyes reflecting sky
+  (never LED glow), moisture/subsurface discipline, weight-shift
+  locomotion, zero cartoon roars — calm administrative baritone.
+
+### 16.3 Multishot grammar (edited, never one prompt)
+
+- One physical mechanical action per clip, 3–5s, real-time speed.
+  Slow-motion brawls banned (interpolation smearing).
+- Coverage pattern per beat: Wide geography (24mm positions/blockade)
+  → Medium procedure (50mm latch/parry/handle trajectory) → Close
+  contact (85mm impact + displacement) → Reaction (involuntary recoil).
+- Stillness is the shock tool: 0.8s held eye reaction, vacuum-silence
+  drops, 35Hz sub resonance — not slow motion.
+- Google-documented consistency practice adopted mechanically:
+  character description block copied **verbatim unchanged** into every
+  prompt (our descriptors are files — compile enforces this), same
+  `seed` per sequence, image-to-video prompts describe **motion only**
+  (camera + subject + environment animation) because the locked
+  first frame already carries subject/scene/light, dialogue written
+  with a colon and no quotation marks, each short clip = single scene.
+
+### 16.4 Retention and packaging law (the millions-of-views half)
+
+Quality gets watched; packaging gets clicked. Both are engineered:
+
+- 70/30 action-to-dialogue; 0:00–0:30 cold open in 5 micro-beats
+  (impossible image → operational context → violated expectation →
+  weaponized line → irreversible action; zero logos/narrator).
+- 18-minute pressure map (geography → first rule → title event →
+  conflict → objective flip → constrained operation → unavoidable
+  price → recontextualizing leverage → larger surviving world).
+- Title law: recognizable human + extraordinary encounter + impossible
+  outcome, zero invented lore words. Thumbnail law: dedicated 16:9
+  shoot (never a grabbed 2.39:1 frame), max 2 subjects, ≥50%
+  figure-ground luminance delta, one saturated contradiction object,
+  zero reaction faces/arrows/collage, story in left 75%/upper 80%
+  (timestamp-safe), passes the 150px test.
+- Anti-slop QC checklist as measurable gates: contact physics per clip,
+  counting/continuity math ledger (props, cast, chains — the
+  "three falcons" failure class), voice-language lock per character,
+  texture artifact scan, upscale check. Comments on rival channels are
+  the test suite: every recurring complaint becomes a shot-table rule.
+- Series compounding: flagship universe with surviving world state,
+  feeder Shorts cut natively 9:16 from beats designed for vertical,
+  MULTISUB localization from aligned transcripts.
+
+Honesty clause: no pipeline guarantees views. This pipeline maximizes
+hit probability — engineered hooks, retention beats, packaging, and a
+publish→measure→iterate loop (CTR, retention curves, thumbnail/title
+A/B) that compounds across a series. v3 supports the loop with
+per-film packaging assets and metrics notes; it does not promise
+outcomes.
