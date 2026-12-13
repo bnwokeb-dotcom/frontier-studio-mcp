@@ -1,0 +1,464 @@
+# Frontier Studio v3 — Production-Ready Design
+
+Status: approved direction (operator, 2026-12-12), pending spec review
+Date: 2026-12-12
+Supersedes: `frontier-studio-mcp` (v1, this repo) as the production target;
+`frontier-studio-v2` as the architectural base. Both remain as reference
+implementations until v3 reaches parity.
+
+## 1. Context and evidence
+
+Two existing implementations were audited on 2026-12-12:
+
+- `frontier-studio-mcp` (this repo): 48 source files, 53 tools, 9 MCP
+  prompts, 383 tests passing / 2 skipped (live paid smokes). Contains the
+  only working voice-casting, character-sheet generation, storyboard,
+  staging, soundstage, grading, lipsync, and multi-track OTIO departments.
+  Carries bloat (vendored clones, SaaS stubs), an unauthenticated HTTP
+  surface, a dirty working tree, and no world-bible entity.
+- `frontier-studio-v2`: 13 source files, 18 tools, 9 tests passing against
+  real FFmpeg media. Clean single-service core, pluggable video-lane
+  contract (local / Vultr / BYOM custom / import), zero-config defaults,
+  token-gated loopback UI. Missing voice, sheets generation, storyboard,
+  soundstage, grade, and continuity law entirely.
+
+External research performed 2026-12-12 (GitHub API and Google Cloud docs
+fetched directly; web search was unavailable):
+
+- Voice engines, licenses verified live: F5-TTS (MIT), CosyVoice
+  (Apache-2.0), Chatterbox (MIT), GPT-SoVITS (MIT, few-shot fine-tune),
+  VoxCPM / Qwen3-TTS / OmniVoice / Kokoro (Apache-2.0), WhisperX (BSD-2),
+  Demucs (MIT). Coqui XTTS rejected as default (repository stale since
+  2024, restrictive model terms). IndexTTS and Fish-Speech rejected until
+  license is verifiable (`NOASSERTION`).
+- Google Cloud surface verified in official docs: Vertex AI hosts Veo 3.1
+  (video with audio), Imagen / Nano Banana image models, Gemini-TTS
+  (style-steerable, multi-speaker), Chirp 3 HD stock voices, Chirp 3
+  Instant Custom Voice (consent recording + ≤10s reference audio →
+  voice cloning key via `generateVoiceCloningKey`; Google now directs new
+  users to Gemini voice replication), Speech-to-Text, Cloud Storage,
+  Secret Manager, Cloud Tasks, Cloud Run / GPU Compute Engine.
+- Comparable open-source production MCPs (`film-engine`,
+  `storyboard-viewer`, Seedance camera-control library) are MIT-licensed
+  but young and unproven (1–484 stars). Borrow concepts and data;
+  adopt no codebase wholesale.
+- TopView MCP: hosted remote service, token-gated, MCP workflows excluded
+  on the Unlimited plan (per local recon notes in `.mcp.json`). Decision:
+  clean-room build. No reverse-engineering or cloning of TopView's closed
+  backend, no circumvention of its plan gate. If a legitimate paid TopView
+  token is ever held, it may be added as a BYOM lane through its public
+  interface only.
+
+## 2. Goals
+
+1. One production suite that takes a film from world bible to a
+   Resolve-ready export: worldbuilding, character and location bibles,
+   generated sheets/plates, storyboard and staging, validated shot table,
+   locked character voices built from voice samples, dialogue production,
+   soundstage, video lanes, QC, assembly, grade, multi-track export,
+   publishing cuts.
+2. Production quality by law, not by prompt hope: completeness gates,
+   verbatim geo-locks, locked voices, ledger money truth, signal QC,
+   loudness standards, human approval gates at casting and sheet lock.
+3. Quality code: strict TypeScript, single service core, lanes behind
+   interfaces, TDD (red-green-refactor), no placeholder or unwired
+   features presented as working, pinned dependencies, adversarial
+   verification before any "done" claim.
+
+## 3. Non-goals
+
+- No general-purpose video hosting, billing, or multi-tenant SaaS.
+- No cloning of any real person's voice without a stored consent artifact.
+- No dependence on a single provider: every paid capability sits behind a
+  lane interface with at least two implementations or an import fallback.
+- No vendor model code vendored into this repository. Python voice
+  engines run as sidecars (VPS or cloud GPU), called over a small HTTP
+  contract.
+
+## 4. Governing principles (best practices)
+
+1. **Laws over prompts.** Identity, geography, voice, and budget are
+   enforced by the store and refused at write time, not requested in
+   prompt text.
+2. **Plain files, verifiable truth.** The studio is a directory tree of
+   JSON + Markdown + media with SHA-256 manifests. No database required
+   to audit or migrate a production.
+3. **Lanes behind interfaces.** Video, voice, image, and transcription
+   providers implement one contract each (`verifyModel`, `estimatePrice`,
+   `submit`, `status`, `result`). Adding a provider never touches the core.
+4. **No fake completions.** Every artifact is probed (ffprobe, magic
+   bytes, loudness scan, duration) before it is recorded as kept.
+5. **Money truth.** Paid lanes reserve → reconcile to actual cost →
+   refund dead jobs exactly once. Ledger is append-only JSONL.
+6. **Consent first for voices.** A voice clone exists only with a stored
+   consent artifact (verbatim script recording where the provider
+   requires it, plus a production consent note). Auditions are generated
+   and human-picked; the pick is locked, not guessed.
+7. **Human gates where taste lives.** Sheet lock, voice casting, take
+   selection. The machine proposes and proves; a human approves identity.
+8. **Honest capability labels.** Signal QC is not visual QC. Muxing a
+   dialogue stem onto a clip is not generative lipsync. Dead or unwired
+   paths are disclosed in tool output, never hidden.
+9. **Safe by default.** Loopback-only UI, token required for any remote
+   surface, secrets via environment/Secret Manager only, Docker publishes
+   on loopback only.
+10. **Evidence before claims.** Tests, builds, and live-smoke transcripts
+    are run and shown. "Production-ready" is a test report, not an adjective.
+
+## 5. Architecture
+
+```
+                ┌─────────────────────────────┐
+  MCP clients ─▶│  Frontier Studio v3 (TS)     │
+  (Codex/Claude)│  stdio primary, HTTP loopback│
+  Browser UI ──▶│  service core + tool surface │
+                └──────┬───────────────┬──────┘
+              lane     │               │ lane contracts
+              contracts│               │
+        ┌──────────────▼──┐   ┌────────▼───────────────┐
+        │ Google Cloud    │   │ VPS sidecars (Python)  │
+        │ Vertex: Veo,    │   │ F5-TTS / CosyVoice /   │
+        │ Imagen, Gemini- │   │ Chatterbox / Kokoro,   │
+        │ TTS+replication,│   │ WhisperX, Demucs       │
+        │ Chirp HD, STT   │   │ (HTTP, pinned versions)│
+        │ GCS, Secret Mgr │   └────────────────────────┘
+        └─────────────────┘
+  Also: Vultr H3 lane, BYOM custom lane, Gemini image lane,
+  ElevenLabs lane, Chrome bridge (optional, isolated), FFmpeg local.
+```
+
+Repository layout (v3, new directory `frontier-studio-v3`):
+
+```
+src/config.ts        env loading, zero-config local defaults
+src/service.ts       core: registry, ledger, shot/asset law (v2 pattern)
+src/store/           film/asset/shot/sequence/world stores (ported laws)
+src/media.ts         ffprobe/ffmpeg: probe, QC, tail frame, grade, loudnorm
+src/prompt.ts        lane-neutral prompt composition
+src/lanes/video/     local, vultr, google-veo, custom(byom), vertex
+src/lanes/voice/     google(chirp/gemini), elevenlabs, vps-sidecar, kokoro, import
+src/lanes/image/     google-imagen, gemini, bridge-prompt-only
+src/lanes/transcribe/ google-stt, whisperx-sidecar
+src/voice/enroll.ts  sample intake, cleanup, segment pick, consent, profile
+src/voice/audition.ts fixed casting lines, lane fan-out, scoring files
+src/tools/           MCP surface grouped by department
+src/prompts/         director/cinematographer/soundstage prompt workflows
+src/http.ts          loopback UI + token-gated REST/MCP HTTP
+web/                 operator UI: bibles, sheets, storyboard, casting, takes
+voice-sidecar/       Python service (pinned): TTS engines + WhisperX endpoints
+test/                node:test + vitest suites, fixtures, no network spend
+docs/                directing guide, lane contracts, license register
+```
+
+## 6. Domain specifications
+
+### 6.1 World bible (new in v3 — absent from both predecessors)
+
+Asset kind `world` plus per-film `world/` bible: premise and rules,
+timeline/history, geography hierarchy (world → region → location),
+factions and cultures, technology/magic constraints, visual style bible
+(palette, stock, lens family), naming and language conventions, continuity
+notes. Shots and locations reference the world; prompt composition pulls
+style-bible clauses automatically. `universe_links` from v1 becomes real
+cross-film linking with existence checks. The bible is a locked,
+versioned document: edits create a new version, shots record which
+version they were built against.
+
+### 6.2 Character bible and sheets
+
+Completeness law (ported from v1, proven): a character asset requires
+`descriptor.md`, `voice.md`, `acting.md`; `biological_markers.json`
+(iris hex, bone structure, signature marks, ancestry, locomotion,
+surface) and optional `parent_dna.txt` inheritance for creatures and
+variants. Wardrobe/prop references attach as files.
+
+Sheet generation produces the locked identity artifact:
+`sheet.png` turnaround (humanoid headless 3-panel law; creature
+orthographic elevation law) via image lanes (Google Imagen, Gemini, or
+bridge prompt-only for $0 Flow generation). Generated sheets are
+candidates — versioned, human-approved, then locked. `keyframe_build`
+does the same for location plates with a mandatory light statement.
+`staging_build` composites characters onto plates from real sheet/plate
+pixels before any video spend (strict-staging gate). Identity QC:
+face-embedding self-consistency score recorded per sheet version once
+the embedding sidecar endpoint exists; until then, dimensions + human
+approval are the gate, honestly labelled.
+
+### 6.3 Location bible and geo-lock
+
+`geo_block.md` per location: landmarks, frame sides, camera side, 180°
+axis. `sequence_lock_geo` freezes one block per sequence; every shot in
+the sequence must carry it verbatim or creation/update refuses
+(ported v1 law with tests). Director's-desk staging compiles marks and
+camera positions into a geo draft and validates axis preservation.
+
+### 6.4 Storyboard studio
+
+`storyboard_build`: pixel-anchored 2×2 / 2×3 / 2×4 contact sheets from
+locked sheets, plates, and geo; optional panel slicing into per-shot
+frames. Panels can seed first frames (strict staging). UI storyboard
+pane shows panels beside the shot table; approving a panel marks the
+shot staged. An animatic assembly (panels + shot durations + temp
+dialogue) is produced by the existing assemble path for timing review
+before any paid render.
+
+### 6.5 Shot table and continuity
+
+Shot record: action (picture beat), verbatim geo, refs, structured
+camera block (lens enum, rig, movement, framing, eyeline, depth of
+field), cinematics block (film stock, lens glass, lighting setup,
+color temperature, atmosphere enums), aspect ratio, continuity type,
+chain-from, audio block, duration, takes with verdicts.
+`shot_table_validate` lints the whole table (blank cells, placeholder
+sentinels, axis breaks, unregistered refs, unlocked voices).
+`sequence_state_plan` / `sequence_take_record` track frame-to-frame
+state and chain depth with forced re-anchor on long chains.
+
+### 6.6 Voice Lab — samples, casting, consistency (flagship)
+
+Best-practice pipeline, engine-agnostic:
+
+1. **Enroll** (`voice_sample_enroll`): ingest a recording →
+   normalize 48kHz mono PCM → trim silence → loudness normalize →
+   noise/clipping/SNR measurements → transcribe + word-align
+   (WhisperX sidecar or Google STT) → select the best expressive
+   reference segment (duration target per lane; Google ICV wants
+   ≤10s as close to 10s as possible, natural pauses, minimal noise,
+   same room for consent and reference) → store `voice_sample.wav`,
+   `voice_sample_transcript.md`, measurements in `voice_profile.json`.
+2. **Consent**: where a provider requires it (Google: verbatim consent
+   statement recording, exact script per locale), the enroll flow
+   records and stores it as a gating artifact. No consent artifact →
+   no clone minting, on any lane. Internal voices generated by TTS
+   engines record synthetic-origin consent notes instead.
+3. **Mint keys per lane**: Google cloning key / Gemini replication
+   reference, ElevenLabs cloned `voice_id`, F5-TTS/CosyVoice reference
+   clip paths. All keys live in the profile; the secret key material
+   follows provider rules (Google keys are client-side per request).
+4. **Audition** (`voice_audition_render`): a fixed casting script
+   (neutral, emotional, low-volume, character-signature lines) rendered
+   through every configured lane into an `auditions/` folder. A human
+   picks; the pick locks `voice_provider` + `voice_id` on the character.
+5. **Render** (`dialogue_render`): per-line routing from the locked
+   profile; SSML/pause control where supported; output 48kHz WAV stems,
+   loudness-verified, silence-trimmed. `dialogue_import` accepts human
+   or external-AI takes with the same verification (non-silent, −75dB
+   floor check, normalization).
+6. **Consistency QC** (`speaker_consistency_score`): speaker-embedding
+   cosine distance of each rendered stem against the enrolled reference,
+   recorded on the take. Drift beyond the production threshold flags
+   the take for re-render. Thresholds are measured on the benchmark
+   set (Phase 2), not invented.
+7. **Acoustic treatment** (`acoustic_match`): convolution with room
+   impulse profiles per location, −14 LUFS dialogue target, so the
+   same voice stays intelligible in every space.
+8. **Cast law**: dialogue lines carry `voice_ref`; render refuses a
+   line whose voice is not a registered, locked character.
+
+Voice lanes: `google` (Gemini-TTS replication / Chirp HD stock voices /
+legacy ICV keys), `elevenlabs`, `vps` (F5-TTS default candidate,
+CosyVoice/Chatterbox benchmarked behind the same HTTP contract),
+`kokoro` (fast CPU stock voices for scratch/animatic), `import`.
+
+### 6.7 Video lanes
+
+`local` (FFmpeg plate animation, $0 previs — always works), `vultr`
+(MiniMax H3, tiered pricing, tail-frame chaining, repair extend/restyle),
+`google-veo` (Vertex Veo, first/last frame where supported — premium
+hero lane, native audio never trusted for dialogue identity),
+`custom` BYOM (any provider implementing the four-call contract),
+`vertex` (retained from v1 where viable), `import` ($0 external takes:
+Flow/Veo/Kling/local, probed + QC + tail frame). Paid-lane gate order:
+model verify → API key → `STUDIO_LIVE=1` → budget → first-frame plate →
+submit/reserve → poll → download/probe/QC → reconcile. Retention
+warnings when provider content is about to expire.
+
+### 6.8 Soundstage
+
+`dialogue_render` / `dialogue_import`, `acoustic_match`,
+`soundscape_build` (procedural beds or looped source), SFX library with
+license provenance per file (CC0/public-domain only by default; live API
+fetches record source license), `score_arrange_dynamic` (multi-state
+stems, −23 LUFS EBU R128 master), music-bridge prompts for external
+music generation. All stems 48kHz; masters 24-bit WAV, delivery copies
+16-bit/AAC as required.
+
+### 6.9 Editorial, QC, finishing, export
+
+- `film_assemble`: per-shot stems (video + A1 dialogue + A2 soundscape/
+  SFX + A3 score), loudnorm to the production's loudness target
+  (configurable: −23 LUFS broadcast / −14 LUFS streaming), true-peak
+  ceiling −1 dBTP.
+- `film_grade`: stock emulation, grain, era, aspect masking (ported v1;
+  v2's unused `gradeVideo` lesson — every helper gets a tool and a test).
+- `shot_lipsync`: dialogue stem mux onto rendered shots, honestly
+  labelled as mux, not generative lip movement.
+- `qc_vision_audit`: ffprobe + blackdetect/freezedetect + loudness scan.
+  Labelled signal QC; visual-performance judgement remains human review
+  in the UI take-picker.
+- `film_export_xml`: FCPXML 1.10 (V1+A1+A2+A3) + OTIO + CMX3600 EDL with
+  absolute `file:///` URIs for DaVinci Resolve.
+- `film_publish` + clipping: captioned 9:16 verticals, hook cards,
+  loudness-safe masters, WebVTT/SRT sidecars from WhisperX alignment.
+- Captions are produced from aligned transcripts, verified against
+  stem duration. Accessibility is a QC line item, not an afterthought.
+
+### 6.10 Data layout and integrity
+
+```
+STUDIO_ROOT/studio.json
+films/<film_id>/
+  film.json  world/ (bible versions)  ledger.jsonl  jobs.json
+  assets/characters/<id>/  descriptor.md voice.md acting.md
+        biological_markers.json parent_dna.txt voice_sample.wav
+        voice_profile.json consent/ sheet.png auditions/
+  assets/locations/<id>/   descriptor.md geo_block.md plate.png ir/
+  assets/props|styles/<id>/ descriptor.md image.png
+  generated/  audio/ (stems, soundscape, score_master.wav)
+  shots/<shot_id>.json  renders/<job_id>/  timelines/  storyboards/
+```
+
+Atomic writes (temp + rename), path-traversal-safe IDs, SHA-256 manifest
+per film for archival verification, 3-2-1 backup guidance in docs
+(3 copies, 2 media, 1 off-site — GCS archive class recommended).
+
+## 7. Provider matrix and cost control
+
+Defaults must work with zero configuration and zero spend (local lane,
+prompt-only image mode, import). Paid lanes refuse before spend unless
+key + `STUDIO_LIVE=1` + film budget all pass. Per-1M-character / per-second
+pricing is read from each lane's own price table and recorded in the
+ledger with estimated-vs-actual reconciliation. Google Cloud spend is
+additionally bounded by project budgets/alerts (operator-side), Vertex
+quotas reviewed per region at setup (doctor reports region + model
+availability).
+
+| Capability | Default ($0) | Primary paid | Alternatives |
+|---|---|---|---|
+| Video | local previs, import | Vultr H3 | Google Veo, BYOM custom, Vertex |
+| Image (sheets/plates/storyboard) | prompt-only + bridge | Google Imagen/Gemini | ElevenLabs n/a; Gemini lane |
+| Voice clone | VPS sidecar (F5-TTS) | Google replication, ElevenLabs | CosyVoice, Chatterbox, GPT-SoVITS fine-tune |
+| Stock TTS | Kokoro (VPS CPU) | Google Chirp HD / Gemini-TTS | ElevenLabs stock |
+| Transcription | WhisperX (VPS) | Google STT | — |
+
+## 8. Security and operations
+
+- UI binds loopback only; any HTTP exposure requires `STUDIO_HTTP_TOKEN`
+  (Bearer) or an authenticated proxy. CORS denied by default. Docker
+  Compose publishes loopback only. The v1 unauthenticated-SSE posture is
+  explicitly not carried forward.
+- Secrets: `.env` locally (gitignored), Google Secret Manager in cloud
+  deployments. `doctor` reports presence, never values.
+- VPS sidecars bind loopback or a private network/VPN only; access via
+  SSH keys, firewall default-deny. Sidecar HTTP contract carries a shared
+  token and no public ingress.
+- Chrome bridge, if retained, is an optional isolated lane process —
+  never a core dependency (v2 lesson).
+- Supply chain: direct dependencies only where possible, lockfile
+  committed, licenses registered in `docs/LICENSES.md` (SBOM-lite),
+  Python sidecar deps pinned in `voice-sidecar/requirements.txt` with
+  matching licenses (MIT/Apache/BSD only by default).
+
+## 9. Licensing, consent, and provenance
+
+- Code default: MIT (v1/v2). Sidecar engines restricted to
+  MIT/Apache-2.0/BSD unless the operator explicitly approves another
+  license per engine, recorded in the license register.
+- Voice consent artifacts are production records: who consented, when,
+  verbatim script version, scope of use. Real-person cloning without one
+  is refused by `voice_sample_enroll`.
+- SFX/music assets carry per-file provenance (source, license, date).
+- Outputs embed provenance metadata where the toolchain supports it
+  (file metadata fields; C2PA where a lane provides it), and the studio
+  manifest records generator lane + model + prompt hash per artifact —
+  an audit trail from export back to bible version.
+
+## 10. Quality gates (definition of production-ready)
+
+Per phase, all must pass before moving on:
+
+1. `npm run build` clean under strict TypeScript.
+2. Full test suite green (v1's 383-test discipline carried over;
+   fixtures only, zero network spend; live smokes opt-in via
+   `STUDIO_LIVE=1` + keys, self-skipping otherwise).
+3. New features ship with tests written first (red → green → refactor).
+4. No dead code: every exported helper is reachable from a tool or a
+   tested path (the v2 `gradeVideo` rule).
+5. `studio_doctor` reports per-lane readiness truthfully (ffmpeg,
+   ffprobe, keys, sidecar health, model catalog verification).
+6. Adversarial verification pass (independent critic / gauntlet) on
+   money, geo-lock, voice-lock, and path-safety laws before Phase 6.
+7. README + directing guide describe only wired capabilities.
+
+## 11. Build phases and acceptance criteria
+
+- **Phase 0 — Foundation.** Commit v1's dirty tree as the reference
+  archive. Create `frontier-studio-v3` from the v2 core (git-init,
+  strict TS, node:test). Acceptance: v2's 9 tests pass in v3; layout
+  per §5.
+- **Phase 1 — Core law.** Port v1 asset/shot/sequence stores, geo-lock,
+  cinematics enums, budget ledger, and their tests. Acceptance:
+  completeness refusals, verbatim geo, ledger reserve/reconcile/refund
+  all test-proven in v3.
+- **Phase 2 — Voice Lab + Google lanes.** Enroll pipeline (ffmpeg +
+  WhisperX sidecar on operator VPS or local), consent artifacts,
+  audition rendering, Google voice lane (replication/Chirp), ElevenLabs
+  lane, Kokoro scratch lane. Benchmark F5-TTS vs CosyVoice vs
+  Chatterbox on the fixed audition set; default is whichever passes
+  consistency + intelligibility measurements. Acceptance: one character
+  enrolled from a 10s-class sample, audition picked, dialogue rendered
+  through two lanes, consistency scores recorded.
+- **Phase 3 — Image departments.** Sheets, keyframes, staging,
+  storyboard via Google image lane + prompt-only mode; storyboard UI
+  pane. Acceptance: a sequence boarded from locked assets with zero
+  paid calls in prompt-only mode, and with Imagen in paid mode.
+- **Phase 4 — Editorial completion.** Assemble with stems, grade,
+  lipsync-mux, OTIO 3-stem export, publish/clipping, captions.
+  Acceptance: Resolve-importable timeline from a fully local + import
+  production at $0 spend.
+- **Phase 5 — World bible + validation.** World asset kind, versioned
+  bible, shot-table validation, director's desk. Acceptance: world
+  clauses visibly compose into render prompts; invalid tables refuse.
+- **Phase 6 — Hardening.** Security pass, license register, Docker
+  loopback, gauntlet verification, docs. Acceptance: §10 gates all
+  green; a full end-to-end film produced bible→export as the
+  reference proof.
+
+## 12. Risks and mitigations
+
+- **Veo cost and voice drift** → Veo is an opt-in premium lane; dialogue
+  identity always from locked stems, never native model audio.
+- **Local cloning quality variance** → benchmark gate in Phase 2 before
+  any engine becomes default; lanes are swappable by design.
+- **Provider churn** (model names, endpoints, quotas) → pinned model IDs
+  in lane config, `verifyModel` at doctor/submit, fixtures for contract
+  tests.
+- **VPS capacity unknown** (CPU-only vs GPU) → sidecar contract is
+  transport-agnostic; Kokoro/WhisperX run on CPU, heavy cloning can
+  burst to a Google GPU VM behind the same endpoint. Operator to
+  confirm VPS spec during Phase 2.
+- **License drift in model ecosystems** → license register reviewed at
+  each phase gate; non-permissive engines stay out by default.
+
+## 13. Decision log
+
+- Build v3 (v2 core + v1 departments), not in-place v1 upgrade and not
+  adoption of `film-engine`. Rationale: v1 has the departments but also
+  the bloat and unsafe HTTP posture; v2 has the architecture but not the
+  departments; `film-engine` is unproven.
+- Google Cloud-first hosted lanes (Vertex Veo/Imagen, Gemini/Chirp
+  voices, STT, GCS) with Vultr/BYOM retained — operator decision,
+  2026-12-12. VPS hosts OSS voice sidecars — operator decision.
+- TopView: clean-room, no clone (see §1).
+- Voice cloning legality: consent artifact is a hard gate, following
+  Google's own consent-statement requirement as the floor for all lanes.
+
+## 14. Open operator inputs (defaults chosen so planning proceeds)
+
+1. VPS specification (GPU/VRAM or CPU/RAM/disk/OS) — settles sidecar
+   placement in Phase 2; default assumption until answered: CPU-capable,
+   GPU cloning bursts to cloud.
+2. Google Cloud project, region, and billing alerts — settles Vertex
+   quota checks in `doctor`; default: `us-central1` or operator region.
+3. Hero-character voice strategy: zero-shot lane clone vs GPT-SoVITS
+   fine-tune — decided by Phase 2 benchmark measurements, per character.
