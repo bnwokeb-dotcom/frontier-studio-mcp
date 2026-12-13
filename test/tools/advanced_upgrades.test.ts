@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -9,6 +9,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../../src/server.js';
 import { GeminiLane } from '../../src/lanes/gemini.js';
 import { getSharedBridgeQueue } from '../../src/bridge/web_bridge_server.js';
+import { filmShow, patchFilmMeta } from '../../src/store/film.js';
+import { studioPaths } from '../../src/store/paths.js';
+import { REAL_PNG_BYTES } from '../fixtures/real_png.js';
 
 const execFile = promisify(execFileCb);
 
@@ -42,6 +45,64 @@ describe('Advanced Production Pipeline Upgrades', () => {
     vi.restoreAllMocks();
     await Promise.all([client.close(), server.close()]);
     await rm(root, { recursive: true, force: true });
+  });
+
+  it('prevents concurrent staging requests from exceeding the film budget', async () => {
+    await patchFilmMeta(studioPaths(root), 'film_adv', meta => ({ ...meta, budgetUsd: 0.2 }));
+    await client.callTool({ name: 'asset_register', arguments: { kind: 'location', asset_id: 'loc_vault', descriptor: 'Vault', geo_block: 'Vault' } });
+    for (const id of ['char_first', 'char_second']) {
+      await client.callTool({ name: 'asset_register', arguments: { kind: 'character', asset_id: id, descriptor: 'A figure', voice: 'Low', acting: 'Still' } });
+    }
+    vi.spyOn(GeminiLane.prototype, 'price').mockReturnValue(0.15);
+    const submit = vi.spyOn(GeminiLane.prototype, 'submit').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      return { interactionId: 'stage-test' };
+    });
+    vi.spyOn(GeminiLane.prototype, 'result').mockResolvedValue({
+      data: Buffer.from('image'), mimeType: 'image/png', interactionId: 'stage-test', priceUsd: 0.15,
+    });
+    const stage = () => client.callTool({ name: 'staging_build', arguments: {
+      char_a_id: 'char_first', char_b_id: 'char_second', location_id: 'loc_vault',
+      light_statement: 'daylight', staging_layout: 'a_left_b_right', scene_action: 'They wait.',
+    } });
+    const results = await Promise.all([stage(), stage()]);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(results.filter(result => result.isError)).toHaveLength(1);
+  });
+
+  it('refuses paid staging when STUDIO_LIVE is disabled', async () => {
+    await client.callTool({ name: 'asset_register', arguments: { kind: 'location', asset_id: 'loc_vault', descriptor: 'Vault', geo_block: 'Vault' } });
+    for (const id of ['char_first', 'char_second']) {
+      await client.callTool({ name: 'asset_register', arguments: { kind: 'character', asset_id: id, descriptor: 'A figure', voice: 'Low', acting: 'Still' } });
+    }
+    vi.stubEnv('STUDIO_LIVE', '0');
+    const submit = vi.spyOn(GeminiLane.prototype, 'submit').mockRejectedValue(new Error('unexpected provider call'));
+    const result = await client.callTool({ name: 'staging_build', arguments: {
+      char_a_id: 'char_first', char_b_id: 'char_second', location_id: 'loc_vault',
+      light_statement: 'daylight', staging_layout: 'a_left_b_right', scene_action: 'They wait.', mode: 'gemini',
+    } });
+    expect(result.isError).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('records a staging charge when saving the generated image fails', async () => {
+    await client.callTool({ name: 'asset_register', arguments: { kind: 'location', asset_id: 'loc_vault', descriptor: 'Vault', geo_block: 'Vault' } });
+    for (const id of ['char_first', 'char_second']) {
+      await client.callTool({ name: 'asset_register', arguments: { kind: 'character', asset_id: id, descriptor: 'A figure', voice: 'Low', acting: 'Still' } });
+    }
+    vi.spyOn(Date, 'now').mockReturnValue(123456);
+    const paths = studioPaths(root);
+    await mkdir(join(paths.filmDir('film_adv'), 'generated', 'staging_char_first_char_second_123456.png'), { recursive: true });
+    vi.spyOn(GeminiLane.prototype, 'submit').mockResolvedValue({ interactionId: 'stage-test' });
+    vi.spyOn(GeminiLane.prototype, 'result').mockResolvedValue({ data: Buffer.from('image'), mimeType: 'image/png', interactionId: 'stage-test', priceUsd: 0.15 });
+    const result = await client.callTool({ name: 'staging_build', arguments: {
+      char_a_id: 'char_first', char_b_id: 'char_second', location_id: 'loc_vault',
+      light_statement: 'daylight', staging_layout: 'a_left_b_right', scene_action: 'They wait.',
+    } });
+    expect(result.isError).toBe(true);
+    expect((await filmShow(paths, 'film_adv')).spentUsd).toBeCloseTo(0.15);
+    const entry = JSON.parse((await readFile(paths.ledgerPath('film_adv'), 'utf8')).trim());
+    expect(entry).toMatchObject({ tool: 'staging_build', cost_usd: 0.15, artifact_path: '' });
   });
 
   it('registers creature anatomy markers and passes actual sheet.png + plate.png pixels into staging_build & storyboard_build', async () => {
@@ -84,7 +145,7 @@ describe('Advanced Production Pipeline Upgrades', () => {
     });
 
     await mkdir(join(root, 'films', 'film_adv', 'refs'), { recursive: true });
-    const fakePng = Buffer.from('\x89PNG\r\n\x1a\nfake-pixel-ref-payload-0123456789');
+    const fakePng = REAL_PNG_BYTES;
     await writeFile(join(root, 'films', 'film_adv', 'refs', 'notary.png'), fakePng);
     await writeFile(join(root, 'films', 'film_adv', 'refs', 'warden.png'), fakePng);
     await writeFile(join(root, 'films', 'film_adv', 'refs', 'vault.png'), fakePng);
@@ -132,7 +193,7 @@ describe('Advanced Production Pipeline Upgrades', () => {
       },
     });
     await mkdir(join(root, 'films', 'film_adv', 'refs'), { recursive: true });
-    await writeFile(join(root, 'films', 'film_adv', 'refs', 'vault.png'), 'empty-room-plate');
+    await writeFile(join(root, 'films', 'film_adv', 'refs', 'vault.png'), REAL_PNG_BYTES);
     await writeFile(join(root, 'films', 'film_adv', 'refs', 'staged_two_shot.png'), 'staged-two-shot');
     await client.callTool({ name: 'asset_image', arguments: { asset_id: 'loc_vault', image_path: 'refs/vault.png' } });
 

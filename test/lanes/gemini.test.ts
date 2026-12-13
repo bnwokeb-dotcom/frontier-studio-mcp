@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { GEMINI_PRICES, GeminiLane } from '../../src/lanes/gemini.js';
 import { StudioError } from '../../src/errors.js';
 import type { FetchLike, ImageLaneRequest } from '../../src/lanes/types.js';
+import { REAL_PNG_BYTES } from '../fixtures/real_png.js';
 
 // Recorded fixture: JSON bodies only — fake base64 'aGVsbG8=' ('hello'), no real images, no credentials, no network.
 const fixture = (name: string) =>
@@ -184,7 +185,7 @@ describe('GeminiLane.result', () => {
     const ref = await lane.submit(baseReq({ imageSize: '1K' }));
     const art = await lane.result(ref);
     expect(art.interactionId).toBe('int-fixture-output-image');
-    expect(art.data.toString('utf8')).toBe('hello');
+    expect(art.data.equals(REAL_PNG_BYTES)).toBe(true);
     expect(art.mimeType).toBe('image/png');
     expect(art.priceUsd).toBe(0.134);
   });
@@ -194,7 +195,7 @@ describe('GeminiLane.result', () => {
     const ref = await lane.submit(baseReq({ imageSize: '4K' }));
     const art = await lane.result(ref);
     expect(art.interactionId).toBe('int-fixture-steps');
-    expect(art.data.toString('utf8')).toBe('hello');
+    expect(art.data.equals(REAL_PNG_BYTES)).toBe(true);
     expect(art.mimeType).toBe('image/png');
     expect(art.priceUsd).toBe(0.24);
   });

@@ -12,6 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../../src/server.js';
 import type { FetchLike } from '../../src/lanes/types.js';
+import { REAL_PNG_BYTES } from '../fixtures/real_png.js';
 
 // Recorded fixture: JSON body only — fake base64 'aGVsbG8=' ('hello'), no real images, no credentials, no network.
 const successBody = readFileSync(
@@ -110,7 +111,7 @@ describe('image_generate happy path (fixture fetch)', () => {
     // name law: <YYYYMMDD-HHmmss>-<hex4>-<slug>.png — the 4 hex chars break same-second collisions
     expect(String(o.artifact_path)).toMatch(/films\/film_x\/generated\/\d{8}-\d{6}-[0-9a-f]{4}-a-lone-lighthouse-at-dusk-35mm\.png$/);
     const bytes = await readFile(String(o.artifact_path));
-    expect(Array.from(bytes)).toEqual([104, 101, 108, 108, 111]);
+    expect(bytes.equals(REAL_PNG_BYTES)).toBe(true);
 
     // exactly one API call; the ref rides along with its extension-inferred mime
     expect(calls).toHaveLength(1);
@@ -175,8 +176,8 @@ describe('image_generate happy path (fixture fetch)', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0].artifact_path).toBe(a1);
     expect(lines[1].artifact_path).toBe(a2);
-    expect(Array.from(await readFile(a1))).toEqual([104, 101, 108, 108, 111]);
-    expect(Array.from(await readFile(a2))).toEqual([104, 101, 108, 108, 111]);
+    expect((await readFile(a1)).equals(REAL_PNG_BYTES)).toBe(true);
+    expect((await readFile(a2)).equals(REAL_PNG_BYTES)).toBe(true);
   });
 });
 
@@ -303,7 +304,7 @@ describe('STUDIO_LIVE gate (README row: 1 = real lanes, 0 = registry only)', () 
     // the free tool is unaffected by the gate
     await rpc('asset_register', { kind: 'character', asset_id: 'mara', descriptor: DESCRIPTOR, voice: 'low', acting: 'still' });
     await mkdir(join(root, 'films', 'film_x', 'refs'), { recursive: true });
-    await writeFile(join(root, 'films', 'film_x', 'refs', 'hand-drawn.png'), 'sheetbytes');
+    await writeFile(join(root, 'films', 'film_x', 'refs', 'hand-drawn.png'), REAL_PNG_BYTES);
     const free = await rpc('asset_image', { asset_id: 'mara', image_path: 'refs/hand-drawn.png' });
     expect(isError(free)).toBe(false);
     expect(String(recordOf(free).asset_path)).toMatch(/sheet\.png$/);
@@ -358,7 +359,7 @@ describe('character_sheet_build (fixture fetch)', () => {
     expect(String(o.sheet_path)).toMatch(/films\/film_x\/assets\/characters\/mara\/sheet\.png$/);
 
     // sheet.png holds the fixture image bytes ('aGVsbG8=' decoded)
-    expect(Array.from(await readFile(String(o.sheet_path)))).toEqual([104, 101, 108, 108, 111]);
+    expect((await readFile(String(o.sheet_path))).equals(REAL_PNG_BYTES)).toBe(true);
 
     // interaction.md contains ONLY the interaction id — byte-exact, no newline
     expect(await readFile(join(root, 'films', 'film_x', 'assets', 'characters', 'mara', 'interaction.md'), 'utf8'))
@@ -450,16 +451,16 @@ describe('asset_image (free tool: no lane, no budget, no ledger)', () => {
     await seedFilm('film_free'); // deliberately NO budget — free tools never see ensureBudget
     await rpc('asset_register', { kind: 'character', asset_id: 'mara', descriptor: DESCRIPTOR, voice: 'low', acting: 'still' });
     await mkdir(join(root, 'films', 'film_free', 'refs'), { recursive: true });
-    await writeFile(join(root, 'films', 'film_free', 'refs', 'hand-drawn.png'), 'sheetbytes');
+    await writeFile(join(root, 'films', 'film_free', 'refs', 'hand-drawn.png'), REAL_PNG_BYTES);
 
     const res = await rpc('asset_image', { asset_id: 'mara', image_path: 'refs/hand-drawn.png' });
     expect(isError(res)).toBe(false);
     const o = recordOf(res);
     expect(Object.keys(o).sort()).toEqual(['asset_path']);
     expect(String(o.asset_path)).toMatch(/films\/film_free\/assets\/characters\/mara\/sheet\.png$/);
-    expect(await readFile(String(o.asset_path), 'utf8')).toBe('sheetbytes');
+    expect((await readFile(String(o.asset_path))).equals(REAL_PNG_BYTES)).toBe(true);
     // copy, not move — the source file stays
-    expect(await readFile(join(root, 'films', 'film_free', 'refs', 'hand-drawn.png'), 'utf8')).toBe('sheetbytes');
+    expect((await readFile(join(root, 'films', 'film_free', 'refs', 'hand-drawn.png'))).equals(REAL_PNG_BYTES)).toBe(true);
     // free: no ledger line is ever written
     await expect(readFile(join(root, 'films', 'film_free', 'ledger.jsonl'), 'utf8'))
       .rejects.toMatchObject({ code: 'ENOENT' });
@@ -470,12 +471,12 @@ describe('asset_image (free tool: no lane, no budget, no ledger)', () => {
     await seedFilm('film_x');
     await rpc('asset_register', { kind: 'location', asset_id: 'docks', descriptor: 'Rain-slicked fishing docks' });
     await mkdir(join(root, 'films', 'film_x', 'refs'), { recursive: true });
-    await writeFile(join(root, 'films', 'film_x', 'refs', 'docks.png'), 'platebytes');
+    await writeFile(join(root, 'films', 'film_x', 'refs', 'docks.png'), REAL_PNG_BYTES);
 
     const res = await rpc('asset_image', { asset_id: 'docks', image_path: 'refs/docks.png' });
     expect(isError(res)).toBe(false);
     expect(String(recordOf(res).asset_path)).toMatch(/assets\/locations\/docks\/plate\.png$/);
-    expect(await readFile(join(root, 'films', 'film_x', 'assets', 'locations', 'docks', 'plate.png'), 'utf8')).toBe('platebytes');
+    expect((await readFile(join(root, 'films', 'film_x', 'assets', 'locations', 'docks', 'plate.png'))).equals(REAL_PNG_BYTES)).toBe(true);
   });
 
   it('defaults the name to plate.png for styles too (extended name law)', async () => {
@@ -483,12 +484,12 @@ describe('asset_image (free tool: no lane, no budget, no ledger)', () => {
     await seedFilm('film_x');
     await rpc('asset_register', { kind: 'style', asset_id: 'noir', descriptor: 'High-contrast 1940s studio noir, hard key, deep blacks' });
     await mkdir(join(root, 'films', 'film_x', 'refs'), { recursive: true });
-    await writeFile(join(root, 'films', 'film_x', 'refs', 'grade.png'), 'stylebytes');
+    await writeFile(join(root, 'films', 'film_x', 'refs', 'grade.png'), REAL_PNG_BYTES);
 
     const res = await rpc('asset_image', { asset_id: 'noir', image_path: 'refs/grade.png' });
     expect(isError(res)).toBe(false);
     expect(String(recordOf(res).asset_path)).toMatch(/assets\/styles\/noir\/plate\.png$/);
-    expect(await readFile(join(root, 'films', 'film_x', 'assets', 'styles', 'noir', 'plate.png'), 'utf8')).toBe('stylebytes');
+    expect((await readFile(join(root, 'films', 'film_x', 'assets', 'styles', 'noir', 'plate.png'))).equals(REAL_PNG_BYTES)).toBe(true);
   });
 
   it('prop asset → VALIDATION naming the styles-aware canonical-image doctrine', async () => {
@@ -592,7 +593,7 @@ describe('keyframe_build (fixture fetch)', () => {
     expect(String(o.plate_path)).toMatch(/films\/film_x\/assets\/locations\/docks\/plate\.png$/);
 
     // plate.png holds the fixture image bytes ('aGVsbG8=' decoded)
-    expect(Array.from(await readFile(String(o.plate_path)))).toEqual([104, 101, 108, 108, 111]);
+    expect((await readFile(String(o.plate_path))).equals(REAL_PNG_BYTES)).toBe(true);
 
     // interaction.md contains ONLY the interaction id — byte-exact, no newline
     expect(await readFile(join(root, 'films', 'film_x', 'assets', 'locations', 'docks', 'interaction.md'), 'utf8'))
@@ -648,7 +649,7 @@ describe('keyframe_build (fixture fetch)', () => {
     expect(isError(res)).toBe(false);
     const o = recordOf(res);
     expect(String(o.plate_path)).toMatch(/films\/film_x\/assets\/styles\/noir\/plate\.png$/);
-    expect(Array.from(await readFile(String(o.plate_path)))).toEqual([104, 101, 108, 108, 111]);
+    expect((await readFile(String(o.plate_path))).equals(REAL_PNG_BYTES)).toBe(true);
 
     const sent = JSON.parse(calls[0].body as string).input[0].text as string;
     expect(sent).toContain('High-contrast 1940s studio noir, hard key, deep blacks');

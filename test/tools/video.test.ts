@@ -3,6 +3,7 @@
 // tests stub global fetch with the recorded Vultr fixture bodies (models list +
 // 202 submit) — fake job ids, no credentials, no network. Refusal tests run
 // fetchNever: any refusal that touches the network fails the test loudly.
+import { REAL_PNG_BYTES } from '../fixtures/real_png.js';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
@@ -210,7 +211,7 @@ const LOCATION_DESC = 'A rain-slicked fishing dock at low tide, diesel sheen on 
 const VOICE = 'low, gravel, unhurried coastal drawl';
 const LINE = "Don't move.";
 const SFX = 'wind, distant ice crack';
-const PLATE_BYTES = 'plate-png-bytes';
+const PLATE_BYTES: Buffer = REAL_PNG_BYTES;
 
 // Full valid staging: film (+budget), location asset (+geo_block.md + plate.png
 // attached via the free asset_image), character asset (+voice.md), locked

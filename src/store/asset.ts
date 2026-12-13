@@ -5,6 +5,7 @@ import { writeText, readText, ensureDir } from './fs.js';
 import { errValidation, errNotFound } from '../errors.js';
 import { assertId, filmMetaOrThrow } from './film.js';
 import type { AssetKindDir, StudioPaths } from './paths.js';
+import { assertImageContent } from '../media/content_qc.js';
 
 export type AssetKind = 'character' | 'location' | 'prop' | 'style';
 const KIND_DIR: Record<AssetKind, AssetKindDir> = {
@@ -194,6 +195,10 @@ export async function attachImage(
   const tmp = `${dest}.tmp-${randomBytes(4).toString('hex')}`;
   try {
     await copyFile(srcPath, tmp);
+    // Content QC hard gate (spec §18.2): black/uniform frames are refused
+    // before the canonical name is touched — the Colossus black-sheet
+    // regression can never be saved as identity again.
+    await assertImageContent(tmp, `${name} for "${assetId}"`);
     await rename(tmp, dest);
   } catch (e) {
     try { await rm(tmp, { force: true }); } catch { /* nothing to clean up */ }
