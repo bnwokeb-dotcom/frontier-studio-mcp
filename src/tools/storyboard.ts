@@ -12,11 +12,13 @@ import { sequenceGeo } from '../store/sequence.js';
 import { shotShow, type ShotRecord } from '../store/shot.js';
 import { appendLine } from '../store/fs.js';
 import { ensureBudget, recordSpend } from '../budget.js';
+import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { GeminiLane } from '../lanes/gemini.js';
 import { probeMedia } from '../qa/critic.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
 import { guard, out } from './registry.js';
+import { buildStoryPacket, renderStoryPacketMarkdown, type StoryPacketShot } from '../storyboard/story_packet.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -80,6 +82,73 @@ async function sliceStoryboardPanels(opts: {
 
 export function registerStoryboardTools(server: McpServer, studioRoot: string): void {
   const paths = studioPaths(studioRoot);
+
+  server.tool(
+    'storyboard_packet',
+    'Builds the highest-story-mode storyboard packet for a sequence: requires a dramatic question, assigns beat functions per shot, compiles first/last-frame panel prompts through the render compiler with verbatim descriptors, scales motion maps to shot durations, enforces reference-set legality, and writes storyboards/<sequence>_story_packet.json+.md. Zero spend — panels are prompts, not renders.',
+    {
+      film_id: z.string().optional(),
+      sequence: z.string(),
+      dramatic_question: z.string(),
+      beats: z.record(z.string()).optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        await initStudio(paths);
+        const filmId = a.film_id ?? (await getActiveFilm(paths));
+        if (!filmId) {
+          throw errNotFound('no active film set', 'create one with film_create or pass film_id explicitly');
+        }
+        const shotsDir = paths.shotsDir(filmId);
+        const files = (await readdir(shotsDir).catch(() => [] as string[])).filter((f) => f.endsWith('.json')).sort();
+        const sequenceShots: ShotRecord[] = [];
+        for (const file of files) {
+          const s = await shotShow(paths, filmId, file.replace(/\.json$/, ''));
+          if (s.sequence === a.sequence) sequenceShots.push(s);
+        }
+        if (sequenceShots.length === 0) {
+          throw errValidation(`sequence "${a.sequence}" has no shots in film "${filmId}"`, 'create shots with shot_create first');
+        }
+        const KIND_DIR: Record<string, string> = { character: 'characters', location: 'locations', prop: 'props', style: 'styles', size_ref: 'props' };
+        const descriptors: Record<string, string> = {};
+        for (const s of sequenceShots) {
+          for (const ref of s.refs) {
+            if (descriptors[ref.assetId]) continue;
+            const kindDir = KIND_DIR[ref.role] ?? 'props';
+            try { descriptors[ref.assetId] = await readFile(join(paths.assetDir(filmId, kindDir as never, ref.assetId), 'descriptor.md'), 'utf8'); } catch { /* unregistered descriptor: prompt compiles without it */ }
+          }
+        }
+        const mapped: StoryPacketShot[] = sequenceShots.map((s) => ({
+          id: s.id, sequence: s.sequence, action: s.action, geoBlock: s.geoBlock,
+          refs: s.refs.map((r) => ({ assetId: r.assetId, role: (r.role === 'size_ref' ? 'prop' : r.role) as StoryPacketShot['refs'][number]['role'], path: '' })),
+          camera: s.camera, cinematics: s.cinematics,
+          dialogue: s.audioBlock?.dialogue ?? [], durationS: s.durationS,
+        }));
+        const packet = buildStoryPacket(mapped, {
+          sequence: a.sequence, dramaticQuestion: a.dramatic_question,
+          descriptors, beats: a.beats,
+        });
+        const outDir = paths.storyboardsDir(filmId);
+        await mkdir(outDir, { recursive: true });
+        const packetPath = join(outDir, `${a.sequence}_story_packet.json`);
+        const markdownPath = join(outDir, `${a.sequence}_story_packet.md`);
+        await writeFile(packetPath, JSON.stringify(packet, null, 2));
+        await writeFile(markdownPath, renderStoryPacketMarkdown(packet));
+        return out({
+          film_id: filmId,
+          sequence: a.sequence,
+          dramatic_question: packet.dramaticQuestion,
+          panel_count: packet.panels.length,
+          total_duration_s: packet.totalDurationS,
+          key_shot: packet.keyShotId,
+          look: packet.lookLine,
+          pacing: packet.pacingLine,
+          packet_path: packetPath,
+          markdown_path: markdownPath,
+          panels: packet.panels.map((p) => ({ shot_id: p.shotId, beat: p.beatFunction, start_s: p.startS, duration_s: p.durationS })),
+        });
+      }),
+  );
 
   server.tool(
     'storyboard_build',
@@ -221,6 +290,7 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
           });
         }
 
+        if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
         const lane = await GeminiLane.fromConfigOrAdc(cfg);
         const req = {
           prompt: promptLines.join('\n'),
@@ -229,6 +299,7 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
           imageSize: a.image_size ?? '2K',
         };
 
+        return serializeFilmSubmission(studioRoot, filmId, async () => {
         const price = lane.price(req);
         await ensureBudget(paths, filmId, price);
 
@@ -240,7 +311,26 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
 
         const filename = `${a.sequence}_storyboard_${Date.now()}.png`;
         const artifactPath = join(storyDir, filename);
-        await writeFile(artifactPath, artifact.data);
+        await recordSpend(paths, filmId, artifact.priceUsd);
+
+        const ledgerLine = (path: string) => JSON.stringify({
+          ts: new Date().toISOString(),
+          tool: 'storyboard_build',
+          lane: 'gemini',
+          film_id: filmId,
+          cost_usd: artifact.priceUsd,
+          verdict: 'kept',
+          interaction_id: artifact.interactionId,
+          artifact_path: path,
+          ref_images_loaded: refImagesLoaded,
+        });
+        try {
+          await writeFile(artifactPath, artifact.data);
+        } catch (error) {
+          await appendLine(paths.ledgerPath(filmId), ledgerLine('')).catch(() => {});
+          throw error;
+        }
+        await appendLine(paths.ledgerPath(filmId), ledgerLine(artifactPath));
 
         const panelPaths =
           a.slice_panels !== false
@@ -253,21 +343,6 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
               })
             : [];
 
-        await recordSpend(paths, filmId, artifact.priceUsd);
-
-        const ledgerLine = JSON.stringify({
-          ts: new Date().toISOString(),
-          tool: 'storyboard_build',
-          lane: 'gemini',
-          film_id: filmId,
-          cost_usd: artifact.priceUsd,
-          verdict: 'kept',
-          interaction_id: artifact.interactionId,
-          artifact_path: artifactPath,
-          ref_images_loaded: refImagesLoaded,
-        });
-        await appendLine(paths.ledgerPath(filmId), ledgerLine);
-
         return out({
           storyboard_path: artifactPath,
           ...(panelPaths.length > 0 ? { panel_paths: panelPaths } : {}),
@@ -277,6 +352,7 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
           ref_images_loaded: refImagesLoaded,
           cost_usd: artifact.priceUsd,
           interaction_id: artifact.interactionId,
+        });
         });
       }),
   );
