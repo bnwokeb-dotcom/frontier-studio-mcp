@@ -600,3 +600,36 @@ camera-move template library (licensed OSS data where suitable) compiled
 into the §15.1 prompt recipe. Claim discipline: v3 is "more powerful"
 only when those departments are built and measured; until then the
 honest statement is "stronger models + stronger laws, UX still catching up."
+
+### 15.6 Flow routes (official API vs UI bridge)
+
+Google Flow (flow.google) has no public developer API in the official
+docs (checked 2026-12-12): generations are exposed through the Flow
+product UI on subscription credits. The same underlying models are
+available officially through the Gemini API (Omni Flash) and Vertex AI
+(GA Veo 3.1, Nano Banana image models) on API billing. Subscription
+credits and API billing are separate pools and are not interchangeable.
+
+v3 therefore supports Flow through two honest lanes:
+
+1. **`vertex` / `gemini` lanes (primary):** the official APIs above.
+   Server-side, stable contracts, seed/async/GCS delivery. This is the
+   production path already specified in §15.1–15.3.
+2. **`flow-bridge` lane (optional, isolated):** the v1 Chrome extension
+   pattern carried forward — a job queue on loopback; the extension
+   injects the compiled prompt into the operator's own logged-in Flow
+   session, attempts model/aspect selection and submit, watches the DOM
+   for new media, and captures the artifact (or accepts a manual upload
+   fallback) with the same verification as every other lane (size,
+   magic bytes, ffprobe). Targets: `flow_sheet`, `flow_plate`,
+   `flow_staging`, `flow_storyboard`, `flow_video`. Known fragility:
+   Flow DOM/selector changes, session expiry, manual steps when
+   selectors miss, and Google account/ToS risk if automated at scale —
+   the operator enables this lane knowingly, per project, and it is
+   never a core dependency.
+
+Not built: production dependence on Flow's undocumented internal web
+endpoints (session-cookie calls copied from the web app). They are
+unstable, unsupported, and account-threatening; research-probing them
+does not change that verdict. If Google ships a public Flow API, it is
+added as a third lane behind the same contract.
