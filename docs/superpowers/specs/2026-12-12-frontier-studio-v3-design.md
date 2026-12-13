@@ -785,3 +785,83 @@ Upgrade (Character Bible v2, mandatory for hero cast):
 7. **Drift alarms:** face-embedding distance of every new sheet,
    staging composite, and storyboard panel against the locked pack;
    breaches flag for human re-lock, never auto-accept.
+
+## 18. Correction record — niche, grand plan, and sheet QC (2026-12-12)
+
+Supersedes the framing of §16.1 and §17 where they conflict. Trigger:
+operator audit found this section wrong in three ways.
+
+**18.1 Corrected accepted niche.** Not "procedural treaty thriller" as
+the center. The staged productions define it: *The Heart of the
+Colossus* (exiled smith must save a dying 60-foot titan god),
+*Snow Wyrm* ("She Hid a Baby Dragon in Winter Snow. Then the King
+Found Its Tracks" — widow + dragon child + royal hunters), and the
+*Black Accord* pilots share one core: **an emotional human ↔ creature
+bond under mortal threat, at monumental scale disparity, in photoreal
+prestige-mythic dress, packaged as a YouTube full movie.** Treaty/
+procedural rules are one story engine inside that niche (Black Accord),
+not the niche itself. Viral telemetry agrees: the 10M–102M-view titles
+are creature-bond stories (mother/monster, dragon birth, last king),
+packaged as full movies. Style law therefore centers attachment +
+scale contrast: small human vs vast creature/world, warm interior
+sanctuary vs hostile institutional exterior, the creature's vulnerability
+or majesty as the thumbnail subject.
+
+**18.2 Sheet-generation failure, measured.** All three Heart of the
+Colossus character sheets (`char_colossus`, `char_corvus`, `char_malic`)
+are black frames (mean luminance 9.4/255, 0% pixels >40) containing
+only a header strip — saved as canonical identity with no content QC.
+The Frontier_Studio and Snow Wyrm sheets are valid catalogue
+turnarounds (luminance 133–172) and Ember/King are strong designs, but
+catalogue presentation is not grand character design: flat grey
+backgrounds, generic model faces, cropped bodies, flawed hands
+(Maya's clenched floating hands), no scale, costume, or world context.
+Rules, effective immediately in v3 and backported as gates:
+
+- **Content QC hard gate:** every generated/attached image must pass
+  luminance histogram, non-black fraction, dimensions, and
+  subject-presence checks (face/creature detection or embedding
+  distance to descriptor references). Black or near-black frames are
+  refused at write time — no exceptions, no manual override without a
+  recorded reason. This single gate would have caught the Colossus
+  failure at generation.
+- **Catalogue ≠ grandeur:** sheets prove identity only. Grandeur is
+  proven in staged keyframes (character at world scale, motivated
+  light, costume in use) and the dedicated thumbnail shoot. A
+  character is not "locked" until a staged plate passes the same QC.
+
+**18.3 The grand plan already in this folder — v3 aligns to it.**
+The canonical targets are `docs/superpowers/specs/2026-11-22-
+production-pipeline-design.md` (Frontier Studio v4) and
+`docs/superpowers/plans/2026-11-25-lumina-canvas-clone-and-topnotch-
+upgrade.md`, under the 2026-11-24 master plan's purge-all-placeholders
+law. v3 adopts them explicitly:
+
+- **Dual-Anchor Dossier (v4 Subsystem 1):** sheet + `voice_sample.wav`
+  (30–60s clean) + bio markers locked together; dialogue resolves the
+  anchor automatically. (§6.6 already implements; remains law.)
+- **Biological Multi-Age Inheritance (v4 Subsystem 2):** first-class
+  entity lineage — `parent_dna` invariants (iris hex, bone structure,
+  signature marks, ancestry) propagate across baby → kid → adult
+  variants while cranial proportion, texture, and stature transform.
+  This is core to the creature-bond niche (dragon child growing up),
+  not an edge case. Generational math (counts, ages, scale) joins the
+  prop/cast continuity ledger.
+- **Dynamic Music Supervision (v4 Subsystem 3):** score states
+  (`felt_whisper`, `creeping_dread`, `epic_swell`, `vacuum_silence`)
+  on a shot timeline, sidechain spectral ducking (1–4kHz, −14dB/80ms
+  under dialogue), EBU R128 master. Lyria lanes (§15.4) replace
+  bridge-only music where licensed.
+- **Lumina Canvas OS as primary UI (2026-11-25 plan):** infinite
+  node-graph workspace (typed edges IMAGE/VIDEO/AUDIO/PROMPT/
+  GEO_LOCK/VOICE_ANCHOR), 3D Director's Desk, agent drawer, unified
+  NLE + clip studio, version milestones, billing telemetry — every
+  node executes real MCP tools against real files/ledger, honest
+  dry-run when unpaid. The simple pane UI is demoted to a fallback
+  view of the same graph.
+- **Theatrical output (v4 Subsystem 5):** 4K 24fps master, −23 LUFS
+  EBU broadcast / −14 LUFS streaming targets, 0.3s J/L cuts, Kodak
+  grain/2.39:1 finish, VLM critic QC gate before export claims.
+- **Purge law (2026-11-24 master plan):** no placeholder fallbacks,
+  fake completions, or stub tools presented as working — anywhere,
+  including sheet generation (§18.2 is this law applied to images).
