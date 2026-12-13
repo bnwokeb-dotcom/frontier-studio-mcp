@@ -11,6 +11,7 @@ import { buildServer } from '../../src/server.js';
 import { studioPaths } from '../../src/store/paths.js';
 import { readJson, writeJsonAtomic } from '../../src/store/fs.js';
 import type { ShotRecord } from '../../src/store/shot.js';
+import { resolveShotVideoPath } from '../../src/tools/editor.js';
 
 const execFile = promisify(execFileCb);
 
@@ -519,5 +520,27 @@ describe('Editor Tools (FCPXML, EDL & FFmpeg Assembly)', () => {
     expect(data.frame_strategy).toBe('CHAIN_TAIL_FRAME');
     expect(data.chain_parent_id).toBe('seq01-shot01');
     expect(data.directorial_directive).toContain('AUTOMATED CONTINUITY');
+  });
+});
+
+describe('resolveShotVideoPath verdict preference (regression: rejected retake must not enter the cut)', () => {
+  let root2: string;
+  beforeEach(async () => { root2 = await mkdtemp(join(tmpdir(), 'fsm-resolve-')); });
+  afterEach(async () => { await rm(root2, { recursive: true, force: true }); });
+
+  it('prefers the latest kept completed job over a newer rejected one', async () => {
+    const paths = studioPaths(root2);
+    for (const jobId of ['job_kept', 'job_rej']) {
+      await mkdir(join(paths.rendersDir('film_t'), jobId), { recursive: true });
+      await writeFile(join(paths.rendersDir('film_t'), jobId, 'shot.mp4'), Buffer.from('fake-mp4-bytes'));
+    }
+    const shot = { id: 's1', takes: [] } as unknown as ShotRecord;
+    const jobs = [
+      { job_id: 'job_kept', shot_id: 's1', status: 'completed', qc_verdict: 'kept' },
+      { job_id: 'job_rej', shot_id: 's1', status: 'completed', qc_verdict: 'rejected' },
+    ] as never;
+    const resolved = await resolveShotVideoPath(paths, 'film_t', shot, jobs);
+    expect(resolved).toContain('job_kept');
+    expect(resolved).not.toContain('job_rej');
   });
 });

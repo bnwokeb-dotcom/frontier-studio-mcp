@@ -110,7 +110,9 @@ function resolveShotRenderDir(
   if (resolvedInput) return dirname(resolvedInput);
   const kept = shot.takes?.find((t) => t.verdict === 'kept') ?? shot.takes?.[shot.takes.length - 1];
   if (kept) return join(paths.rendersDir(filmId), kept.jobId);
-  const completedJob = [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed');
+  const completedJob = [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'kept')
+    ?? [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict !== 'rejected')
+    ?? [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed');
   if (completedJob) return join(paths.rendersDir(filmId), completedJob.job_id);
   return paths.rendersDir(filmId);
 }
@@ -158,8 +160,15 @@ export async function resolveShotVideoPath(
   }
 
   const filmJobs = jobs ?? (await readJobs(paths, filmId).catch(() => []));
-  for (let i = filmJobs.length - 1; i >= 0; i--) {
-    const j = filmJobs[i];
+  // Verdict preference (regression): a newer REJECTED retake must never
+  // displace an older KEPT take in the cut. Order: kept → non-rejected → any.
+  const reversed = [...filmJobs].reverse();
+  const ordered = [
+    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'kept'),
+    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict !== 'rejected' && j.qc_verdict !== 'kept'),
+    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'rejected'),
+  ];
+  for (const j of ordered) {
     if (j.shot_id === shot.id && j.status === 'completed') {
       if (!preferUngraded) {
         if (j.artifact_path && (await isNonEmptyFile(j.artifact_path))) {
