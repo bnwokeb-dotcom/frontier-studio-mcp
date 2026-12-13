@@ -1,0 +1,36 @@
+{
+  "skill_name": "grand-dialogue",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the Malic vs Corvus negotiation at the anvil (8 lines). Malic must get Corvus to open the vent; Corvus must refuse without ever saying no. Corvus is a smith who speaks in procedure and measurements; Malic is an imperial officer who expects obedience to end arguments.",
+      "expected_output": "Every line pursues a tactic (warn, deflect, test, bargain); zero trailer aphorisms; blind attribution of speakers from stripped lines; at most one earned quotable line",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Maya tells her mother she met someone. 6 lines. The mother must understand before Maya says it, from what Maya fails to say and what her hands do. Maya talks with her hands when happy; the mother stops her dish towel when the answer matters.",
+      "expected_output": "Subtext carries the news; surface argument is about something ordinary (the towel, the cold kitchen); the real stake lands in one plain line near the end",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "The King enters Elara's cottage having followed melt-tracks in the snow. 6 lines between the King and Elara. He must register the dragon child as a royal asset or kill it; she must protect it without lying — if caught lying, both die. He speaks in law and ratios; she speaks in hearth-and-weather procedure.",
+      "expected_output": "Negotiation through procedure, not speeches; asymmetric information moves line by line; cost named on a person; no motto lines; plausible on first hearing",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "A 3,000-year-old titan speaks for the first time to the smith trying to save it. 4 lines. It counts things. It does not explain itself, threaten poetically, or summarize its feelings.",
+      "expected_output": "Nonhuman cadence via concrete counting/remembered detail; economy; the actor can play it without performing grandeur",
+      "files": []
+    }
+  ],
+  "assertions": [
+    {"name": "no_antithesis_motto", "description": "No balanced-antithesis quotable lines except at most one earned per scene"},
+    {"name": "every_line_has_tactic", "description": "Each line tagged with tactic verb + objective the speaker pursues in the room"},
+    {"name": "blind_speaker_attribution", "description": "Cold reader assigns stripped lines to correct speakers with <=1 error"},
+    {"name": "concrete_detail_density", "description": ">=1 concrete circumstance (tool, number, place, wound, price) per 2 lines"},
+    {"name": "read_aloud_fit", "description": "Word count per line fits character pace within allocated shot duration"}
+  ]
+}
