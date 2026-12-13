@@ -40,12 +40,12 @@ const isError = (res: unknown) => (res as { isError?: boolean }).isError === tru
 const codeOf = (e: unknown) => (e as { code?: number }).code;
 
 describe('MCP registry tools', () => {
-  it('exposes all 53 production tools across all studio lanes', async () => {
+  it('exposes all 55 production tools across all studio lanes', async () => {
     const res = await client.listTools();
     expect(res.tools.map((t) => t.name).sort()).toEqual([
       'acoustic_match', 'asset_image', 'asset_list', 'asset_register', 'bridge_job_result',
       'bridge_status', 'budget_set', 'character_sheet_build', 'character_voice_enroll',
-      'clip_plan_viral', 'clip_render_viral', 'dialogue_import', 'dialogue_render',
+      'clip_plan_viral', 'clip_render_viral', 'dialogue_import', 'dialogue_render', 'dialogue_table_read',
       'director_desk_stage', 'film_assemble', 'film_create', 'film_export_xml',
       'film_grade', 'film_publish', 'film_set_active', 'film_show', 'flow_prompt_plate',
       'flow_prompt_sheet', 'flow_prompt_video', 'image_generate', 'job_download', 'job_status', 'keyframe_build',
@@ -54,7 +54,7 @@ describe('MCP registry tools', () => {
       'sequence_take_record', 'sfx_fetch_api', 'sfx_search', 'sfx_spot_video',
       'shot_continuity_plan', 'shot_create', 'shot_lipsync', 'shot_list',
       'shot_prompt_compile', 'shot_show', 'shot_table_validate', 'shot_update',
-      'soundscape_build', 'staging_build', 'storyboard_build', 'studio_doctor',
+      'soundscape_build', 'staging_build', 'storyboard_build', 'storyboard_packet', 'studio_doctor',
       'studio_prompt_dialogue', 'video_import',
     ]);
   });

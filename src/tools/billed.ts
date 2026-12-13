@@ -34,6 +34,25 @@ import { ensureBudget, recordSpend } from '../budget.js';
 import { appendJob } from '../store/jobs.js';
 import type { ImageLane, ImageLaneRequest } from '../lanes/types.js';
 import type { VideoLane, VideoLaneRequest } from '../lanes/video.js';
+import { resolve } from 'node:path';
+
+// Serialize submissions for one film within this process. This is not a
+// substitute for durable, cross-process reservations and crash recovery.
+const filmQueues = new Map<string, Promise<void>>();
+export async function serializeFilmSubmission<T>(root: string, filmId: string, action: () => Promise<T>): Promise<T> {
+  const key = JSON.stringify([resolve(root), filmId]);
+  const previous = filmQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolveCurrent) => { release = resolveCurrent; });
+  filmQueues.set(key, current);
+  await previous;
+  try {
+    return await action();
+  } finally {
+    release();
+    if (filmQueues.get(key) === current) filmQueues.delete(key);
+  }
+}
 
 export interface BilledTakeResult {
   artifactPath: string;
@@ -52,6 +71,7 @@ export async function runBilledTake(opts: {
   writeArtifact: (data: Buffer, mimeType: string) => Promise<string>; // returns final living path
 }): Promise<BilledTakeResult> {
   const { studioRoot, filmId, tool, lane, request, writeArtifact } = opts;
+  return serializeFilmSubmission(studioRoot, filmId, async () => {
   const paths = studioPaths(studioRoot);
 
   // 1. the quote (estimate) — the only input to the budget hard stop
@@ -110,6 +130,7 @@ export async function runBilledTake(opts: {
     costUsd: artifact.priceUsd,
     interactionId: artifact.interactionId,
   };
+  });
 }
 
 export interface BilledVideoSubmitResult {
@@ -127,13 +148,14 @@ export async function runBilledVideoSubmit(opts: {
   filmId: string;
   shotId: string;
   tool: string; // ledger tool name
-  laneName?: 'vultr' | 'vertex';
+  laneName?: 'vultr' | 'vertex' | 'omni';
   lane: VideoLane;
   request: VideoLaneRequest;
   promptVersion: string; // stamped on the jobs.json entry
   parentJobId?: string; // repair lineage (Task 4)
 }): Promise<BilledVideoSubmitResult> {
   const { studioRoot, filmId, shotId, tool, lane, request, promptVersion, parentJobId } = opts;
+  return serializeFilmSubmission(studioRoot, filmId, async () => {
   const laneName = opts.laneName ?? 'vultr';
   const paths = studioPaths(studioRoot);
 
@@ -181,4 +203,5 @@ export async function runBilledVideoSubmit(opts: {
   });
 
   return { jobId: ref.jobId, estimateUsd: estimate };
+  });
 }

@@ -1,0 +1,95 @@
+// test/lanes/omni_video.test.ts — Task 9: Gemini Omni Flash 1.2 lane (fixtures, $0).
+import { describe, it, expect } from 'vitest';
+import { OmniVideoLane } from '../../src/lanes/omni_video.js';
+import type { FetchLike } from '../../src/lanes/types.js';
+
+const CREDS = { type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt' };
+const MP4_B64 = Buffer.from('fake-mp4-bytes').toString('base64');
+
+function mockFetch(captured: { bodies: any[] }, completeAfter = 1): FetchLike {
+  let polls = 0;
+  return async (url, init) => {
+    const u = String(url);
+    if (u.includes('oauth2.googleapis.com/token')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok-1', expires_in: 3600 }) };
+    }
+    if (u.endsWith('/interactions') && init?.method === 'POST') {
+      captured.bodies.push(JSON.parse(String(init.body)));
+      return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_1', status: 'in_progress', object: 'interaction' }) };
+    }
+    if (u.includes('/interactions/int_1')) {
+      polls++;
+      if (polls <= completeAfter) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_1', status: 'in_progress', object: 'interaction', steps: [] }) };
+      }
+      return {
+        ok: true, status: 200,
+        text: async () => JSON.stringify({
+          id: 'int_1', status: 'completed', object: 'interaction',
+          usage: { output_tokens_by_modality: [{ modality: 'video', tokens: 28960 }] },
+          steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: MP4_B64 }] }],
+        }),
+      };
+    }
+    return { ok: false, status: 404, text: async () => 'unexpected url ' + u };
+  };
+}
+
+const req = (over: Record<string, unknown> = {}) => ({
+  prompt: 'A cat and dog play-fight on a rug.',
+  durationS: 5, aspectRatio: '16:9', quality: 'standard' as const, ...over,
+});
+
+describe('OmniVideoLane pricing (720p lock)', () => {
+  it('standard maps to 720p at $0.0695/s token math', () => {
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
+    expect(lane.estimatePrice(req())).toBeCloseTo(0.3475, 3); // 5s * 5792tok * $12/1M
+    expect(lane.estimatePrice(req({ quality: 'turbo' }))).toBeCloseTo(0.1159, 3); // 360p
+    expect(lane.estimatePrice(req({ quality: '4K' }))).toBeCloseTo(1.0426, 3);
+  });
+});
+
+describe('OmniVideoLane submit/status/result', () => {
+  it('submits text-to-video inline with 720p default and bearer auth', async () => {
+    const captured = { bodies: [] as any[] };
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch(captured));
+    const ref = await lane.submit(req());
+    expect(ref.jobId).toBe('int_1');
+    const body = captured.bodies[0];
+    expect(body.model).toBe('gemini-omni-1.2-flash');
+    expect(body.background).toBe(true);
+    expect(body.input[0].text).toContain('cat and dog');
+    expect(body.response_format).toMatchObject({ type: 'video', delivery: 'inline', aspect_ratio: '16:9', resolution: '720p', duration: '5s' });
+  });
+
+  it('sends first frame as image input part', async () => {
+    const captured = { bodies: [] as any[] };
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch(captured));
+    await lane.submit(req({ firstFrame: { data: Buffer.from('png'), mimeType: 'image/png' } }));
+    const body = captured.bodies[0];
+    expect(body.input[0]).toMatchObject({ type: 'image', mime_type: 'image/png' });
+    expect(body.input[1].text).toContain('cat and dog');
+  });
+
+  it('polls to completed and prices result from actual usage tokens', async () => {
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }, 1));
+    const ref = await lane.submit(req());
+    expect((await lane.status(ref)).status).toBe('in_progress');
+    expect((await lane.status(ref)).status).toBe('completed');
+    const art = await lane.result(ref);
+    expect(art.data.toString()).toBe('fake-mp4-bytes');
+    expect(art.costUsd).toBeCloseTo((28960 / 1_000_000) * 12, 3); // money rounds to 4dp in-lane
+  });
+
+  it('refuses durations outside 3-15 whole seconds before any token fetch', async () => {
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
+    await expect(lane.submit(req({ durationS: 2 }))).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(lane.submit(req({ durationS: 16 }))).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(lane.submit(req({ durationS: 4.5 }))).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('refuses unsupported aspect ratios honestly (Omni serves 16:9 / 9:16 only)', async () => {
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
+    await expect(lane.submit(req({ aspectRatio: '21:9' }))).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});

@@ -63,16 +63,21 @@ import { composeH3Prompt } from './h3prompt.js';
 import type { H3DialogueLine } from './h3prompt.js';
 import { VultrLane } from '../lanes/vultr.js';
 import { VertexVideoLane } from '../lanes/vertex_video.js';
+import { OmniVideoLane } from '../lanes/omni_video.js';
+import { compileRenderPrompt } from '../prompt/render_compile.js';
 import { H3_REAL_LENGTHS } from '../lanes/video.js';
 import type { VideoLane, VideoQuality } from '../lanes/video.js';
 import { guard, out } from './registry.js';
 import { runBilledVideoSubmit } from './billed.js';
 import { liveLaneConfig, readRefImage } from './image.js';
 
-async function resolveVideoLane(studioRoot: string, laneName: 'vultr' | 'vertex' = 'vultr'): Promise<VideoLane> {
+async function resolveVideoLane(studioRoot: string, laneName: 'vultr' | 'vertex' | 'omni' = 'vultr'): Promise<VideoLane> {
   const cfg = liveLaneConfig(studioRoot);
   if (laneName === 'vertex') {
     return VertexVideoLane.fromConfig(cfg);
+  }
+  if (laneName === 'omni') {
+    return OmniVideoLane.fromConfig(cfg);
   }
   return VultrLane.fromConfig(cfg);
 }
@@ -315,7 +320,7 @@ export async function submitShotRender(opts: {
   firstFrame?: { data: Buffer; mimeType: string }; // repair extend OR staged plate override
   lastFrame?: { data: Buffer; mimeType: string }; // first+last bridge (Vertex lane)
   strictStaging?: boolean;
-  laneName?: 'vultr' | 'vertex';
+  laneName?: 'vultr' | 'vertex' | 'omni';
   tool: string; // ledger tool name: 'render_shot' | 'repair_shot'
   parentJobId?: string; // repair lineage
   chainFromShotId?: string;
@@ -410,10 +415,10 @@ export async function submitShotRender(opts: {
     firstFrame = { data: plate.data, mimeType: 'image/png' }; // plate.png is png by name law
   }
 
-  if (opts.lastFrame && laneName !== 'vertex') {
+  if (opts.lastFrame && laneName !== 'vertex' && laneName !== 'omni') {
     throw errValidation(
       'last_frame_path requires a multi-frame video lane (vultr minimax-h3 accepts firstFrame only)',
-      'pass lane: "vertex" for first+last frame bridging, or omit last_frame_path on vultr',
+      'pass lane: "vertex" or "omni" for first+last frame bridging, or omit last_frame_path on vultr',
     );
   }
 
@@ -460,17 +465,39 @@ export async function submitShotRender(opts: {
   }
 
   // 6. compose (PURE; the 8000-char cap surfaces here as VALIDATION — before
-  //    the gate, the quote and any fetch)
-  const prompt = composeH3Prompt({
-    action: shot.action,
-    camera: shot.camera,
-    cinematics: shot.cinematics,
-    geoBlock,
-    dialogue,
-    sfx: shot.audioBlock.sfx,
-    durationS: shot.durationS,
-    platePresents: true, // the plate/firstFrame rung above guarantees Picture 1
-  });
+  //    the gate, the quote and any fetch). Omni lane uses the anatomy
+  //    compiler (verbatim descriptors from refs); vultr/vertex keep H3.
+  let prompt: string;
+  let promptVersion = H3_PROMPT_VERSION;
+  if (laneName === 'omni') {
+    const KIND_DIR: Record<string, AssetKindDir> = { character: 'characters', location: 'locations', prop: 'props', style: 'styles', size_ref: 'props' };
+    const descriptors: string[] = [];
+    for (const ref of shot.refs) {
+      try { descriptors.push(await readText(`${paths.assetDir(filmId, KIND_DIR[ref.role] ?? 'props', ref.assetId)}/descriptor.md`)); } catch { /* ref without descriptor file */ }
+    }
+    prompt = compileRenderPrompt({
+      action: shot.action,
+      camera: shot.camera,
+      cinematics: shot.cinematics,
+      geoBlock,
+      descriptors,
+      dialogue: dialogue.map((d) => ({ speakerName: d.voiceRef ?? 'speaker', line: d.line })),
+      sfx: shot.audioBlock.sfx,
+      mode: descriptors.length > 0 ? 'refs' : 't2v',
+    }).prompt;
+    promptVersion = 'omni-anatomy-v1';
+  } else {
+    prompt = composeH3Prompt({
+      action: shot.action,
+      camera: shot.camera,
+      cinematics: shot.cinematics,
+      geoBlock,
+      dialogue,
+      sfx: shot.audioBlock.sfx,
+      durationS: shot.durationS,
+      platePresents: true, // the plate/firstFrame rung above guarantees Picture 1
+    });
+  }
 
   // 7. STUDIO_LIVE gate + lane (lazily, per call) — the gate fires before
   //    the lane exists; missing credentials → AUTH here.
@@ -495,7 +522,7 @@ export async function submitShotRender(opts: {
     laneName,
     lane,
     request: req,
-    promptVersion: H3_PROMPT_VERSION,
+    promptVersion,
     ...(opts.parentJobId !== undefined ? { parentJobId: opts.parentJobId } : {}),
   });
   return { jobId: sub.jobId, estimateUsd: sub.estimateUsd, durationS: shot.durationS };
@@ -513,7 +540,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     chain_from_shot_id: z.string().optional(),
     first_frame_path: z.string().optional(),
     last_frame_path: z.string().optional(),
-    lane: z.enum(['vultr', 'vertex']).optional(),
+    lane: z.enum(['vultr', 'vertex', 'omni']).optional(),
     strict_staging: z.boolean().optional(),
   }, async (a) => guard(async () => {
     // 1. args
@@ -587,7 +614,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     if (entry.lane === 'external_import') {
       throw errValidation(`job "${entry.job_id}" is an external_import and is already completed`, 'use entry.artifact_path directly');
     }
-    const lane = await resolveVideoLane(studioRoot, entry.lane === 'vertex' ? 'vertex' : 'vultr');
+    const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
     const st = await lane.status({ jobId: entry.job_id });
 
     // 4. the refund law (reserve at submit → refund on failure): a dead job
@@ -661,7 +688,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     if (entry.lane === 'external_import') {
       throw errValidation(`job "${entry.job_id}" is already an imported video artifact`, 'use entry.artifact_path directly');
     }
-    const lane = await resolveVideoLane(studioRoot, entry.lane === 'vertex' ? 'vertex' : 'vultr');
+    const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
     const st = await lane.status({ jobId: entry.job_id });
     if (st.status !== 'completed') {
       if (st.status === 'failed') {
@@ -880,7 +907,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       shot,
       quality: 'standard', // v1 repair renders standard (render_shot's default)
       ...(firstFrame !== undefined ? { firstFrame } : {}),
-      ...(parentEntry.lane === 'vertex' ? { laneName: 'vertex' as const } : {}),
+      ...(parentEntry.lane === 'omni' ? { laneName: 'omni' as const } : parentEntry.lane === 'vertex' ? { laneName: 'vertex' as const } : {}),
       tool: 'repair_shot',
       parentJobId: a.parent_job_id,
     });

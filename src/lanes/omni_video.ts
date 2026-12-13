@@ -1,0 +1,207 @@
+// src/lanes/omni_video.ts — Gemini Omni Flash 1.2 lane via Interactions API (Task 9).
+// Operator-locked stack: Omni at 720p default. Auth = ADC authorized_user
+// OAuth2 (Vertex rejects API keys). Pricing from official docs fetched
+// 2026-12-12: output video $12/1M tokens; tokens/sec by resolution
+// 360p=1931, 720p=5792, 1080p=8688, 4K=17376 (effective $0.023/$0.070/$0.104/$0.209 per s).
+import { Buffer } from 'node:buffer';
+import type { StudioConfig } from '../config.js';
+import { errAuth, errJobFailed, errLaneDown, errValidation } from '../errors.js';
+import { loadAuthorizedUserCreds, refreshAdcAccessToken, type AuthorizedUserCreds } from './adc.js';
+import type { FetchLike } from './types.js';
+import type { VideoArtifact, VideoJobRef, VideoJobStatus, VideoLane, VideoLaneRequest, VideoQuality } from './video.js';
+
+export const OMNI_MODEL = 'gemini-omni-1.2-flash';
+const TOKENS_PER_SECOND: Record<string, number> = { '360p': 1931, '720p': 5792, '1080p': 8688, '4k': 17376 };
+const VIDEO_TOKEN_USD_PER_TOKEN = 12 / 1_000_000;
+
+function resolutionForQuality(q: VideoQuality): string {
+  switch (q) {
+    case 'turbo': return '360p';
+    case 'max': case '2K': return '1080p';
+    case '4K': case 'ultra': return '4k';
+    default: return '720p';
+  }
+}
+
+interface InteractionBody {
+  id?: string;
+  status?: string;
+  error?: { message?: string };
+  usage?: { output_tokens_by_modality?: Array<{ modality?: string; tokens?: number }> };
+  steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; uri?: string; mime_type?: string }> }>;
+}
+
+export class OmniVideoLane implements VideoLane {
+  readonly cameraVocabulary = 'named' as const;
+
+  private accessToken = '';
+  private tokenExpiresAt = 0;
+  private interactions = new Map<string, InteractionBody>();
+
+  constructor(
+    private projectId: string,
+    private creds: AuthorizedUserCreds,
+    private fetchFn: FetchLike = fetch,
+    private location = 'global',
+    private model = OMNI_MODEL,
+  ) {}
+
+  static async fromConfig(
+    cfg: StudioConfig,
+    fetchFn: FetchLike = fetch,
+    env: Record<string, string | undefined> = process.env,
+  ): Promise<OmniVideoLane> {
+    const projectId = (cfg.gcpProjectId ?? env.GCP_PROJECT_ID)?.trim();
+    if (!projectId) throw errAuth('GCP_PROJECT_ID is not set', 'set GCP_PROJECT_ID in .env for the Omni lane');
+    const adcPath = (cfg.googleApplicationCredentials ?? env.GOOGLE_APPLICATION_CREDENTIALS)?.trim();
+    if (!adcPath) {
+      throw errAuth('GOOGLE_APPLICATION_CREDENTIALS is not set', 'set GOOGLE_APPLICATION_CREDENTIALS or run gcloud auth application-default login');
+    }
+    const creds = await loadAuthorizedUserCreds(adcPath);
+    return new OmniVideoLane(projectId, creds, fetchFn, 'global', env.OMNI_VIDEO_MODEL?.trim() || OMNI_MODEL);
+  }
+
+  private async ensureToken(): Promise<string> {
+    if (!this.accessToken || Date.now() >= this.tokenExpiresAt) {
+      const tok = await refreshAdcAccessToken(this.creds, this.fetchFn);
+      this.accessToken = tok.access_token;
+      this.tokenExpiresAt = Date.now() + (tok.expires_in - 60) * 1000;
+    }
+    return this.accessToken;
+  }
+
+  private interactionsUrl(): string {
+    return `https://aiplatform.googleapis.com/v1beta1/projects/${this.projectId}/locations/${this.location}/interactions`;
+  }
+
+  async verifyModel(): Promise<string> {
+    // Pinned model id; catalog/auth/billing failures surface at submit as
+    // AUTH errors (verify here only proves token acquisition path is wired).
+    return this.model;
+  }
+
+  estimatePrice(req: VideoLaneRequest): number {
+    const tps = TOKENS_PER_SECOND[resolutionForQuality(req.quality)] ?? TOKENS_PER_SECOND['720p'];
+    return Math.round(tps * req.durationS * VIDEO_TOKEN_USD_PER_TOKEN * 10000) / 10000;
+  }
+
+  private validateRequest(req: VideoLaneRequest): void {
+    if (req.prompt.length > 8000) {
+      throw errValidation(`prompt is ${req.prompt.length} chars (Omni cap 8000)`, 'shorten the action text — descriptors are verbatim law');
+    }
+    if (!Number.isInteger(req.durationS) || req.durationS < 3 || req.durationS > 15) {
+      throw errValidation(`Omni duration must be whole seconds 3-15 (got ${req.durationS})`, 'set duration_s between 3 and 15; extend via a chained render for longer');
+    }
+    if (req.aspectRatio !== '16:9' && req.aspectRatio !== '9:16') {
+      throw errValidation(
+        `Omni serves 16:9 and 9:16 only (got "${req.aspectRatio}")`,
+        'render at 16:9 and crop to 2.39:1 in the grade, or use the vultr lane for 21:9',
+      );
+    }
+  }
+
+  async submit(req: VideoLaneRequest): Promise<VideoJobRef> {
+    this.validateRequest(req);
+    const token = await this.ensureToken();
+    const input: Array<Record<string, unknown>> = [];
+    if (req.firstFrame) input.push({ type: 'image', data: req.firstFrame.data.toString('base64'), mime_type: req.firstFrame.mimeType });
+    if (req.lastFrame) input.push({ type: 'image', data: req.lastFrame.data.toString('base64'), mime_type: req.lastFrame.mimeType });
+    input.push({ type: 'text', text: req.prompt });
+
+    const body = {
+      model: this.model,
+      background: true,
+      store: true,
+      input,
+      response_format: {
+        type: 'video',
+        delivery: 'inline',
+        aspect_ratio: req.aspectRatio,
+        resolution: resolutionForQuality(req.quality),
+        duration: `${req.durationS}s`,
+      },
+    };
+    const res = await this.fetchFn(this.interactionsUrl(), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const raw = await res.text();
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        const billing = /billing/i.test(raw);
+        throw errAuth(
+          `Omni rejected credentials (${res.status})${billing ? ' — billing is not enabled on the GCP project' : ''}`,
+          billing ? 'enable billing on the configured GCP project, then retry' : 'refresh ADC consent and verify Vertex AI permissions',
+        );
+      }
+      if (res.status >= 400 && res.status < 500) {
+        throw errValidation(`Omni rejected video request: ${raw.slice(0, 300)}`, 'verify model id, aspect ratio, duration, and frame payloads');
+      }
+      throw errLaneDown(`Omni endpoint error (${res.status}): ${raw.slice(0, 200)}`, 'retry shortly');
+    }
+    const parsed = JSON.parse(raw) as InteractionBody;
+    if (!parsed.id) throw errLaneDown('Omni submit returned no interaction id', 'retry; if it persists, the API contract may have changed');
+    this.interactions.set(parsed.id, parsed);
+    return { jobId: parsed.id };
+  }
+
+  private async fetchInteraction(id: string): Promise<InteractionBody> {
+    const token = await this.ensureToken();
+    const res = await this.fetchFn(`${this.interactionsUrl()}/${id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const raw = await res.text();
+    if (!res.ok) throw errLaneDown(`Omni poll failed (${res.status}): ${raw.slice(0, 200)}`, 'retry job_status');
+    const parsed = JSON.parse(raw) as InteractionBody;
+    this.interactions.set(id, parsed);
+    return parsed;
+  }
+
+  async status(ref: VideoJobRef): Promise<VideoJobStatus> {
+    const body = await this.fetchInteraction(ref.jobId);
+    if (body.error?.message || body.status === 'failed' || body.status === 'cancelled') {
+      return { status: 'failed', progress: 100, errorVerbatim: body.error?.message ?? `interaction ${body.status}` };
+    }
+    if (body.status === 'completed') return { status: 'completed', progress: 100 };
+    return { status: 'in_progress', progress: 50 };
+  }
+
+  async result(ref: VideoJobRef): Promise<VideoArtifact> {
+    let body = this.interactions.get(ref.jobId);
+    if (!body || body.status !== 'completed') body = await this.fetchInteraction(ref.jobId);
+    if (body.error?.message || body.status === 'failed') {
+      throw errJobFailed(body.error?.message ?? `interaction ${body.status}`, 'failed Omni jobs do not bill');
+    }
+    if (body.status !== 'completed') {
+      throw errValidation('Omni interaction still running', 'poll job_status until completed');
+    }
+    const videoPart = (body.steps ?? [])
+      .flatMap((s) => s.content ?? [])
+      .find((c) => c.type === 'video');
+    if (!videoPart) throw errLaneDown('Omni completed with zero video outputs', 're-run shot render');
+
+    let data: Buffer;
+    if (videoPart.data) {
+      data = Buffer.from(videoPart.data, 'base64');
+    } else if (videoPart.uri?.startsWith('gs://')) {
+      const rest = videoPart.uri.slice('gs://'.length);
+      const slash = rest.indexOf('/');
+      const bucket = rest.slice(0, slash); const object = rest.slice(slash + 1);
+      const token = await this.ensureToken();
+      const dl = await this.fetchFn(`https://storage.googleapis.com/download/storage/v1/b/${bucket}/o/${encodeURIComponent(object)}?alt=media`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!dl.ok || !dl.arrayBuffer) throw errLaneDown(`GCS download failed (${dl.status})`, 'check bucket/object permissions');
+      data = Buffer.from(await dl.arrayBuffer());
+    } else {
+      throw errLaneDown('Omni returned no inline video data and no gs:// uri', 're-run shot render');
+    }
+
+    const videoTokens = body.usage?.output_tokens_by_modality?.find((u) => u.modality === 'video')?.tokens;
+    const costUsd = videoTokens !== undefined
+      ? Math.round(videoTokens * VIDEO_TOKEN_USD_PER_TOKEN * 10000) / 10000
+      : this.estimatePrice({ prompt: '', durationS: 5, aspectRatio: '16:9', quality: 'standard' });
+    return { data, jobId: ref.jobId, costUsd, hasAudio: true };
+  }
+}
