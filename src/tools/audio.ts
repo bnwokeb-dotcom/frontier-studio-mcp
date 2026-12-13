@@ -12,11 +12,14 @@ import { initStudio, getActiveFilm } from '../store/studio.js';
 import { shotShow } from '../store/shot.js';
 import { appendLine } from '../store/fs.js';
 import { ensureBudget, recordSpend } from '../budget.js';
+import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { GoogleAudioLane, ElevenLabsAudioLane, type AudioLane } from '../lanes/audio.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { guard, out } from './registry.js';
+import { buildTableReadPlan } from '../dialogue/table_read.js';
+import type { DialogueDNA } from '../store/dialogue_dna.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -407,6 +410,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
         }
 
         const cfg = loadConfig();
+        if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
         const laneKind = a.lane ?? 'google';
 
         let audioLane: AudioLane;
@@ -437,6 +441,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
         let totalCostUsd = 0;
 
+        return serializeFilmSubmission(studioRoot, filmId, async () => {
         for (let i = 0; i < dialogueList.length; i++) {
           const item = dialogueList[i];
           let lineVoiceName = a.voice_name;
@@ -483,12 +488,10 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
           const filename = `${a.shot_id}_line_${i + 1}.wav`;
           const filePath = paths.audioPath(filmId, filename);
-          await writeFile(filePath, artifact.audioData);
-
           await recordSpend(paths, filmId, artifact.costUsd);
           totalCostUsd += artifact.costUsd;
 
-          const ledgerLine = JSON.stringify({
+          const ledgerLine = (artifactPath: string) => JSON.stringify({
             ts: new Date().toISOString(),
             tool: 'dialogue_render',
             lane: lineAudioLane.kind,
@@ -496,9 +499,15 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
             shot_id: a.shot_id,
             cost_usd: artifact.costUsd,
             verdict: 'kept',
-            artifact_path: filePath,
+            artifact_path: artifactPath,
           });
-          await appendLine(paths.ledgerPath(filmId), ledgerLine);
+          try {
+            await writeFile(filePath, artifact.audioData);
+          } catch (error) {
+            await appendLine(paths.ledgerPath(filmId), ledgerLine('')).catch(() => {});
+            throw error;
+          }
+          await appendLine(paths.ledgerPath(filmId), ledgerLine(filePath));
 
           results.push({
             line_index: i + 1,
@@ -514,6 +523,87 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           film_id: filmId,
           total_cost_usd: Number(totalCostUsd.toFixed(5)),
           lines: results,
+        });
+        });
+      }),
+  );
+
+  server.tool(
+    'dialogue_table_read',
+    'Table-reads a sequence: estimates every dialogue line duration (DialogueDNA pace + pause tags), scans lines against the kill list, measures existing stems via ffprobe, flags shots whose dialogue overflows their duration, and concatenates existing stems into audio/table_read_<sequence>.wav when every line is rendered. Zero spend — synthesis stays in dialogue_render.',
+    {
+      sequence: z.string(),
+      film_id: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        if (!/^[a-z0-9_-]+$/i.test(a.sequence)) {
+          throw errValidation(`invalid sequence id "${a.sequence}"`, 'use lowercase letters/digits with - or _');
+        }
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const shotFiles = (await readdir(paths.shotsDir(filmId)).catch(() => [] as string[]))
+          .filter((f) => f.endsWith('.json')).sort();
+        if (shotFiles.length === 0) {
+          throw errValidation(`film "${filmId}" has no shots to table-read`, 'create shots with dialogue for this sequence first');
+        }
+        type ShotRow = { id: string; sequence: string; durationS: number; audioBlock?: { dialogue?: Array<{ voiceRef?: string; line: string }> } };
+        const shots: ShotRow[] = [];
+        for (const f of shotFiles) {
+          try { shots.push(JSON.parse(await readFile(join(paths.shotsDir(filmId), f), 'utf8')) as ShotRow); } catch { /* skip unreadable */ }
+        }
+        const inSeq = shots.filter((s) => s.sequence === a.sequence);
+        if (inSeq.length === 0) {
+          throw errValidation(`sequence "${a.sequence}" has no shots in film "${filmId}"`, 'pass a sequence that exists in the shot table');
+        }
+        const dnaByCharacter: Record<string, DialogueDNA> = {};
+        const existingStems = new Set<string>();
+        const measured = new Map<string, number>();
+        for (const shot of inSeq) {
+          const dialogue = shot.audioBlock?.dialogue ?? [];
+          for (let i = 0; i < dialogue.length; i++) {
+            const stemPath = paths.audioPath(filmId, `${shot.id}_line_${i + 1}.wav`);
+            try { await stat(stemPath); existingStems.add(stemPath); } catch { /* unrendered */ }
+            if (existingStems.has(stemPath)) {
+              const probe = await probeMedia(stemPath).catch(() => null);
+              if (probe && probe.durationS > 0) measured.set(`${shot.id}#${i + 1}`, probe.durationS);
+            }
+            const ref = dialogue[i].voiceRef;
+            if (ref && !(ref in dnaByCharacter)) {
+              try {
+                dnaByCharacter[ref] = JSON.parse(await readFile(join(paths.assetDir(filmId, 'characters', ref), 'dialogue_dna.json'), 'utf8')) as DialogueDNA;
+              } catch { /* no DNA on file */ }
+            }
+          }
+        }
+        const plan = buildTableReadPlan(
+          inSeq.map((s) => ({ id: s.id, sequence: s.sequence, durationS: s.durationS, dialogue: s.audioBlock?.dialogue ?? [] })),
+          { sequence: a.sequence, dnaByCharacter, existingStems, measured, stemPathFor: (shotId, i) => paths.audioPath(filmId, `${shotId}_line_${i}.wav`) },
+        );
+        let tableReadPath: string | null = null;
+        if (plan.lines.length > 0 && plan.unrenderedCount === 0) {
+          const listPath = paths.audioPath(filmId, `table_read_${a.sequence}_list.txt`);
+          tableReadPath = paths.audioPath(filmId, `table_read_${a.sequence}.wav`);
+          const listBody = plan.lines.map((l) => `file '${l.stemPath.replace(/'/g, "'\\''")}'`).join('\n') + '\n';
+          await writeFile(listPath, listBody);
+          try {
+            await execFileAsync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listPath, '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '1', tableReadPath]);
+          } finally {
+            await rm(listPath, { force: true }).catch(() => {});
+          }
+        }
+        return out({
+          film_id: filmId,
+          sequence: a.sequence,
+          lines: plan.lines.map((l) => ({
+            shot_id: l.shotId, line_index: l.lineIndex, voice_ref: l.voiceRef ?? null, line: l.line,
+            estimated_s: l.estimatedS, measured_s: l.measuredS, stem_path: l.stemPath,
+            rendered: l.rendered, flags: l.flags, motto: l.motto,
+          })),
+          per_shot: plan.perShot.map((p) => ({ shot_id: p.shotId, duration_s: p.durationS, spoken_s: p.spokenS, fit: p.fit })),
+          unrendered_count: plan.unrenderedCount,
+          table_read_path: tableReadPath,
+          total_estimated_s: plan.totalEstimatedS,
+          total_cost_usd: 0,
         });
       }),
   );
