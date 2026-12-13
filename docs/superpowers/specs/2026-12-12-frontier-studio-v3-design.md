@@ -462,3 +462,141 @@ Per phase, all must pass before moving on:
    quota checks in `doctor`; default: `us-central1` or operator region.
 3. Hero-character voice strategy: zero-shot lane clone vs GPT-SoVITS
    fine-tune — decided by Phase 2 benchmark measurements, per character.
+
+## 15. Appendix A — Vertex AI capability map and usage recipes (2026-12-12)
+
+Source: official Google Cloud / Gemini API docs fetched 2026-12-12.
+Model IDs are pinned per lane config; `doctor` verifies availability per
+project/region (global endpoints where noted).
+
+### 15.1 Video: Gemini Omni Flash 1.2 (`gemini-omni-1.2-flash`) and Veo 3.1
+
+Omni Flash 1.2 (Interactions API, Vertex `global` or Gemini API):
+3–15s output, 360p/720p/1080p/4K (1080p/4K upscaled), 24 fps, native
+audio, aspect 16:9 or 9:16, reproducible `seed`. Pricing ≈ $0.023/s
+360p, $0.07/s 720p, $0.104/s 1080p, $0.209/s 4K.
+Modes that map directly onto our shot law:
+
+- **Subject/reference-to-video:** up to 6 reference images (max 3 per
+  character, 2 characters) — our locked sheet/plate set *is* the
+  element/ingredient set. Up to 3 reference videos (3–10s) or 1 (11–15s).
+- **First+last frame interpolation:** two locked frames → 3–10s shot.
+  Storyboard panel pairs become shot boundaries.
+- **Extension:** per-turn extend, ≤30s total — long takes without
+  re-rendering the head.
+- **Conversational edit:** multi-turn natural-language edits preserving
+  the rest of the scene — our `repair_shot` (restyle/fix) without a
+  separate edits endpoint.
+- Delivery: inline base64 or `gcs_uri` (use GCS for ≥1080p), sync/async
+  (`background: true`), interactions retained 7 days.
+
+Veo 3.1 (`veo-3.1-generate-001`, fast/lite variants): 4/6/8s, sampleCount
+1–4, aspect 16:9/9:16, 720p/1080p/4K, `personGeneration: allow_adult`,
+seed, long-running operation polled to completion, output to GCS.
+Role in v3: premium hero-shot lane where its motion/physics quality
+justifies cost; Omni Flash is the volume lane (cheaper per second,
+longer clips, editing turns). Vultr H3 remains the budget lane.
+
+**Prompt recipe (compiled from our structured shot record, per Google's
+video prompt guide):** subject → action (sequenced beats + subtle
+expressions) → scene/context → camera angle → camera movement → lens/
+optics → lighting/tone/style/ambiance → temporal pacing → audio in
+separate sentences → negative prompt as bare nouns (never "no/don't").
+Our camera/cinematics enums feed this verbatim; nothing is free-prose.
+
+### 15.2 Image: Nano Banana 3, Nano Banana Pro, Nano Banana 2.1
+
+- **Nano Banana 3** (`gemini-nano-banana-3`): 1K/2K/4K/8K, native alpha
+  PNG, layer decomposition (3–6 full-canvas layers), object segmentation
+  cutouts, dense depth/normal maps, direct upscale task, hard mask-based
+  editing (unmasked pixels preserved), thinking levels, image-search
+  grounding. ≈$0.034/1K, $0.050/2K, $0.113/4K, $0.340/8K (Standard).
+  Production uses: character cutouts for staging composites (segmentation
+  + alpha), plate extension/outpainting, depth maps for director's-desk
+  geo drafts, 8K sheet masters downscaled for panels.
+- **Nano Banana Pro** (`gemini-3-pro-image`): reasoning-driven, studio
+  4K, precise text rendering, complex layouts. ≈$0.134/1K-2K,
+  $0.24/4K. Production uses: labelled turnaround sheets, storyboard
+  contact sheets with legible panel text/numbers, poster/key art.
+- **Nano Banana 2.1** (`gemini-nano-banana-2.1`): multi-turn consistency
+  at volume speed. Production use: per-panel storyboard generation
+  carrying the same reference images turn after turn.
+
+**Storyboard recipe (best quality):** (1) Gemini multimodal model breaks
+the sequence into panels from bible + shot table (1M-token context holds
+the whole film bible); (2) each panel rendered per-panel (not one sheet
+image sliced after) with locked sheet + plate reference images attached,
+Nano Banana 2.1/3, thinking `high` for hero panels; (3) panel text via
+Pro lane when labels needed; (4) first+last panel frames feed Omni/Veo
+interpolation; (5) animatic from panels before paid video spend.
+Per-panel generation with identical references beats slicing a contact
+sheet for identity consistency; contact sheets remain the cheap path.
+
+### 15.3 Voice: Gemini 3.8 Flash TTS + voice replication; Chirp 3 HD
+
+`gemini-3.8-flash-tts` (flagship creative, 130 languages; Flash-Lite for
+volume, 101 languages): studio-grade fidelity, emotional range,
+regional dialects, long-form multi-turn stability (voice identity,
+timbre, volume, room tone held across extended dialogue).
+Pricing ≈ $0.00225 per 10s audio (Standard, 2026), Batch half.
+Character-profile mechanics that matter:
+
+- **Replication:** 60s clean natural reference (longer = better) +
+  consent recording of the verbatim per-language statement
+  ("I am the owner of this voice and have consented…"), both WAV
+  24kHz mono 16-bit, same mic/room. Transcript of consent is verified
+  server-side; mismatch fails creation.
+- **Stored voice** (`store:true`): persistent `voice_...` ID in the
+  project, list/get/delete via Voices API, expires 1 year after last
+  use (use renews). This is the production default for locked casts.
+- **Replication key** (`store:false`): client-held `voicekey_...`,
+  7-day expiry — for privacy-sensitive one-offs only.
+- **Acting control:** per-turn `speech_metadata` (speaker + style) —
+  text is verbatim transcript, so directions must never be typed into
+  the spoken text. Inline point events only: `<laugh>`, `<sigh>`,
+  `<breath>`, `<short pause>`. Multi-speaker: `speaker` on every turn.
+  Voice design personas are built once, then carried by ID with minimal
+  per-line style — exactly our locked-profile model.
+- **Chirp 3 HD / Instant Custom Voice:** stock HD voices for scratch
+  casting; legacy ICV keys (≤10s reference + consent, pace/pause/IPA
+  pronunciation, limited language transfer) remain usable where minted.
+  New work defaults to Gemini replication.
+
+Quality assessment: on paper this is the strongest hosted character
+voice system available to us — persistent stored voices, acting control
+per turn, dialects, and drift-resistant long-form delivery, at
+~$0.0002/second. v3 still verifies rather than trusts: audition gate at
+casting, speaker-consistency scoring per stem, loudness normalization
+to our 48kHz/edit chain (Google output is 24kHz WAV — resample, never
+pretend it is a 48kHz master recording).
+
+### 15.4 Transcription, music, planning models
+
+- **Gemini Transcribe 1:** ≤8h audio, word-level timestamps, 8-speaker
+  diarization, 1000-term custom vocabulary (character/place names),
+  93 languages — powers enroll alignment, caption generation, and
+  dialogue-import verification. WhisperX sidecar remains the $0 path.
+- **Lyria 3.5 / Lyria 3 Clip:** flagship/clip music generation for
+  score stems (`score_arrange_dynamic` inputs), replacing bridge-only
+  music prompts where licensed terms allow.
+- **Gemini 4 / 3.8 multimodal reasoners:** script breakdown, shot-table
+  planning, storyboard panel breakdown, QC vision review (frame grabs
+  scored against sheet/plate references) — the director layer above
+  the render lanes.
+
+### 15.5 Versus Higgsfield MCP
+
+Higgsfield's MCP aggregates 35+ frontier models (its homepage lists
+Seedance 2.5, Nano Banana 3, its own Genjutsu/Happy Wan) behind cinematic
+camera controls, character consistency features, and an agentic engine,
+with polished UI. Where it is ahead today: preset/camera-pack maturity
+and UX polish. Where direct Vertex access wins: same frontier models
+(Omni Flash 1.2, Veo 3.1, Nano Banana 3/Pro, Gemini 3.8 TTS replication)
+with no middleman limits, plus laws Higgsfield does not enforce —
+consent-gated voice casting, verbatim geo-locks, world bible, budget
+ledger with reconciliation, stem-based assembly, OTIO/EDL export,
+plain-file auditability. v3 closes the preset gap by shipping a
+camera-move template library (licensed OSS data where suitable) compiled
+into the §15.1 prompt recipe. Claim discipline: v3 is "more powerful"
+only when those departments are built and measured; until then the
+honest statement is "stronger models + stronger laws, UX still catching up."
