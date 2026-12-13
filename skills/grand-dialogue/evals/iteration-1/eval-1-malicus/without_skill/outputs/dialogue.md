@@ -1,0 +1,8 @@
+MALIC: Statute Three hangs on that wall, smith. Open the vent and let the titan breathe. [direct order under law]
+CORVUS: Plate's red at the seam. Hammer handle's heating through. Vent opens at count twelve — we are at nine. [procedure deflection; refusal by delay]
+MALIC: I gave the order twice. Exile follows a smith who stalls beside an anvil. Open it. [threat of exile]
+CORVUS: Count ten. Heat's climbing the left plate. Keep clear of the hammer swing. [measurement deflection; holds the line]
+MALIC: You will kneel for less defiance than this. The titan stirs. Open the vent. [escalation; fear showing as urgency]
+CORVUS: Count eleven. Two steps left before the seam gives way. Stand back from the vent. [warning stands in for refusal]
+MALIC: The order stands under statute. Exile is posted, sealed, and carried out. Open it now. [closing threat; repetition betrays fear]
+CORVUS: Count twelve. Plate's thinning black with the heat — it takes it first. Vent stays seated. Hammer down. [final refusal; heat transferred to his own plate]
