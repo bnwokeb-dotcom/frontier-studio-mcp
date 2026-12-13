@@ -335,6 +335,20 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
       cornea_spec: z.string().optional(),
       collar_harness: z.string().optional(),
     }).optional(),
+    dialogue_dna: z.object({
+      lexicon_include: z.array(z.string()),
+      lexicon_banish: z.array(z.string()).default([]),
+      sentence_length: z.string(),
+      grammar_habit: z.string(),
+      evasion_pattern: z.string(),
+      profanity: z.string().optional(),
+      address_habit: z.string(),
+      pressure_shift: z.string(),
+      attitude: z.string(),
+      unspeakable: z.string(),
+      world_anchor: z.string(),
+      signature_tactics: z.array(z.string()).optional(),
+    }).optional(),
   }, async (a) => guard(async () => {
     const filmId = await filmIdOf(a.film_id);
     const biologicalMarkers: BiologicalMarkers | undefined = a.biological_markers
@@ -357,6 +371,22 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
       voiceId: a.voice_id,
       voiceProvider: a.voice_provider,
       parentDna: a.parent_dna,
+      ...(a.dialogue_dna ? {
+        dialogueDna: {
+          lexiconInclude: a.dialogue_dna.lexicon_include,
+          lexiconBanish: a.dialogue_dna.lexicon_banish,
+          sentenceLength: a.dialogue_dna.sentence_length,
+          grammarHabit: a.dialogue_dna.grammar_habit,
+          evasionPattern: a.dialogue_dna.evasion_pattern,
+          profanity: a.dialogue_dna.profanity,
+          addressHabit: a.dialogue_dna.address_habit,
+          pressureShift: a.dialogue_dna.pressure_shift,
+          attitude: a.dialogue_dna.attitude,
+          unspeakable: a.dialogue_dna.unspeakable,
+          worldAnchor: a.dialogue_dna.world_anchor,
+          signatureTactics: a.dialogue_dna.signature_tactics,
+        },
+      } : {}),
       ...(biologicalMarkers && Object.keys(biologicalMarkers).length > 0 ? { biologicalMarkers } : {}),
     });
     return out(assetDir);

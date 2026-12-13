@@ -6,6 +6,7 @@ import { errValidation, errNotFound } from '../errors.js';
 import { assertId, filmMetaOrThrow } from './film.js';
 import type { AssetKindDir, StudioPaths } from './paths.js';
 import { assertImageContent } from '../media/content_qc.js';
+import { validateDialogueDNA, dialogueDNAMarkdown, type DialogueDNA } from './dialogue_dna.js';
 
 export type AssetKind = 'character' | 'location' | 'prop' | 'style';
 const KIND_DIR: Record<AssetKind, AssetKindDir> = {
@@ -56,6 +57,7 @@ export interface AssetInput {
   voiceSamplePath?: string; voiceId?: string; voiceProvider?: 'google' | 'elevenlabs';
   biologicalMarkers?: BiologicalMarkers;
   parentDna?: string;
+  dialogueDna?: DialogueDNA;
 }
 
 const kindDirOf = (kind: AssetKind): AssetKindDir => {
@@ -73,6 +75,12 @@ export async function assetRegister(paths: StudioPaths, filmId: string, input: A
   if (!input.descriptor?.trim()) {
     throw errValidation('descriptor is required', 'the descriptor is the identity the model gets in every shot — write it fully');
   }
+  if (input.dialogueDna) {
+    if (input.kind !== 'character') {
+      throw errValidation('dialogue_dna is a character-only record', 'attach dialogue_dna to characters; locations/props/styles carry descriptor+geo instead');
+    }
+    validateDialogueDNA(input.dialogueDna);
+  }
   if (input.kind === 'character' && (!input.voice?.trim() || !input.acting?.trim())) {
     throw errValidation(`character "${input.assetId}" needs voice and acting blocks`,
       'voice: register+tempo+accent+manner · acting: behavior paragraph — the completeness law');
@@ -81,6 +89,10 @@ export async function assetRegister(paths: StudioPaths, filmId: string, input: A
   if (input.kind === 'character') {
     await writeText(joinDir(dir, 'voice.md'), input.voice!.trim());
     await writeText(joinDir(dir, 'acting.md'), input.acting!.trim());
+    if (input.dialogueDna) {
+      await writeText(joinDir(dir, 'dialogue_dna.json'), JSON.stringify(input.dialogueDna, null, 2));
+      await writeText(joinDir(dir, 'dialogue_dna.md'), dialogueDNAMarkdown(input.dialogueDna));
+    }
 
     if (input.voiceSamplePath) {
       await copyFile(input.voiceSamplePath, joinDir(dir, 'voice_sample.wav'));
