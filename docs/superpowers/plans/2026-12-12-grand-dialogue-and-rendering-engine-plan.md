@@ -240,3 +240,31 @@ mapped below and eval-tested on arrival (Track A RED/GREEN unchanged).
 Unchanged: honesty clause — Dominion itself forbids promising views/CTR;
 the portfolio logic (field of 15, eliminate to 3, series compounding)
 is how hit probability is manufactured, never guaranteed per film.
+
+### Dominion triage (2026-12-12, operator correction)
+
+Dominion_Studio is documentary-shaped and bloated; it is a quarry of
+ideas, not an adopted system. The import table above is a source pool
+only. Explicit triage:
+
+**Pick (each must pass Track A evals or be dropped):**
+- No-model-prose kill list (§5.1 structural tells, §5.2 lexical bans) → scanner patterns, distilled to machine-checkable forms only
+- Blind separation test → Track A assertion (≤1 attribution error)
+- Idiolect lock *fields* (lexicon set/banish, sentence length, grammar habit, evasion, pressure shift, unspeakable, world anchor) → DialogueDNA, trimmed to fields that change generated lines
+- Performance score fields (want / cannot-say / tactic switch / tell / reaction delay / exit state) → dialogue line schema
+- Earning test (pressure, asymmetry, irreversibility, coverage) → one validator gate, four booleans
+- Aura core only: want→cost→restraint + hands-that-know/refusal generators → character bible fields; the 8×8 machinery is not imported
+- Reference pack + first/last chain classes A–D (Omni doc) → Tasks 8–9, simplified to our shot fields
+- Gauntlet principle (fresh-context blind attack, tier-labelled provenance) → Track C proof method
+
+**Reject:**
+- Documentary narration architecture (Modes A/W/C shares, narrator contracts, voiceover-first outputs) — our films are acted fiction, dialogue/silence/picture led
+- Canon-lock bureaucracy, territory/hunt tournament (15-play field, Guillotine/Mute Cut), stage gates and receipt validators, discovery-evidence hashing — process theatre that produces paperwork, not films
+- Model-routing org charts and roleplay reviewer tiers as compliance claims
+- Any Dominion prose rule that cannot be expressed as a checkable pattern or eval assertion
+
+**Level-up sequence (lean, fiction-first):**
+1. DialogueDNA + scanner + table-read (Tasks 2, 4) seeded with distilled kill list — measured by blind attribution on existing cast scenes, baseline vs new
+2. Skill recipe (Task 3) only after scanner/DNA exist — skill teaches judgment the machines can't, eval-gated
+3. Rendering gates (Tasks 7–10): content QC, reference packs, chain contract, vision critic
+4. One vertical slice (Task 12) judged blind against old takes — ship only what wins; everything else stays in the quarry
