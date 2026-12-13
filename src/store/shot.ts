@@ -67,7 +67,7 @@ export interface CinematicsBlock {
 
 export type ContinuityType = 'cut' | 'continuous' | 'match_cut' | 'transition';
 
-export interface DialogueLine { voiceRef?: string; line: string }
+export interface DialogueLine { voiceRef?: string; line: string; tactic?: string; subtext?: string }
 export interface AudioBlock { dialogue?: DialogueLine[]; sfx?: string; music?: 'none' }
 export interface TakeEntry { jobId: string; verdict: 'pending' | 'kept' | 'rejected'; costUsd?: number; notes?: string }
 
