@@ -214,3 +214,29 @@ After (Colossus, tactic=confess fear sideways, counting its own fissures): "You 
 - Spec coverage: §6.6 voice ← Tasks 2/4/6; §15.1 Omni/Veo ← Tasks 8/9/11; §15.2/§18.2 image QC ← Task 7/10; §16.3 verbatim/seed/motion-only ← Task 8; §17 versioning ← Task 6; §18.3 purge law ← Tasks 4/7; Lumina canvas OS deferred explicitly to follow-up plan (node graph UI after engine proof, per §15.5 honesty clause).
 - Placeholder scan: no TBD/TODO; model IDs and prices pinned from docs fetched 2026-12-12.
 - Type consistency: `compileRenderPrompt`, `scanDialogueLine`, `assessImageContent`, lane contract names used identically across tasks.
+
+---
+
+## Dominion Import (2026-12-12) — superseding inputs
+
+Source system: `C:\Users\hp\Documents\PROJECTS\Dominion_Studio` (22 skills
+in `.agents/skills/dominion-*`, doctrine in `04_Production_System/`,
+validations in `Validators/`, canon in `02_Territories/`). Dominion is
+the screenwriting brain; Frontier MCP is the execution engine. This
+import supersedes the invented parts of Tasks 2–4 and 8–10 where they
+conflict. No Dominion rule is copied forward silently — each import is
+mapped below and eval-tested on arrival (Track A RED/GREEN unchanged).
+
+| Dominion source | Frontier destination | Change to this plan |
+|---|---|---|
+| `DIALOGUE_VOICE_ENGINE_v1.md` §5 kill list (structural tells + banned lexicon), §5.3 blind separation, §3 earning test, §6 idiolect schema, §7 performance score, §8 subtext engineering | Task 4 `scanDialogueLine` pattern library; Task 2 DialogueDNA schema | DNA schema gains `UNSPEAKABLE`, `WORLD_ANCHOR`, `PRESSURE_SHIFT`, `ADDRESS_HABIT`, `PROFANITY` — superset of Task 2 draft. Scanner seeds §5.1/5.2 lists verbatim. Earning test (two-body pressure, asymmetric information, irreversibility, coverage viability) becomes a `shot_table_validate` scene gate |
+| `dominion-dialogue-writer` skill (performance scores, one-knife law, silence-as-line) + `dominion-script-room` (draft/refine/adversarial/human roles, surgical patch contract with `REVISION_ID…VERDICT`, protected decisions, humor law) | Task 3 skill authoring | Skill recipe absorbs performance-score + knife structure; refinement passes become patch-only with protected-decisions list (territory, chooser, opponent strategy, runtime, irreversible act, blood price, ending residue) enforced in the tool layer |
+| `dominion-character-designer` (Aura Engine: want→cost→restraint, 8 generators, 8 killers, aura test) + `CHARACTER_BIBLE_SPEC.md` | Spec §17 Character Bible v2 | Bible must carry WANT/cost or rebuild; ≥4 aura generators per Tier A principal, unique combinations; killers checked in sheet/pack QC. §17 item 2 gains aura fields |
+| `VISUAL_PRODUCTION_OMNIFLASH_v1.md` (reference pack, 2×2 multishot contract, first/last chain classes A–D, motion map, extension 10→40s, resolution ladder, acceptance gates; written for Omni 1.1) | Tasks 8–10 | Reference-set builder adopts the Dominion reference pack (neutral plates front/¾/profile, 3s reference clip, hands+prop plate, performance grid, pair blocking plate) mapped to Omni 1.2's ≤6 images / ≤3 ref videos. Chain contract A–D adopted verbatim. Doc updated 1.1→1.2 at import |
+| `GOLDEN_EXEMPLARS_v1.md` (3 complete annotated dialogue scenes) | Task 1 eval set | Exemplars become the gold-standard shape references for GREEN grading (shape transfers, lines never copied) |
+| Gauntlet (`GAUNTLET_LOOP_QUALITY_STRATEGY`, `Gauntlet_Loop_Specification_v5`) + review tiers 0–3 (`CLAUDE.md`) | Track C verification | Proof pass runs fan-out → cold attack → blind comparison → refinement with tier-labelled provenance; repair same defect ≤2× then change strategy or kill; `REBUILD_DELTA` records mandatory |
+| Origination (`CLAUDE.md`, `CINEMA_DOCTRINE_v1`, hunt doctrine: territory→question→discovery→package pairs tested pre-draft→15-play field→Guillotine/Mute Cut/Blind Duel→3 survivors) | Spec §16.4 | Packaging moves earlier: title/thumbnail pairs are tested at origination, before full cards — supersedes "package the finished film" sequencing |
+
+Unchanged: honesty clause — Dominion itself forbids promising views/CTR;
+the portfolio logic (field of 15, eliminate to 3, series compounding)
+is how hit probability is manufactured, never guaranteed per film.
