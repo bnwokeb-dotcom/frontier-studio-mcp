@@ -23,6 +23,7 @@ export interface VideoLaneRequest {
   quality: VideoQuality; // default 'standard'
   firstFrame?: { data: Buffer; mimeType: string }; // frame_images[0], mutually exclusive with references
   lastFrame?: { data: Buffer; mimeType: string };
+  seed?: number; // per-sequence consistency seed (Omni generation_config.seed)
 }
 
 export interface VideoJobRef {

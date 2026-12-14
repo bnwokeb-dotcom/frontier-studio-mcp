@@ -120,6 +120,7 @@ export class OmniVideoLane implements VideoLane {
         resolution: resolutionForQuality(req.quality),
         duration: `${req.durationS}s`,
       },
+      ...(req.seed !== undefined ? { generation_config: { seed: req.seed } } : {}),
     };
     const res = await this.fetchFn(this.interactionsUrl(), {
       method: 'POST',

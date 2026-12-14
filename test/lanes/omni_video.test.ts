@@ -81,6 +81,13 @@ describe('OmniVideoLane submit/status/result', () => {
     expect(art.costUsd).toBeCloseTo((28960 / 1_000_000) * 12, 3); // money rounds to 4dp in-lane
   });
 
+  it('sends generation_config.seed when provided (per-sequence consistency law)', async () => {
+    const captured = { bodies: [] as any[] };
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch(captured));
+    await lane.submit(req({ seed: 4242 }));
+    expect(captured.bodies[0].generation_config).toMatchObject({ seed: 4242 });
+  });
+
   it('refuses durations outside 3-15 whole seconds before any token fetch', async () => {
     const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
     await expect(lane.submit(req({ durationS: 2 }))).rejects.toMatchObject({ code: 'VALIDATION' });

@@ -71,6 +71,14 @@ import { guard, out } from './registry.js';
 import { runBilledVideoSubmit } from './billed.js';
 import { liveLaneConfig, readRefImage } from './image.js';
 
+/** Per-sequence consistency seed (best-practice guide: same seed across a
+ *  character's scenes). Deterministic FNV-1a over film+sequence. */
+function sequenceSeed(filmId: string, sequence: string): number {
+  let h = 2166136261;
+  for (const ch of `${filmId}/${sequence}`) { h ^= ch.codePointAt(0) ?? 0; h = Math.imul(h, 16777619); }
+  return (h >>> 0) % 2147483647;
+}
+
 async function resolveVideoLane(studioRoot: string, laneName: 'vultr' | 'vertex' | 'omni' = 'vultr'): Promise<VideoLane> {
   const cfg = liveLaneConfig(studioRoot);
   if (laneName === 'vertex') {
@@ -509,6 +517,7 @@ export async function submitShotRender(opts: {
     quality,
     firstFrame,
     ...(opts.lastFrame ? { lastFrame: opts.lastFrame } : {}),
+    ...(laneName === 'omni' ? { seed: sequenceSeed(filmId, shot.sequence) } : {}),
   };
 
   // 8. the money law, ONE copy (billed.ts): estimate → ensureBudget →

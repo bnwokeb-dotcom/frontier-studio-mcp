@@ -46,6 +46,16 @@ describe('compileRenderPrompt', () => {
     expect(r.prompt).toContain('banners snap'); // environmental motion carried
   });
 
+  it('I2V structured motion emits camera/subject/environment channels separately', () => {
+    const r = compileRenderPrompt({
+      ...base, mode: 'i2v',
+      motion: { camera: 'slow dolly in', subject: 'her free hand tightens on the latch', environment: 'steam crosses the frame' },
+    });
+    expect(r.prompt).toContain('Camera motion: slow dolly in');
+    expect(r.prompt).toContain('Subject animation: her free hand tightens');
+    expect(r.prompt).toContain('Environmental animation: steam crosses');
+  });
+
   it('scrubs banned slop tokens from action with warnings, descriptors untouched', () => {
     const r = compileRenderPrompt({ ...base, action: 'An 8K masterpiece with glowing runes as she lifts the seal, Unreal Engine render' });
     expect(r.prompt).not.toContain('masterpiece');

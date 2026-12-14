@@ -25,8 +25,10 @@ export interface RenderCompileParts {
   dialogue?: RenderDialogueLine[];
   sfx?: string;
   mode: RenderMode;
-  /** I2V only: motion direction (camera + subject + environment). Required in i2v mode. */
-  motion?: string;
+  /** I2V only: motion direction. String (free text) or structured channels
+   *  per the official guide: camera motion / subject animation /
+   *  environmental animation, emitted as separate labeled lines. */
+  motion?: string | { camera?: string; subject?: string; environment?: string };
 }
 
 export interface RenderCompileResult {
@@ -64,12 +66,20 @@ export function compileRenderPrompt(parts: RenderCompileParts): RenderCompileRes
   const lines: string[] = [];
 
   if (parts.mode === 'i2v') {
-    if (!parts.motion?.trim()) {
+    const m = parts.motion;
+    const hasMotion = typeof m === 'string' ? m.trim().length > 0 : m && (m.camera?.trim() || m.subject?.trim() || m.environment?.trim());
+    if (!hasMotion) {
       throw errValidation('i2v mode requires motion text', 'describe camera movement, subject animation, and environmental changes only — the source frame already carries subject, scene, and light');
     }
     // Motion-only law: the locked first frame IS the subject/scene/style.
     lines.push('Animate the reference frame; the subject carries the scene — move only what follows.');
-    lines.push(`Motion: ${scrubBanned(parts.motion, warnings, 'motion text')}`);
+    if (typeof m === 'string') {
+      lines.push(`Motion: ${scrubBanned(m, warnings, 'motion text')}`);
+    } else if (m) {
+      if (m.camera?.trim()) lines.push(`Camera motion: ${scrubBanned(m.camera, warnings, 'camera motion')}`);
+      if (m.subject?.trim()) lines.push(`Subject animation: ${scrubBanned(m.subject, warnings, 'subject animation')}`);
+      if (m.environment?.trim()) lines.push(`Environmental animation: ${scrubBanned(m.environment, warnings, 'environmental animation')}`);
+    }
   } else {
     if (parts.descriptors && parts.descriptors.length > 0) {
       lines.push(`Subject: ${parts.descriptors.join(' ')}`);
