@@ -8,6 +8,7 @@ export interface AudioLaneRequest {
   voiceId?: string; // For ElevenLabs or custom cloned voice
   speakingRate?: number;
   sampleRateHertz?: number;
+  style?: string; // Gemini TTS turn-level delivery (speech_metadata.style)
 }
 
 export interface AudioArtifact {
@@ -18,7 +19,7 @@ export interface AudioArtifact {
 }
 
 export interface AudioLane {
-  readonly kind: 'google' | 'elevenlabs';
+  readonly kind: 'google' | 'elevenlabs' | 'gemini';
   price(request: AudioLaneRequest): number;
   synthesize(request: AudioLaneRequest): Promise<AudioArtifact>;
 }

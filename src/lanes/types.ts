@@ -8,6 +8,8 @@ export interface ImageLaneRequest {
   aspectRatio: string;
   imageSize: ImageSize;
   previousInteractionId?: string;
+  background?: 'transparent' | 'opaque' | 'auto'; // Nano Banana 3 native alpha
+  thinkingLevel?: 'minimal' | 'medium' | 'high'; // NB3/Pro thinking config
 }
 
 export interface LaneInteraction {

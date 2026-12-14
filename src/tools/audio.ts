@@ -15,6 +15,7 @@ import { ensureBudget, recordSpend } from '../budget.js';
 import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { GoogleAudioLane, ElevenLabsAudioLane, type AudioLane } from '../lanes/audio.js';
+import { GeminiTTSLane } from '../lanes/gemini_tts.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { guard, out } from './registry.js';
@@ -395,7 +396,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
       shot_id: z.string(),
       film_id: z.string().optional(),
       voice_name: z.string().optional(),
-      lane: z.enum(['google', 'elevenlabs']).optional(),
+      lane: z.enum(['google', 'elevenlabs', 'gemini']).optional(),
     },
     async (a) =>
       guard(async () => {
@@ -414,7 +415,13 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
         const laneKind = a.lane ?? 'google';
 
         let audioLane: AudioLane;
-        if (laneKind === 'elevenlabs') {
+        if (laneKind === 'gemini') {
+          const key = cfg.geminiApiKey;
+          if (!key) {
+            throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env or use google lane');
+          }
+          audioLane = new GeminiTTSLane(key);
+        } else if (laneKind === 'elevenlabs') {
           const key = process.env.ELEVENLABS_API_KEY;
           if (!key) {
             throw errValidation('missing ELEVENLABS_API_KEY', 'set ELEVENLABS_API_KEY in .env or use google lane');
@@ -467,7 +474,11 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
           const currentLaneKind = lineLaneKind ?? 'google';
           let lineAudioLane = audioLane;
-          if (currentLaneKind === 'elevenlabs' && audioLane.kind !== 'elevenlabs') {
+          if (currentLaneKind === 'gemini' && audioLane.kind !== 'gemini') {
+            const key = cfg.geminiApiKey;
+            if (!key) throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env');
+            lineAudioLane = new GeminiTTSLane(key);
+          } else if (currentLaneKind === 'elevenlabs' && audioLane.kind !== 'elevenlabs') {
             const key = process.env.ELEVENLABS_API_KEY;
             if (!key) throw errValidation('missing ELEVENLABS_API_KEY', 'set ELEVENLABS_API_KEY in .env');
             lineAudioLane = new ElevenLabsAudioLane(key);

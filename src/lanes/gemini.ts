@@ -16,6 +16,14 @@ export const GEMINI_PRICES: Record<'1K' | '2K' | '4K', number> = {
   '4K': 0.24,
 };
 
+/** Nano Banana 3 per-image USD (official pricing, fetched 2026-12-12). */
+export const NB3_PRICES: Record<'1K' | '2K' | '4K', number> = {
+  '1K': 0.0336,
+  '2K': 0.0504,
+  '4K': 0.113,
+};
+export const NB3_MODEL = 'gemini-nano-banana-3';
+
 /** The parts of an Interactions API response body this lane reads. */
 interface GeminiResponseBody {
   interaction?: { id?: string };
@@ -51,6 +59,7 @@ export class GeminiLane implements ImageLane {
     private credential: string,
     private fetchFn: FetchLike = fetch,
     private bearer = false,
+    private model: string = GeminiLane.MODEL,
   ) {}
 
   static fromConfig(cfg: StudioConfig): GeminiLane {
@@ -69,12 +78,15 @@ export class GeminiLane implements ImageLane {
     fetchFn: FetchLike = fetch,
     env: Record<string, string | undefined> = process.env,
   ): Promise<GeminiLane> {
+    const model = env.GEMINI_IMAGE_MODEL?.trim() || GeminiLane.MODEL;
     if (cfg.geminiApiKey) {
-      return new GeminiLane(cfg.geminiApiKey, fetchFn);
+      return new GeminiLane(cfg.geminiApiKey, fetchFn, false, model);
     }
     const adcPath = (cfg.googleApplicationCredentials ?? env.GOOGLE_APPLICATION_CREDENTIALS)?.trim();
     if (adcPath) {
-      return GeminiLane.fromAdc(adcPath, fetchFn);
+      const lane = await GeminiLane.fromAdc(adcPath, fetchFn);
+      lane.model = model;
+      return lane;
     }
     throw errAuth(
       'GEMINI_API_KEY is not set',
@@ -109,12 +121,12 @@ export class GeminiLane implements ImageLane {
   }
 
   price(req: ImageLaneRequest): number {
-    return GEMINI_PRICES[req.imageSize];
+    return (this.model === NB3_MODEL ? NB3_PRICES : GEMINI_PRICES)[req.imageSize];
   }
 
   async submit(req: ImageLaneRequest): Promise<LaneInteraction> {
     const body = {
-      model: GeminiLane.MODEL,
+      model: this.model,
       input: [
         { type: 'text', text: req.prompt },
         ...req.refImages.map((r) => ({
@@ -128,7 +140,9 @@ export class GeminiLane implements ImageLane {
         mime_type: 'image/png',
         aspect_ratio: req.aspectRatio,
         image_size: req.imageSize,
+        ...(req.background ? { background: req.background } : {}),
       },
+      ...(req.thinkingLevel ? { generation_config: { thinking_level: req.thinkingLevel } } : {}),
       ...(req.previousInteractionId
         ? { previous_interaction_id: req.previousInteractionId }
         : {}),
