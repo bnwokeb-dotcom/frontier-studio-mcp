@@ -77,3 +77,10 @@ Good to go for slice production: 55 tools, build clean, full suite green, live-p
 - Per-stage live proofs itemized with actual costs; zero unbudgeted spend; zero secrets in git (`git log -p` scan clean for key formats)
 - Full suite + build green after every task; new code TDD (failing test watched first)
 - toolzhub.cc serves unified front door; Snow proof reel published on it
+
+## Environment notes
+
+- Windows, PowerShell: use `npm.cmd` / `npx.cmd` (ps1 scripts are execution-policy blocked)
+- Node 24, Python 3.13 (venv at `C:\Users\hp\Documents\PROJECTS\googleflow_mcp\.venv\Scripts\python.exe` has google-auth)
+- `.env` lives in the repo root (gitignored): keys are read from process env by `loadConfig()` — hydrate from `.env` in scripts, never print values
+- VPS access details will be supplied via environment by the operator — never ask for passwords/tokens in chat; use key files / ADC files on disk
