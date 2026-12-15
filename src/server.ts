@@ -9,6 +9,7 @@ import { registerVideoTools } from './tools/video.js';
 import { registerAudioTools } from './tools/audio.js';
 import { registerStagingTools } from './tools/staging.js';
 import { registerStoryboardTools } from './tools/storyboard.js';
+import { registerPrevizTools } from './tools/previz.js';
 import { registerEditorTools } from './tools/editor.js';
 import { registerFlowPromptTools } from './tools/flow_prompts.js';
 import { registerContinuityTools } from './tools/continuity.js';
@@ -26,6 +27,7 @@ export function buildServer(opts: { studioRoot: string }): McpServer {
   registerAudioTools(server, opts.studioRoot);
   registerStagingTools(server, opts.studioRoot);
   registerStoryboardTools(server, opts.studioRoot);
+  registerPrevizTools(server, opts.studioRoot);
   registerEditorTools(server, opts.studioRoot);
   registerFlowPromptTools(server, opts.studioRoot);
   registerContinuityTools(server, opts.studioRoot);
