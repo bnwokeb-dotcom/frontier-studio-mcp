@@ -32,7 +32,7 @@ in both modes; separating them would rebuild it twice.
 |---|---|---|
 | Generation | Cloud Run Generate API (`generate-419066769937.us-east1.run.app`, SA `sa-adlab-api@toolzhub-studio`, aiplatform.user) | NB3 / Omni / Veo / Lyria / Gemini calls, billed to toolzhub-studio credits. Verified live: POST /v1/image returns NB3 output (shot04 staged frame, 10.6s) |
 | Control | Frontier MCP server (this repo) | Lanes, QC gates, ledger, story packets, dialogue gates — the law enforcer for both modes |
-| Render/assembly workers | VPS (persistent) | Blender previz renders, FFmpeg assembly/QC, MCP host. Colab = overflow GPU only (ephemeral, file-based job queue already in AdLab worker) |
+| Render/assembly workers | VPS (persistent, CPU) + Colab GPU (Blender previz) | VPS has no GPU (operator-confirmed): Blender previz runs on Colab T4 via the existing AdLab GCS job queue (file-based handoff: request.json → previz MP4 + camera.json in bucket → MCP/VPS pulls as reference conditioning). VPS handles FFmpeg assembly/QC and MCP hosting. Colab sessions are ephemeral (~12h) — worker is resumable via done.json, Blender reinstalls per session |
 | Storage | GCS (adlab-render-jobs + film buckets) | Job queue, frames, masters, manifests |
 
 **Project discipline (fix the sprawl):** one billing project —
