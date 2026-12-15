@@ -50,6 +50,7 @@ import type { AssetKindDir, StudioPaths } from '../store/paths.js';
 import { initStudio, getActiveFilm } from '../store/studio.js';
 import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow } from '../store/shot.js';
+import { upsertTake } from '../store/takes.js';
 import type { ShotRecord, ShotRef } from '../store/shot.js';
 import { sequenceGeo } from '../store/sequence.js';
 import { findAssetKindDir } from '../store/asset.js';
@@ -838,6 +839,15 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       delete next.note;
       delete next.error_verbatim;
       return next;
+    });
+
+    // 8b. ledger #9: the download is a TAKE on the shot, not only a jobs.json
+    //     entry. Verdict comes from QC (rejected) or stays pending for the
+    //     human pick; kept/any resolvers read takes[], so this must exist.
+    await upsertTake(paths, filmId, entry.shot_id, {
+      jobId: entry.job_id,
+      verdict: qc.verdict === 'rejected' ? 'rejected' : 'pending',
+      costUsd: art.costUsd,
     });
 
     // 9. snake_case wire output; retention: Vultr keeps content 7 days —
