@@ -327,6 +327,7 @@ export async function submitShotRender(opts: {
   quality: VideoQuality;
   firstFrame?: { data: Buffer; mimeType: string }; // repair extend OR staged plate override
   lastFrame?: { data: Buffer; mimeType: string }; // first+last bridge (Vertex lane)
+  referenceVideos?: Array<{ data: Buffer; mimeType: string }>; // Blender previz conditioning (omni)
   strictStaging?: boolean;
   laneName?: 'vultr' | 'vertex' | 'omni';
   tool: string; // ledger tool name: 'render_shot' | 'repair_shot'
@@ -517,6 +518,7 @@ export async function submitShotRender(opts: {
     quality,
     firstFrame,
     ...(opts.lastFrame ? { lastFrame: opts.lastFrame } : {}),
+    ...(opts.referenceVideos ? { referenceVideos: opts.referenceVideos } : {}),
     ...(laneName === 'omni' ? { seed: sequenceSeed(filmId, shot.sequence) } : {}),
   };
 
@@ -551,6 +553,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     last_frame_path: z.string().optional(),
     lane: z.enum(['vultr', 'vertex', 'omni']).optional(),
     strict_staging: z.boolean().optional(),
+    reference_video_path: z.string().optional(),
   }, async (a) => guard(async () => {
     // 1. args
     if (!a.shot_id.trim()) {
@@ -571,6 +574,19 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     const lastFrame = a.last_frame_path?.trim()
       ? await readRefImage(paths, studioRoot, filmId, a.last_frame_path)
       : undefined;
+    let referenceVideos: Array<{ data: Buffer; mimeType: string }> | undefined;
+    if (a.reference_video_path?.trim()) {
+      const raw = a.reference_video_path;
+      const mimeByExt: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
+      const ext = raw.slice(raw.lastIndexOf('.')).toLowerCase();
+      const mimeType = mimeByExt[ext];
+      if (!mimeType) throw errValidation(`unsupported reference video type "${ext || raw}"`, 'reference videos must be .mp4, .mov or .webm (e.g. a previz_fetch previz.mp4)');
+      const candidates = /^[A-Za-z]:[\\/]/.test(raw) || raw.startsWith('/') ? [raw] : [`${studioRoot}/${raw}`, `${paths.filmDir(filmId)}/${raw}`];
+      let data: Buffer | undefined;
+      for (const c of candidates) { try { data = await readFile(c); break; } catch { /* try next */ } }
+      if (!data) throw errNotFound(`reference video not found: ${raw}`, 'use an absolute path, a STUDIO_ROOT-relative path, or fetch the previz first (previz_fetch)');
+      referenceVideos = [{ data, mimeType }];
+    }
 
     // 4–8. the shared ladder (ONE copy — repair_shot reuses it verbatim)
     const sub = await submitShotRender({
@@ -582,6 +598,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       tool: 'render_shot',
       ...(firstFrame ? { firstFrame } : {}),
       ...(lastFrame ? { lastFrame } : {}),
+      ...(referenceVideos ? { referenceVideos } : {}),
       ...(a.lane ? { laneName: a.lane } : {}),
       ...(a.strict_staging ? { strictStaging: true } : {}),
       chainFromShotId: a.chain_from_shot_id,

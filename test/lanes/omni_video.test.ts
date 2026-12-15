@@ -88,6 +88,16 @@ describe('OmniVideoLane submit/status/result', () => {
     expect(captured.bodies[0].generation_config).toMatchObject({ seed: 4242 });
   });
 
+  it('sends reference videos (Blender previz conditioning) as video input parts', async () => {
+    const captured = { bodies: [] as any[] };
+    const lane = new OmniVideoLane('proj', CREDS, mockFetch(captured));
+    await lane.submit(req({ referenceVideos: [{ data: Buffer.from('previz-mp4'), mimeType: 'video/mp4' }] }));
+    const body = captured.bodies[0];
+    const videoPart = body.input.find((p: any) => p.type === 'video');
+    expect(videoPart).toMatchObject({ mime_type: 'video/mp4' });
+    expect(Buffer.from(videoPart.data, 'base64').toString()).toBe('previz-mp4');
+  });
+
   it('refuses durations outside 3-15 whole seconds before any token fetch', async () => {
     const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
     await expect(lane.submit(req({ durationS: 2 }))).rejects.toMatchObject({ code: 'VALIDATION' });

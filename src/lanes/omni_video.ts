@@ -102,10 +102,16 @@ export class OmniVideoLane implements VideoLane {
 
   async submit(req: VideoLaneRequest): Promise<VideoJobRef> {
     this.validateRequest(req);
+    if ((req.referenceVideos?.length ?? 0) > 3) {
+      throw errValidation(`Omni accepts at most 3 reference videos (got ${req.referenceVideos!.length})`, 'keep the strongest previz/motion reference only');
+    }
     const token = await this.ensureToken();
     const input: Array<Record<string, unknown>> = [];
     if (req.firstFrame) input.push({ type: 'image', data: req.firstFrame.data.toString('base64'), mime_type: req.firstFrame.mimeType });
     if (req.lastFrame) input.push({ type: 'image', data: req.lastFrame.data.toString('base64'), mime_type: req.lastFrame.mimeType });
+    for (const rv of req.referenceVideos ?? []) {
+      input.push({ type: 'video', data: rv.data.toString('base64'), mime_type: rv.mimeType });
+    }
     input.push({ type: 'text', text: req.prompt });
 
     const body = {
