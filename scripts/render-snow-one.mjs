@@ -16,6 +16,7 @@ try {
 
 const shotId = process.argv[2] ?? 'sc01-shot01';
 const quality = process.argv[3] ?? 'standard';
+const firstFramePath = process.argv[4] ?? '';
 const FILM = 'film_snow_wyrm_test';
 const cfg = loadConfig();
 if (!cfg.studioLive) { console.error('STUDIO_LIVE=1 required'); process.exit(1); }
@@ -33,7 +34,7 @@ const call = async (name, args) => {
 };
 
 console.log(`render_shot ${FILM}/${shotId} quality=${quality} aspect=21:9`);
-const sub = await call('render_shot', { film_id: FILM, shot_id: shotId, quality, aspect_ratio: '21:9' });
+const sub = await call('render_shot', { film_id: FILM, shot_id: shotId, quality, aspect_ratio: '21:9', ...(firstFramePath ? { first_frame_path: firstFramePath, strict_staging: true } : {}) });
 console.log('submitted:', sub);
 const jobId = sub.job_id;
 if (!jobId) { console.error('no job_id in response'); process.exit(1); }
