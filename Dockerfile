@@ -43,7 +43,8 @@ USER node
 
 EXPOSE 3000
 
+# GET, not --spider: the server answers GET /health only, so a HEAD probe 404s.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1
 
 CMD ["node", "dist/server.js"]
