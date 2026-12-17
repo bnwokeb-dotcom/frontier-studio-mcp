@@ -264,6 +264,9 @@ export async function fetchRemoteApiSfx(opts: {
   duration_s: number;
   sample_rate_hz: number;
 }> {
+  if (opts.provider === 'elevenlabs' && process.env.STUDIO_LIVE !== '1') {
+    throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
+  }
   const prompt = opts.queryOrPrompt.trim();
   if (!prompt) {
     throw errValidation('queryOrPrompt is required', 'describe the viral sound effect or search query');

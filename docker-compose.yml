@@ -7,7 +7,7 @@ services:
     container_name: frontier-studio-mcp
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - MCP_TRANSPORT=sse
       - PORT=3000

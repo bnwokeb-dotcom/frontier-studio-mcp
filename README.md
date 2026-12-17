@@ -119,6 +119,12 @@ node dist/server.js
 
 ### Remote (`sse` / HTTP Headless Daemon & Docker)
 
+The HTTP service has no built-in authentication. Docker Compose publishes it on
+the host loopback interface only. Use an authenticated access layer and
+appropriate origin controls before allowing remote access; do not expose the
+service directly to the internet. Local browser access also requires care
+because the service currently permits cross-origin requests.
+
 ```bash
 # Set MCP_TRANSPORT=sse in .env (or run container):
 docker compose up -d

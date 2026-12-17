@@ -9,6 +9,7 @@ import { initStudio, getActiveFilm } from '../store/studio.js';
 import { readText, appendLine } from '../store/fs.js';
 import { formatBiologicalMarkersClause, readBiologicalMarkers } from '../store/asset.js';
 import { ensureBudget, recordSpend } from '../budget.js';
+import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { GeminiLane } from '../lanes/gemini.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
@@ -164,6 +165,7 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
           });
         }
 
+        if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
         const lane = await GeminiLane.fromConfigOrAdc(cfg);
         const req = {
           prompt: stagingPrompt,
@@ -172,6 +174,7 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
           imageSize: a.image_size ?? '2K',
         };
 
+        return serializeFilmSubmission(studioRoot, filmId, async () => {
         const price = lane.price(req);
         await ensureBudget(paths, filmId, price);
 
@@ -183,11 +186,9 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
 
         const filename = `staging_${a.char_a_id}_${a.char_b_id}_${Date.now()}.png`;
         const artifactPath = join(genDir, filename);
-        await writeFile(artifactPath, artifact.data);
-
         await recordSpend(paths, filmId, artifact.priceUsd);
 
-        const ledgerLine = JSON.stringify({
+        const ledgerLine = (path: string) => JSON.stringify({
           ts: new Date().toISOString(),
           tool: 'staging_build',
           lane: 'gemini',
@@ -195,10 +196,16 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
           cost_usd: artifact.priceUsd,
           verdict: 'kept',
           interaction_id: artifact.interactionId,
-          artifact_path: artifactPath,
+          artifact_path: path,
           ref_images_loaded: refImagesLoaded,
         });
-        await appendLine(paths.ledgerPath(filmId), ledgerLine);
+        try {
+          await writeFile(artifactPath, artifact.data);
+        } catch (error) {
+          await appendLine(paths.ledgerPath(filmId), ledgerLine('')).catch(() => {});
+          throw error;
+        }
+        await appendLine(paths.ledgerPath(filmId), ledgerLine(artifactPath));
 
         return out({
           staging_plate_path: artifactPath,
@@ -209,6 +216,7 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
           location_id: a.location_id,
           layout: a.staging_layout,
           ref_images_loaded: refImagesLoaded,
+        });
         });
       }),
   );

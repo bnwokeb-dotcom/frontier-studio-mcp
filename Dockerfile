@@ -34,6 +34,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 # Copy compiled artifacts and Web Studio UI
 COPY --from=builder /app/dist ./dist
 COPY web ./web
+COPY data ./data
 
 # Create persistent storage folder and set ownership to unprivileged node user
 RUN mkdir -p /data/studio && chown -R node:node /app /data

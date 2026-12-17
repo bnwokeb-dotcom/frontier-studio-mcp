@@ -1,5 +1,5 @@
 // test/continuity/intelligence.test.ts
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { execFile as execFileCb } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,6 +36,7 @@ describe('Lumina / Seedance Continuity Intelligence & Dual-Anchor Voice Consiste
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
@@ -199,7 +200,19 @@ describe('Lumina / Seedance Continuity Intelligence & Dual-Anchor Voice Consiste
     expect(planC4.relation).toBe('reanchor_after_drift');
   });
 
+  it('blocks remote voice cloning when STUDIO_LIVE is disabled', async () => {
+    vi.stubEnv('STUDIO_LIVE', '0');
+    const paths = studioPaths(root);
+    await assetRegister(paths, 'film_lumina', { kind: 'character', assetId: 'char_mother', descriptor: 'A mother', voice: 'Alto', acting: 'Still' });
+    const sample = join(root, 'sample.wav');
+    await execFile('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=0.5', sample]);
+    const fetchFn = vi.fn(async () => { throw new Error('unexpected provider call'); });
+    await expect(enrollCharacterVoice(paths, { film_id: 'film_lumina', character_id: 'char_mother', clone_remote: true, sample_source_path: sample, elevenlabs_api_key: 'test', fetchFn })).rejects.toThrow(/STUDIO_LIVE/);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('enrolls and normalizes permanent 48kHz character voice_sample.wav and supports remote voice cloning', async () => {
+    vi.stubEnv('STUDIO_LIVE', '1');
     const paths = studioPaths(root);
     await assetRegister(paths, 'film_lumina', {
       kind: 'character',

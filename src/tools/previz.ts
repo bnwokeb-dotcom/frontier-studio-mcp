@@ -125,7 +125,9 @@ export function registerPrevizTools(server: McpServer, studioRoot: string): void
         const dir = previzDir(filmId, a.job_id);
         await mkdir(dir, { recursive: true });
         const download = async (objectName: string): Promise<Buffer | null> => {
-          const seg = objectName.split('/').map(encodeURIComponent).join('/');
+          // GCS JSON API needs the WHOLE object name percent-encoded (slash
+          // included): joining encoded segments with a literal '/' 404s.
+          const seg = encodeURIComponent(objectName);
           const dl = await storageFetch(`/download/storage/v1/b/${bucket}/o/${seg}?alt=media`);
           return dl.ok ? (dl.buffer ?? Buffer.from(dl.text)) : null;
         };

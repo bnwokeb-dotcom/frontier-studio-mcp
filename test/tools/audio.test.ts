@@ -8,6 +8,9 @@ import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../../src/server.js';
+import { filmShow, patchFilmMeta } from '../../src/store/film.js';
+import { studioPaths } from '../../src/store/paths.js';
+import { GoogleAudioLane } from '../../src/lanes/audio.js';
 
 const execFile = promisify(execFileCb);
 
@@ -97,6 +100,59 @@ describe('Audio Tools', () => {
     await Promise.all([client.close(), server.close()]);
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     vi.restoreAllMocks();
+  });
+
+  it('prevents concurrent dialogue renders exceeding the budget', async () => {
+    await patchFilmMeta(studioPaths(root), 'film_audio', meta => ({ ...meta, budgetUsd: 0.15 }));
+    await client.callTool({ name: 'shot_create', arguments: {
+      id: 'shot_dialogue', sequence: 'seq01', action: 'Mara turns around.',
+      geo_block: 'dense pine trees, deep snow', refs: [{ asset_id: 'loc_forest', role: 'location' }],
+      camera: { lens: '50mm', move: 'static', reason: 'reaction' },
+      audio_block: { dialogue: [{ line: 'Look at the ridge.' }] }, duration_s: 5,
+    } });
+    vi.spyOn(GoogleAudioLane.prototype, 'price').mockReturnValue(0.1);
+    const synthesize = vi.spyOn(GoogleAudioLane.prototype, 'synthesize').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      return { audioData: Buffer.from('RIFFtest'), mimeType: 'audio/wav', costUsd: 0.1, durationEstimateS: 1 };
+    });
+    const render = () => client.callTool({ name: 'dialogue_render', arguments: { shot_id: 'shot_dialogue' } });
+    const results = await Promise.all([render(), render()]);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+    expect(results.filter(isError)).toHaveLength(1);
+  });
+
+  it('refuses paid dialogue when STUDIO_LIVE is disabled', async () => {
+    await client.callTool({ name: 'shot_create', arguments: {
+      id: 'shot_dialogue', sequence: 'seq01', action: 'Mara turns around.',
+      geo_block: 'dense pine trees, deep snow', refs: [{ asset_id: 'loc_forest', role: 'location' }],
+      camera: { lens: '50mm', move: 'static', reason: 'reaction' },
+      audio_block: { dialogue: [{ line: 'Look at the ridge.' }] }, duration_s: 5,
+    } });
+    vi.stubEnv('STUDIO_LIVE', '0');
+    const synthesize = vi.spyOn(GoogleAudioLane.prototype, 'synthesize').mockRejectedValue(new Error('unexpected provider call'));
+    const result = await client.callTool({ name: 'dialogue_render', arguments: { shot_id: 'shot_dialogue' } });
+    expect(isError(result)).toBe(true);
+    expect(synthesize).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it('records provider charges when the dialogue output cannot be written', async () => {
+    await client.callTool({ name: 'shot_create', arguments: {
+      id: 'shot_dialogue', sequence: 'seq01', action: 'Mara turns around.',
+      geo_block: 'dense pine trees, deep snow', refs: [{ asset_id: 'loc_forest', role: 'location' }],
+      camera: { lens: '50mm', move: 'static', reason: 'reaction' },
+      audio_block: { dialogue: [{ line: 'Look at the ridge.' }] }, duration_s: 5,
+    } });
+    const paths = studioPaths(root);
+    await mkdir(paths.audioPath('film_audio', 'shot_dialogue_line_1.wav'), { recursive: true });
+    vi.spyOn(GoogleAudioLane.prototype, 'synthesize').mockResolvedValue({
+      audioData: Buffer.from('RIFFtest'), mimeType: 'audio/wav', costUsd: 0.1, durationEstimateS: 1,
+    });
+    const result = await client.callTool({ name: 'dialogue_render', arguments: { shot_id: 'shot_dialogue' } });
+    expect(isError(result)).toBe(true);
+    expect((await filmShow(paths, 'film_audio')).spentUsd).toBeCloseTo(0.1);
+    const entry = JSON.parse((await readFile(paths.ledgerPath('film_audio'), 'utf8')).trim());
+    expect(entry).toMatchObject({ tool: 'dialogue_render', cost_usd: 0.1, artifact_path: '' });
   });
 
   it('dialogue_render synthesizes dialogue lines, creates WAV file, records spend and ledger', async () => {

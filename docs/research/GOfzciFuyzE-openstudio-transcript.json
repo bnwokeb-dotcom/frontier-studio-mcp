@@ -1,0 +1,7447 @@
+[
+  {
+    "text": "In this video, I'm going to teach you how\nto build your own open-source Higgsfield.",
+    "start": 0.0,
+    "duration": 4.98
+  },
+  {
+    "text": "Let me show you what it can do.",
+    "start": 5.04,
+    "duration": 1.84
+  },
+  {
+    "text": "Let's start with the motion transfer.",
+    "start": 6.92,
+    "duration": 2.02
+  },
+  {
+    "text": "I'm going to upload a clip",
+    "start": 9.1,
+    "duration": 1.46
+  },
+  {
+    "text": "and then I'm going to describe\na completely different character.",
+    "start": 10.56,
+    "duration": 3.14
+  },
+  {
+    "text": "And just like that, the same\nmovement is now in a brand-new video.",
+    "start": 13.8,
+    "duration": 3.76
+  },
+  {
+    "text": "In the Cinema Studio,\nI can choose a genre,",
+    "start": 18.44,
+    "duration": 2.76
+  },
+  {
+    "text": "a lens and a camera move\nand then simply write my scene.",
+    "start": 21.28,
+    "duration": 3.84
+  },
+  {
+    "text": "And in the Marketing Studio,",
+    "start": 30.1,
+    "duration": 1.7
+  },
+  {
+    "text": "all I have to do is add a photo\nof my product and I get an ad.",
+    "start": 31.88,
+    "duration": 4.0
+  },
+  {
+    "text": "This is the only thing\nthat fixed my dull winter skin.",
+    "start": 35.88,
+    "duration": 2.6
+  },
+  {
+    "text": "Besides that, we can also generate\nimages, speech, and lip sync.",
+    "start": 40.88,
+    "duration": 4.28
+  },
+  {
+    "text": "Okay, you guys, I finally\ntried it and I am obsessed.",
+    "start": 45.46,
+    "duration": 4.86
+  },
+  {
+    "text": "During my research, I found out\nthat Higgsfield is mostly a router.",
+    "start": 51.1,
+    "duration": 3.98
+  },
+  {
+    "text": "20 out of the 22 video model families\nin its catalog come from third parties,",
+    "start": 55.08,
+    "duration": 5.16
+  },
+  {
+    "text": "and we can actually call them directly.",
+    "start": 60.3,
+    "duration": 1.74
+  },
+  {
+    "text": "Now, I understand that everyone\nwatching this has a different goal.",
+    "start": 62.16,
+    "duration": 3.44
+  },
+  {
+    "text": "Some of you want to stop paying\nfor tools like Higgsfield,",
+    "start": 65.72,
+    "duration": 3.18
+  },
+  {
+    "text": "but some of you might be\nbuilding a business around this.",
+    "start": 68.96,
+    "duration": 2.9
+  },
+  {
+    "text": "Because of that, we're also going to cover\nhow to add authentication, organizations,",
+    "start": 72.02,
+    "duration": 4.3
+  },
+  {
+    "text": "and even billing with credits.",
+    "start": 76.36,
+    "duration": 1.78
+  },
+  {
+    "text": "I'm going to approach this project like\nan AI engineer rather than a vibe coder.",
+    "start": 78.56,
+    "duration": 4.68
+  },
+  {
+    "text": "Imagine the very first prompt\nwe do is “Clone Higgsfield,",
+    "start": 83.24,
+    "duration": 3.84
+  },
+  {
+    "text": "make no mistakes.” I'm not\nsaying that wouldn't work,",
+    "start": 87.12,
+    "duration": 3.1
+  },
+  {
+    "text": "but the agent would have\nto invent every single layer by itself.",
+    "start": 90.22,
+    "duration": 3.78
+  },
+  {
+    "text": "And the result is often AI slop. Instead,",
+    "start": 94.16,
+    "duration": 3.72
+  },
+  {
+    "text": "we're going to focus on foundation,\nskills, tools, and the environment.",
+    "start": 98.0,
+    "duration": 4.6
+  },
+  {
+    "text": "And once you have that,",
+    "start": 102.76,
+    "duration": 1.3
+  },
+  {
+    "text": "you can use the same workflow\nfor any other product in the world.",
+    "start": 104.06,
+    "duration": 3.34
+  },
+  {
+    "text": "In the first 10 minutes of this video, you\nwill learn how to find design references",
+    "start": 107.4,
+    "duration": 5.06
+  },
+  {
+    "text": "which you can give to Claude and then use\nPaper to generate an entire design file.",
+    "start": 112.46,
+    "duration": 4.82
+  },
+  {
+    "text": "About 15 minutes in,",
+    "start": 117.4,
+    "duration": 1.72
+  },
+  {
+    "text": "you will learn how to turn that design\ninto a working interface using skills.",
+    "start": 119.14,
+    "duration": 4.5
+  },
+  {
+    "text": "At the half-hour mark,",
+    "start": 124.08,
+    "duration": 1.56
+  },
+  {
+    "text": "you will learn how to research AI models\nand generate your first video.",
+    "start": 125.64,
+    "duration": 4.24
+  },
+  {
+    "text": "After that, you'll understand why",
+    "start": 130.16,
+    "duration": 2.1
+  },
+  {
+    "text": "that version would break in production\nand how to fix it using durable functions.",
+    "start": 132.26,
+    "duration": 4.36
+  },
+  {
+    "text": "One hour in and you will know how",
+    "start": 136.62,
+    "duration": 2.74
+  },
+  {
+    "text": "to add authentication and ship\nyour app with automatic deployments.",
+    "start": 139.36,
+    "duration": 3.9
+  },
+  {
+    "text": "Then you will learn how to add a database",
+    "start": 143.26,
+    "duration": 2.88
+  },
+  {
+    "text": "and object storage and how to build\nevery other studio from a single prompt.",
+    "start": 146.14,
+    "duration": 4.873
+  },
+  {
+    "text": "And in the last 10 minutes,\nyou will learn how",
+    "start": 151.013,
+    "duration": 2.627
+  },
+  {
+    "text": "to make your app self-healing, meaning\nthat when one of your users finds a bug,",
+    "start": 153.64,
+    "duration": 4.58
+  },
+  {
+    "text": "it gets caught, fixed, reviewed\nand merged before you even hear about it.",
+    "start": 158.22,
+    "duration": 5.54
+  },
+  {
+    "text": "So without further ado, let's get started.",
+    "start": 163.76,
+    "duration": 2.807
+  },
+  {
+    "text": "I'm going to start by creating a new\nfolder for my Claude Code session.",
+    "start": 166.567,
+    "duration": 4.1
+  },
+  {
+    "text": "Simply click “Choose a folder\nto work in” and then create a new folder.",
+    "start": 170.767,
+    "duration": 3.86
+  },
+  {
+    "text": "Once you are within this folder,\nyou can click on Choose environment,",
+    "start": 174.707,
+    "duration": 3.88
+  },
+  {
+    "text": "scroll down until\nyou find New environment,",
+    "start": 178.587,
+    "duration": 3.0
+  },
+  {
+    "text": "and then save this folder as a local\nenvironment so you have an easy way",
+    "start": 181.587,
+    "duration": 5.3
+  },
+  {
+    "text": "to choose it from here. OpenStudio.",
+    "start": 186.887,
+    "duration": 2.5
+  },
+  {
+    "text": "What I'm going to do next is set up\nthis tool called Paper, which can be",
+    "start": 189.467,
+    "duration": 5.38
+  },
+  {
+    "text": "thought of as a Figma alternative with an\nenhanced focus on agents and developers.",
+    "start": 194.847,
+    "duration": 5.98
+  },
+  {
+    "text": "And we're going to combine it with Mobbin.",
+    "start": 200.867,
+    "duration": 3.2
+  },
+  {
+    "text": "Now, Mobbin is a design reference library.",
+    "start": 204.247,
+    "duration": 3.44
+  },
+  {
+    "text": "And in here, for example,\nI'm going to search for Higgsfield.",
+    "start": 207.687,
+    "duration": 3.78
+  },
+  {
+    "text": "And what I'm going to find is that their\ndesigners went through all screens,",
+    "start": 211.807,
+    "duration": 6.08
+  },
+  {
+    "text": "all UI elements, and all flows\navailable in this product,",
+    "start": 218.187,
+    "duration": 5.02
+  },
+  {
+    "text": "which saves us and our agent\na bunch of tokens and time",
+    "start": 223.207,
+    "duration": 5.1
+  },
+  {
+    "text": "and allows us to directly plug\nthis in to recreate a design.",
+    "start": 228.307,
+    "duration": 5.4
+  },
+  {
+    "text": "Now, both Paper and Mobbin are paid tools",
+    "start": 234.047,
+    "duration": 2.96
+  },
+  {
+    "text": "and I don't expect you to purchase\nthem just to follow this tutorial.",
+    "start": 237.007,
+    "duration": 3.7
+  },
+  {
+    "text": "I'm going to show you my exact workflow,",
+    "start": 240.867,
+    "duration": 2.2
+  },
+  {
+    "text": "but the design I end up\nwith is completely free.",
+    "start": 243.087,
+    "duration": 2.86
+  },
+  {
+    "text": "You can find the link for it\non the screen and in the description.",
+    "start": 246.007,
+    "duration": 3.24
+  },
+  {
+    "text": "So if you don't have Paper or Mobbin,\nsimply watch this part to see how",
+    "start": 249.367,
+    "duration": 4.06
+  },
+  {
+    "text": "I build it, open the design, and then give\nyour agent screenshots of each screen.",
+    "start": 253.427,
+    "duration": 4.4
+  },
+  {
+    "text": "It will work just as well. Unfortunately,\nI can't zoom in on the Paper interface,",
+    "start": 257.887,
+    "duration": 5.62
+  },
+  {
+    "text": "but in here you should find\na New File button.",
+    "start": 263.507,
+    "duration": 4.255
+  },
+  {
+    "text": "Then you should see the Connect\nmore agents button in the sidebar",
+    "start": 267.762,
+    "duration": 4.925
+  },
+  {
+    "text": "under the MCP group and in here\nyou will find Connect to Claude.",
+    "start": 272.687,
+    "duration": 5.06
+  },
+  {
+    "text": "So simply click this button.",
+    "start": 278.007,
+    "duration": 1.54
+  },
+  {
+    "text": "That's going to open this dialog\nif you're using the Claude Desktop app.",
+    "start": 279.987,
+    "duration": 5.78
+  },
+  {
+    "text": "If not, it's just going to do\na similar setup for the terminal.",
+    "start": 285.767,
+    "duration": 4.02
+  },
+  {
+    "text": "So go ahead and install\nthe Paper extension.",
+    "start": 289.827,
+    "duration": 2.96
+  },
+  {
+    "text": "Now that our agent has access to Paper,\nlet's also give it access to Mobbin.",
+    "start": 292.907,
+    "duration": 5.04
+  },
+  {
+    "text": "So simply go inside of your settings,\nMCP, and then choose Claude if you're",
+    "start": 298.027,
+    "duration": 5.16
+  },
+  {
+    "text": "using the desktop app and Claude Code\nif you're using the terminal app.",
+    "start": 303.187,
+    "duration": 4.22
+  },
+  {
+    "text": "And then simply follow the setup.",
+    "start": 307.407,
+    "duration": 2.42
+  },
+  {
+    "text": "You should now see both Paper\nand Mobbin plugins.",
+    "start": 309.907,
+    "duration": 4.52
+  },
+  {
+    "text": "However, if one of them is missing,\nfeel free to restart your desktop app",
+    "start": 314.527,
+    "duration": 4.26
+  },
+  {
+    "text": "or simply use Command+R\non your keyboard to refresh it.",
+    "start": 318.787,
+    "duration": 4.3
+  },
+  {
+    "text": "You now might be tempted to tell\nyour agent to use Mobbin and Paper MCP",
+    "start": 323.307,
+    "duration": 4.62
+  },
+  {
+    "text": "to reconstruct the entire Higgsfield UI.",
+    "start": 327.927,
+    "duration": 3.28
+  },
+  {
+    "text": "But keep in mind\nthat Higgsfield is a huge product",
+    "start": 331.307,
+    "duration": 3.06
+  },
+  {
+    "text": "and this can easily eat\nup all of your tokens.",
+    "start": 334.367,
+    "duration": 3.84
+  },
+  {
+    "text": "So because of that, I want to focus\non one thing that is, in my opinion,",
+    "start": 338.287,
+    "duration": 4.32
+  },
+  {
+    "text": "the most popular Higgsfield product,\nwhich is creating a video.",
+    "start": 342.607,
+    "duration": 4.2
+  },
+  {
+    "text": "So what I'm going to tell\nmy agent is the following.",
+    "start": 346.967,
+    "duration": 2.61
+  },
+  {
+    "text": "Use Mobbin and Paper",
+    "start": 349.577,
+    "duration": 1.53
+  },
+  {
+    "text": "to build a pixel-perfect Higgsfield\nUI with the minimum flows, screens,",
+    "start": 351.107,
+    "duration": 5.16
+  },
+  {
+    "text": "and UI elements required for an MVP\nof an AI video creation product.",
+    "start": 356.267,
+    "duration": 6.64
+  },
+  {
+    "text": "That's what we are currently building.",
+    "start": 362.947,
+    "duration": 1.96
+  },
+  {
+    "text": "It doesn't mean\nthat will be the end result,",
+    "start": 365.027,
+    "duration": 2.46
+  },
+  {
+    "text": "but we need to establish a foundation.",
+    "start": 367.527,
+    "duration": 2.24
+  },
+  {
+    "text": "We need to see how well\nthis is going to perform and see",
+    "start": 369.767,
+    "duration": 3.88
+  },
+  {
+    "text": "if we can later turn this into a workflow\nwhere we can easily tell our agent, “Okay,",
+    "start": 373.647,
+    "duration": 5.12
+  },
+  {
+    "text": "now do the same for images in Higgsfield\nor the same for audio in Higgsfield.”",
+    "start": 378.907,
+    "duration": 5.46
+  },
+  {
+    "text": "So let's learn how we can actually use\nour agent to reverse-engineer one certain",
+    "start": 384.367,
+    "duration": 5.94
+  },
+  {
+    "text": "product of Higgsfield and then turn\nthat into a reliable workflow so",
+    "start": 390.307,
+    "duration": 4.26
+  },
+  {
+    "text": "that we can later do it for all\nother features we want to add.",
+    "start": 394.567,
+    "duration": 3.98
+  },
+  {
+    "text": "I'm explicitly going to tell my agent\nthat account management, billing,",
+    "start": 398.627,
+    "duration": 4.44
+  },
+  {
+    "text": "and similar non-product UI can be omitted.",
+    "start": 403.067,
+    "duration": 3.22
+  },
+  {
+    "text": "Call the new product OpenStudio\nand use a placeholder logo.",
+    "start": 406.507,
+    "duration": 4.14
+  },
+  {
+    "text": "Besides this being useful\nfor establishing a workflow,",
+    "start": 410.847,
+    "duration": 3.7
+  },
+  {
+    "text": "it is also useful for saving your tokens",
+    "start": 414.607,
+    "duration": 2.94
+  },
+  {
+    "text": "because if you convince the agent\nto do something, it's going to do it.",
+    "start": 417.547,
+    "duration": 4.2
+  },
+  {
+    "text": "Keep in mind there are a ton\nof screens and designs in here",
+    "start": 421.747,
+    "duration": 3.6
+  },
+  {
+    "text": "and we want to focus on something\nwe can actually build and control.",
+    "start": 425.347,
+    "duration": 3.58
+  },
+  {
+    "text": "Very soon, you should see\nyour agent calling Mobbin tools",
+    "start": 428.987,
+    "duration": 3.94
+  },
+  {
+    "text": "to research what Higgsfield video\ngeneration actually looks like.",
+    "start": 432.927,
+    "duration": 4.76
+  },
+  {
+    "text": "Once it's gathered enough resources,",
+    "start": 437.687,
+    "duration": 2.18
+  },
+  {
+    "text": "it's going to set up a Paper\nfile with the design brief.",
+    "start": 439.867,
+    "duration": 3.85
+  },
+  {
+    "text": "It's starting to build the Explore\nand Home screen, Video Create screen",
+    "start": 443.717,
+    "duration": 4.05
+  },
+  {
+    "text": "and everything else it deemed needed\nfor this MVP of a video creation app.",
+    "start": 447.767,
+    "duration": 6.3
+  },
+  {
+    "text": "What I would recommend you do right\nnow is go inside of your Paper",
+    "start": 454.127,
+    "duration": 3.3
+  },
+  {
+    "text": "and then go inside of your dashboard",
+    "start": 457.427,
+    "duration": 2.2
+  },
+  {
+    "text": "so you can actually see\na new file being created.",
+    "start": 459.627,
+    "duration": 2.66
+  },
+  {
+    "text": "Then open it, and in here,\nsimply sit back and relax",
+    "start": 462.287,
+    "duration": 4.14
+  },
+  {
+    "text": "and watch your UI be built in real time.",
+    "start": 466.427,
+    "duration": 3.86
+  },
+  {
+    "text": "The agent constantly goes back\nand forth between what is being created",
+    "start": 478.047,
+    "duration": 4.64
+  },
+  {
+    "text": "and what it currently has.",
+    "start": 482.687,
+    "duration": 2.06
+  },
+  {
+    "text": "Take a look at these results.",
+    "start": 492.587,
+    "duration": 2.11
+  },
+  {
+    "text": "Absolutely mind-blowing.",
+    "start": 494.697,
+    "duration": 1.45
+  },
+  {
+    "text": "We have a home screen,\nvideo creation studio,",
+    "start": 496.247,
+    "duration": 3.47
+  },
+  {
+    "text": "presets, video generation UI,\nand finally video preview UI.",
+    "start": 499.717,
+    "duration": 6.35
+  },
+  {
+    "text": "All of this was generated from a single\nprompt with two powerful connectors,",
+    "start": 506.127,
+    "duration": 4.9
+  },
+  {
+    "text": "which give us the look and feel\nof Higgsfield in a completely new product,",
+    "start": 511.027,
+    "duration": 4.72
+  },
+  {
+    "text": "which we gave the name OpenStudio.",
+    "start": 515.747,
+    "duration": 2.5
+  },
+  {
+    "text": "If something isn't to your liking,\nyou can always go back to your agent",
+    "start": 518.387,
+    "duration": 3.74
+  },
+  {
+    "text": "and read in detail why and how\nit made the decisions it did.",
+    "start": 522.127,
+    "duration": 4.86
+  },
+  {
+    "text": "If you don't like something,\nyou can tell your agent to alter it.",
+    "start": 527.027,
+    "duration": 3.08
+  },
+  {
+    "text": "Perhaps you have too many screens\nor not enough screens.",
+    "start": 530.107,
+    "duration": 3.18
+  },
+  {
+    "text": "I would recommend having at least\nsome kind of video creation studio",
+    "start": 533.327,
+    "duration": 4.52
+  },
+  {
+    "text": "and some kind of video\npreview as those two seem",
+    "start": 537.847,
+    "duration": 4.18
+  },
+  {
+    "text": "to be the most important\nthings for an MVP.",
+    "start": 542.027,
+    "duration": 3.24
+  },
+  {
+    "text": "Whether your agent adds something beyond\nthat, like my agent added presets,",
+    "start": 545.467,
+    "duration": 5.08
+  },
+  {
+    "text": "is a nice extra but not really important.",
+    "start": 550.647,
+    "duration": 3.72
+  },
+  {
+    "text": "Same as with the home screen.",
+    "start": 554.467,
+    "duration": 1.78
+  },
+  {
+    "text": "It's nice to have but not required.",
+    "start": 556.307,
+    "duration": 2.26
+  },
+  {
+    "text": "As long as you have\na video creation studio",
+    "start": 558.627,
+    "duration": 2.34
+  },
+  {
+    "text": "and a video preview, you're good to go.",
+    "start": 560.967,
+    "duration": 3.04
+  },
+  {
+    "text": "With the new design in place,\nwe can now start building.",
+    "start": 564.1,
+    "duration": 3.52
+  },
+  {
+    "text": "So I'm going to go ahead and open a new\nsession within my OpenStudio environment.",
+    "start": 567.8,
+    "duration": 4.32
+  },
+  {
+    "text": "Next, I'm going to tell my agent",
+    "start": 572.5,
+    "duration": 1.36
+  },
+  {
+    "text": "to set up a Next.js project\nwith this folder as root.",
+    "start": 573.86,
+    "duration": 4.18
+  },
+  {
+    "text": "I'm choosing Next.js for two reasons.",
+    "start": 578.14,
+    "duration": 2.6
+  },
+  {
+    "text": "The first one is my familiarity\nwith this framework",
+    "start": 580.82,
+    "duration": 3.42
+  },
+  {
+    "text": "and the second one is the agent's\nfamiliarity with this framework.",
+    "start": 584.24,
+    "duration": 3.86
+  },
+  {
+    "text": "I think it's safe to say there is no other",
+    "start": 588.1,
+    "duration": 3.14
+  },
+  {
+    "text": "framework as ingrained in training data",
+    "start": 591.24,
+    "duration": 4.12
+  },
+  {
+    "text": "as Next.js is.",
+    "start": 596.12,
+    "duration": 1.76
+  },
+  {
+    "text": "And most importantly, it is compatible\nwith what we are trying to build.",
+    "start": 597.94,
+    "duration": 5.16
+  },
+  {
+    "text": "The agent immediately offers me\nto start the server,",
+    "start": 603.18,
+    "duration": 2.74
+  },
+  {
+    "text": "so I'm going to execute this command.",
+    "start": 605.92,
+    "duration": 2.06
+  },
+  {
+    "text": "I should now be able to go inside\nof my browser and I should be able",
+    "start": 608.12,
+    "duration": 4.42
+  },
+  {
+    "text": "to visit localhost:3000. And there we go.",
+    "start": 612.54,
+    "duration": 4.14
+  },
+  {
+    "text": "We can now see the Next.js landing page.",
+    "start": 616.68,
+    "duration": 2.84
+  },
+  {
+    "text": "Besides the browser,\nwe can now also view our files.",
+    "start": 619.52,
+    "duration": 4.18
+  },
+  {
+    "text": "And in here, you should see\nthe usual file structure for Next.js",
+    "start": 623.76,
+    "duration": 4.5
+  },
+  {
+    "text": "if that's something you are familiar with.",
+    "start": 628.26,
+    "duration": 2.42
+  },
+  {
+    "text": "You might have also noticed\none more important change,",
+    "start": 630.84,
+    "duration": 3.24
+  },
+  {
+    "text": "and that is that the agent\nnow recognizes our branch.",
+    "start": 634.08,
+    "duration": 3.42
+  },
+  {
+    "text": "That is because when it initialized\nNext.js using create-next-app, it",
+    "start": 637.58,
+    "duration": 5.14
+  },
+  {
+    "text": "also initialized a Git repository, which\nis clearly mentioned here by the agent.",
+    "start": 642.72,
+    "duration": 5.28
+  },
+  {
+    "text": "Git is extremely important,",
+    "start": 648.14,
+    "duration": 1.92
+  },
+  {
+    "text": "especially when working with agents,\nbecause it gives us version control.",
+    "start": 650.1,
+    "duration": 3.72
+  },
+  {
+    "text": "So if anything goes wrong, we can reliably\nroll back to the latest working commit.",
+    "start": 653.82,
+    "duration": 5.12
+  },
+  {
+    "text": "But besides that, it also\ngives us the opportunity",
+    "start": 658.98,
+    "duration": 2.9
+  },
+  {
+    "text": "to connect with infrastructure\nusing continuous integration",
+    "start": 661.88,
+    "duration": 3.18
+  },
+  {
+    "text": "and continuous development\nto create automatic deploys",
+    "start": 665.06,
+    "duration": 3.46
+  },
+  {
+    "text": "to our published product\non the web with a .com domain.",
+    "start": 668.52,
+    "duration": 4.68
+  },
+  {
+    "text": "Next, I'm gonna go into my GitHub\nand I'm gonna create a new repository.",
+    "start": 673.36,
+    "duration": 4.84
+  },
+  {
+    "text": "I'm going to call it OpenStudio and I'm\ngoing to leave all settings as they are.",
+    "start": 678.3,
+    "duration": 5.86
+  },
+  {
+    "text": "I'm gonna scroll down until I find\nthe option “Push an existing repository",
+    "start": 684.2,
+    "duration": 3.78
+  },
+  {
+    "text": "from the command line.” We now have the\noption to either give this to the agent,",
+    "start": 687.98,
+    "duration": 4.84
+  },
+  {
+    "text": "but since this is a deterministic command,\nwe can also execute it in the terminal,",
+    "start": 692.88,
+    "duration": 3.84
+  },
+  {
+    "text": "whichever one you are more\ncomfortable with.",
+    "start": 696.74,
+    "duration": 2.18
+  },
+  {
+    "text": "What this is going to do is it's going\nto synchronize this remote repository.",
+    "start": 698.94,
+    "duration": 4.42
+  },
+  {
+    "text": "So now you can actually see all of those\nfiles published in this remote repository.",
+    "start": 703.6,
+    "duration": 4.82
+  },
+  {
+    "text": "So this project is no longer\nmaintained only on your local machine.",
+    "start": 708.42,
+    "duration": 3.5
+  },
+  {
+    "text": "So if anything happens to it,",
+    "start": 711.92,
+    "duration": 1.54
+  },
+  {
+    "text": "you have the source of truth on the web\nright here, or should I say in the cloud.",
+    "start": 713.46,
+    "duration": 4.76
+  },
+  {
+    "text": "So what do we do next?",
+    "start": 718.22,
+    "duration": 1.56
+  },
+  {
+    "text": "Are we ready to tell our agent to build\nthe UI according to the Paper design?",
+    "start": 719.88,
+    "duration": 4.74
+  },
+  {
+    "text": "Well, we did put a lot of effort\ninto building the environment",
+    "start": 724.78,
+    "duration": 5.0
+  },
+  {
+    "text": "and the foundation\nby creating this design,",
+    "start": 729.78,
+    "duration": 2.88
+  },
+  {
+    "text": "but we didn't set up any skills or tools\nfor our agent to actually build UI,",
+    "start": 732.66,
+    "duration": 6.54
+  },
+  {
+    "text": "which means it's going to have\nto rely on its training data",
+    "start": 739.2,
+    "duration": 3.82
+  },
+  {
+    "text": "or its memory to choose the UI\ncomponent library for you.",
+    "start": 743.02,
+    "duration": 4.2
+  },
+  {
+    "text": "Why do that when we can instead\ntell our agent explicitly what",
+    "start": 747.34,
+    "duration": 4.48
+  },
+  {
+    "text": "to use and install skills so our agent\ncan reliably and in a more optimized",
+    "start": 751.82,
+    "duration": 6.5
+  },
+  {
+    "text": "way utilize those skills and thus\nperform much more deterministic output?",
+    "start": 758.32,
+    "duration": 5.26
+  },
+  {
+    "text": "But why exactly is it important for us\nto define the UI library we want to use?",
+    "start": 763.72,
+    "duration": 5.62
+  },
+  {
+    "text": "Why did we explicitly define Next.js?",
+    "start": 769.36,
+    "duration": 3.1
+  },
+  {
+    "text": "It is because agentic output\nby its nature is non-deterministic.",
+    "start": 772.98,
+    "duration": 4.4
+  },
+  {
+    "text": "If you try a certain prompt today and if\nyou try it a couple of weeks from now,",
+    "start": 777.38,
+    "duration": 5.0
+  },
+  {
+    "text": "perhaps even tomorrow, you're most\nlikely going to get varying results.",
+    "start": 782.38,
+    "duration": 5.3
+  },
+  {
+    "text": "No two prompts yield the same output.",
+    "start": 788.14,
+    "duration": 2.74
+  },
+  {
+    "text": "To counter that, we need\nto build deterministic systems",
+    "start": 791.16,
+    "duration": 4.0
+  },
+  {
+    "text": "and using tools and skills is one\nof the most popular ways of doing that.",
+    "start": 795.16,
+    "duration": 5.02
+  },
+  {
+    "text": "We need to give our agent sensible\nand thoughtful defaults",
+    "start": 800.18,
+    "duration": 4.36
+  },
+  {
+    "text": "and then it's always going to reach\nfor those primitives whenever it wants",
+    "start": 804.54,
+    "duration": 3.72
+  },
+  {
+    "text": "to invent something new. So that every\ntime it actually does something like that,",
+    "start": 808.26,
+    "duration": 4.82
+  },
+  {
+    "text": "it's still going to be within the design\nsystem or within the framework",
+    "start": 813.08,
+    "duration": 4.5
+  },
+  {
+    "text": "which we defined, making its outputs\nthat much more deterministic.",
+    "start": 817.58,
+    "duration": 4.48
+  },
+  {
+    "text": "In order to find skills for your library,\nhead to skills.sh.",
+    "start": 822.26,
+    "duration": 4.82
+  },
+  {
+    "text": "This is by far the most popular\nresource for finding agent skills.",
+    "start": 827.12,
+    "duration": 4.0
+  },
+  {
+    "text": "So what I'm going to do\nis I'm going to search for shadcn/ui.",
+    "start": 831.2,
+    "duration": 3.04
+  },
+  {
+    "text": "I'm going to click on the most popular\none with almost half a million installs",
+    "start": 834.26,
+    "duration": 3.74
+  },
+  {
+    "text": "and then I'm going to copy the command\nand paste it in my terminal.",
+    "start": 838.0,
+    "duration": 3.72
+  },
+  {
+    "text": "What's important here",
+    "start": 841.74,
+    "duration": 1.3
+  },
+  {
+    "text": "is that you ensure your coding agent\nis highlighted with a green dot.",
+    "start": 843.04,
+    "duration": 4.58
+  },
+  {
+    "text": "If you're using Claude Code,",
+    "start": 847.62,
+    "duration": 1.74
+  },
+  {
+    "text": "it's going to be located under\nthe Additional Agents section.",
+    "start": 849.36,
+    "duration": 3.55
+  },
+  {
+    "text": "So just make sure that you can see\na green dot next to it.",
+    "start": 852.91,
+    "duration": 3.55
+  },
+  {
+    "text": "For the installation scope,",
+    "start": 856.6,
+    "duration": 1.22
+  },
+  {
+    "text": "I prefer using Project because it's\ngoing to create skill files locally.",
+    "start": 857.82,
+    "duration": 4.72
+  },
+  {
+    "text": "Then we can push them\nwith our Git repository",
+    "start": 862.54,
+    "duration": 3.24
+  },
+  {
+    "text": "so that whoever clones this project,\nlike someone working with you,",
+    "start": 865.78,
+    "duration": 4.58
+  },
+  {
+    "text": "is going to have the same skills\nand thus make agentic collaboration",
+    "start": 870.36,
+    "duration": 4.52
+  },
+  {
+    "text": "that much easier.",
+    "start": 874.88,
+    "duration": 1.72
+  },
+  {
+    "text": "For the installation method,\nchoose symbolic link if available",
+    "start": 876.88,
+    "duration": 3.38
+  },
+  {
+    "text": "and proceed with the installation.",
+    "start": 880.26,
+    "duration": 2.3
+  },
+  {
+    "text": "Once you've installed the new skills,",
+    "start": 882.62,
+    "duration": 1.82
+  },
+  {
+    "text": "perform a /reload-skills\ncommand within Claude Code.",
+    "start": 884.44,
+    "duration": 3.68
+  },
+  {
+    "text": "You can now tell your agent\nto use shadcn/ui skills",
+    "start": 888.12,
+    "duration": 4.36
+  },
+  {
+    "text": "to set it up in this project.",
+    "start": 892.48,
+    "duration": 2.44
+  },
+  {
+    "text": "With shadcn/ui skills and configurations\nset up, we can tell our agent",
+    "start": 894.96,
+    "duration": 4.82
+  },
+  {
+    "text": "to use Paper and shadcn/ui\nto build all OpenStudio screens.",
+    "start": 899.78,
+    "duration": 4.98
+  },
+  {
+    "text": "Now, if you don't have Paper MCP,\nyou can simply screenshot each",
+    "start": 904.88,
+    "duration": 5.04
+  },
+  {
+    "text": "screen individually from my link\nwhere this design is available",
+    "start": 909.92,
+    "duration": 4.72
+  },
+  {
+    "text": "and that way simply give\nit all resources it needs.",
+    "start": 914.64,
+    "duration": 3.82
+  },
+  {
+    "text": "Tell it to install any\nshadcn/ui components necessary.",
+    "start": 918.54,
+    "duration": 3.3
+  },
+  {
+    "text": "Tell it to make proper use of reusable\nlayouts where applicable and make sure",
+    "start": 921.94,
+    "duration": 5.32
+  },
+  {
+    "text": "to tell it to not implement any\nfunctionality for now. Focus on the UI.",
+    "start": 927.26,
+    "duration": 4.8
+  },
+  {
+    "text": "You can now sit back and relax\nand watch your agent use the Paper tool",
+    "start": 932.32,
+    "duration": 5.22
+  },
+  {
+    "text": "to take screenshots of all of these\ndesigns individually, once again proving",
+    "start": 937.54,
+    "duration": 4.96
+  },
+  {
+    "text": "that it is perfectly fine if you yourself\ntake screenshots of the design.",
+    "start": 942.5,
+    "duration": 4.82
+  },
+  {
+    "text": "Paper MCP simply makes it\na little easier to do so.",
+    "start": 947.32,
+    "duration": 3.52
+  },
+  {
+    "text": "You might be wondering how come we\ndidn't need to install Next.js skills.",
+    "start": 951.02,
+    "duration": 4.42
+  },
+  {
+    "text": "Well, Next.js solved\nthis in a very elegant way.",
+    "start": 955.66,
+    "duration": 3.88
+  },
+  {
+    "text": "Skills are actually bundled\nwithin Next.js source code,",
+    "start": 959.68,
+    "duration": 5.46
+  },
+  {
+    "text": "as in within node_modules.",
+    "start": 965.14,
+    "duration": 2.26
+  },
+  {
+    "text": "So every time you install Next.js, your\nagent automatically has up-to-date skills",
+    "start": 967.82,
+    "duration": 5.6
+  },
+  {
+    "text": "and it's perfectly tied to the current\nversion your agent has installed.",
+    "start": 973.42,
+    "duration": 4.84
+  },
+  {
+    "text": "So a very elegant solution.",
+    "start": 978.3,
+    "duration": 1.72
+  },
+  {
+    "text": "Take a look at this pixel-perfect\nreconstruction of our design.",
+    "start": 985.86,
+    "duration": 4.52
+  },
+  {
+    "text": "Let's go through the flow.",
+    "start": 990.52,
+    "duration": 1.26
+  },
+  {
+    "text": "On this home screen,\nwe have a couple of examples",
+    "start": 991.78,
+    "duration": 3.56
+  },
+  {
+    "text": "and presets which we can later\npopulate with an actual image.",
+    "start": 995.34,
+    "duration": 3.76
+  },
+  {
+    "text": "But down here,",
+    "start": 999.1,
+    "duration": 1.32
+  },
+  {
+    "text": "we have a Create Video button which\nredirects us to the video creation studio.",
+    "start": 1000.42,
+    "duration": 5.7
+  },
+  {
+    "text": "In here, we have a simple\ninstruction on how it works",
+    "start": 1006.34,
+    "duration": 3.54
+  },
+  {
+    "text": "and we also have a History tab\nwhich is going to be the default",
+    "start": 1009.88,
+    "duration": 3.74
+  },
+  {
+    "text": "tab once the user actually fills out\nthis form and clicks on Generate.",
+    "start": 1013.62,
+    "duration": 4.4
+  },
+  {
+    "text": "This is the UI the user is going to see\nwhile the video is processing",
+    "start": 1018.12,
+    "duration": 3.74
+  },
+  {
+    "text": "and this is the UI the user will see\nif they want to view their result.",
+    "start": 1021.86,
+    "duration": 5.18
+  },
+  {
+    "text": "And besides that we also\nhave the presets screen.",
+    "start": 1027.4,
+    "duration": 3.46
+  },
+  {
+    "text": "But perhaps even more important than the\nend result is how our agent achieved this.",
+    "start": 1030.92,
+    "duration": 5.86
+  },
+  {
+    "text": "Instead of creating a new component\nfor every single element on the screen,",
+    "start": 1036.94,
+    "duration": 4.76
+  },
+  {
+    "text": "we gave it a sensible default called\nthe shadcn/ui component library.",
+    "start": 1041.7,
+    "duration": 5.1
+  },
+  {
+    "text": "So for every element on the screen,",
+    "start": 1046.9,
+    "duration": 2.38
+  },
+  {
+    "text": "our agent found an equivalent component\nin shadcn/ui using its skills.",
+    "start": 1049.4,
+    "duration": 5.9
+  },
+  {
+    "text": "Thanks to how customizable shadcn/ui is,",
+    "start": 1055.58,
+    "duration": 3.08
+  },
+  {
+    "text": "it changed the preset so that it matches\nexactly what we have in our design.",
+    "start": 1058.74,
+    "duration": 5.92
+  },
+  {
+    "text": "Having a workflow like this in place",
+    "start": 1064.72,
+    "duration": 2.24
+  },
+  {
+    "text": "also makes it easier for us to understand\nthe scope of changes our agent is doing.",
+    "start": 1066.96,
+    "duration": 5.12
+  },
+  {
+    "text": "Instead of having to understand every\nsingle line of code, it is enough for me",
+    "start": 1072.24,
+    "duration": 4.52
+  },
+  {
+    "text": "to know that my agent used Next.js,",
+    "start": 1076.76,
+    "duration": 3.04
+  },
+  {
+    "text": "shadcn/ui and adapted it\nto our Paper design.",
+    "start": 1079.96,
+    "duration": 4.16
+  },
+  {
+    "text": "Whereas if I were focusing on the result,\nI would have had no idea",
+    "start": 1084.42,
+    "duration": 4.8
+  },
+  {
+    "text": "which component library, which framework\nor which design my agent is following.",
+    "start": 1089.22,
+    "duration": 5.62
+  },
+  {
+    "text": "Now that we have reviewed the UI\nand understand the scope of changes,",
+    "start": 1094.9,
+    "duration": 4.56
+  },
+  {
+    "text": "we are ready to commit them.",
+    "start": 1099.46,
+    "duration": 1.77
+  },
+  {
+    "text": "So tell your agent, “Commit\nchanges.” Depending on your agent,",
+    "start": 1101.23,
+    "duration": 4.21
+  },
+  {
+    "text": "it might create a separate\nbranch for this change.",
+    "start": 1105.44,
+    "duration": 3.34
+  },
+  {
+    "text": "Since this is mostly UI, I'm fine\nwith it being directly in main.",
+    "start": 1108.78,
+    "duration": 5.107
+  },
+  {
+    "text": "So I'm gonna tell my agent, “Merge\nto main.” And finally, push all changes.",
+    "start": 1113.887,
+    "duration": 5.523
+  },
+  {
+    "text": "This will make your remote\nGit repository up",
+    "start": 1119.41,
+    "duration": 4.19
+  },
+  {
+    "text": "to date with all local changes\nand screens we just added.",
+    "start": 1123.6,
+    "duration": 3.3
+  },
+  {
+    "text": "The next step is to enable this UI\nand actually generate videos.",
+    "start": 1127.033,
+    "duration": 4.58
+  },
+  {
+    "text": "But how do we find a model\nwhich can do that?",
+    "start": 1131.673,
+    "duration": 3.3
+  },
+  {
+    "text": "What exactly is the equivalent\nof foundation, skills, tools,",
+    "start": 1135.013,
+    "duration": 4.06
+  },
+  {
+    "text": "and the environment for researching\nsomething with your agent?",
+    "start": 1139.153,
+    "duration": 3.38
+  },
+  {
+    "text": "Just like we gave our agent\na component library",
+    "start": 1142.533,
+    "duration": 2.76
+  },
+  {
+    "text": "to make it better at building interfaces,\nwe can give it a knowledge infrastructure",
+    "start": 1145.293,
+    "duration": 4.24
+  },
+  {
+    "text": "and an advanced search tool\nto make it better at research.",
+    "start": 1149.533,
+    "duration": 3.6
+  },
+  {
+    "text": "Initially, I was skeptical about why\nI would need an additional web search tool",
+    "start": 1153.313,
+    "duration": 4.06
+  },
+  {
+    "text": "when most coding harnesses\ncome with their own built-in.",
+    "start": 1157.373,
+    "duration": 3.6
+  },
+  {
+    "text": "But after trying out\nFirecrawl for research,",
+    "start": 1160.973,
+    "duration": 3.02
+  },
+  {
+    "text": "I made it my default tool\nfor every single coding agent.",
+    "start": 1164.053,
+    "duration": 3.92
+  },
+  {
+    "text": "The results speak for themselves.",
+    "start": 1167.993,
+    "duration": 2.06
+  },
+  {
+    "text": "Every single coding agent and every single\ncoding harness gets a massive improvement",
+    "start": 1170.053,
+    "duration": 5.88
+  },
+  {
+    "text": "when enriched with data from Firecrawl.",
+    "start": 1175.933,
+    "duration": 3.28
+  },
+  {
+    "text": "Just like shadcn/ui enriched our agent\nwith sensible defaults like components,",
+    "start": 1179.213,
+    "duration": 5.04
+  },
+  {
+    "text": "Firecrawl does the same with Alexandria,\nwhich is their knowledge library.",
+    "start": 1184.673,
+    "duration": 4.14
+  },
+  {
+    "text": "In here, your agent can access the latest\nsecurity and vulnerability information,",
+    "start": 1188.813,
+    "duration": 4.3
+  },
+  {
+    "text": "developer documentation, code\nand packages, lead generation",
+    "start": 1193.373,
+    "duration": 3.48
+  },
+  {
+    "text": "if that's something you're interested in,\npublic records, search, finance,",
+    "start": 1196.853,
+    "duration": 3.96
+  },
+  {
+    "text": "e-commerce, maps and reviews.",
+    "start": 1200.933,
+    "duration": 1.64
+  },
+  {
+    "text": "Firecrawl has official connectors to data\nnormal web search tools can't even access.",
+    "start": 1203.013,
+    "duration": 6.38
+  },
+  {
+    "text": "On top of all of that, Firecrawl\nis a completely open-source tool",
+    "start": 1209.733,
+    "duration": 3.98
+  },
+  {
+    "text": "and they give you the option\nto either use it locally,",
+    "start": 1213.713,
+    "duration": 2.82
+  },
+  {
+    "text": "using their cloud, or self-host\nthe entire infrastructure yourself.",
+    "start": 1216.533,
+    "duration": 5.52
+  },
+  {
+    "text": "You can use the link on the screen",
+    "start": 1222.053,
+    "duration": 1.76
+  },
+  {
+    "text": "to create a new account and claim\n10,000 free credits. And down here,",
+    "start": 1223.813,
+    "duration": 5.4
+  },
+  {
+    "text": "you can follow the instructions\nto set up Claude for your agent.",
+    "start": 1229.213,
+    "duration": 3.66
+  },
+  {
+    "text": "If you're using the desktop app,",
+    "start": 1232.873,
+    "duration": 2.0
+  },
+  {
+    "text": "simply click on the first Claude instance\nand then follow the setup. After that,",
+    "start": 1234.993,
+    "duration": 5.04
+  },
+  {
+    "text": "ensure that the plugin has been installed\nand is enabled within your environment.",
+    "start": 1240.033,
+    "duration": 4.9
+  },
+  {
+    "text": "We can now tell our agent to use Firecrawl\nAlexandria to find AI video generation",
+    "start": 1245.033,
+    "duration": 5.3
+  },
+  {
+    "text": "models we can use for reverse-engineering\na Higgsfield-like video creation product.",
+    "start": 1250.333,
+    "duration": 5.38
+  },
+  {
+    "text": "Categorize the results in such a way\nthat we can optimize for various purposes.",
+    "start": 1256.053,
+    "duration": 4.44
+  },
+  {
+    "text": "Now, I understand that everyone watching\nthis video has a different goal.",
+    "start": 1260.633,
+    "duration": 4.36
+  },
+  {
+    "text": "Some of you want to stop paying for tools\nlike Higgsfield, so you simply want",
+    "start": 1265.073,
+    "duration": 4.24
+  },
+  {
+    "text": "to focus on the cheapest models\nor the models you can self-host,",
+    "start": 1269.313,
+    "duration": 4.0
+  },
+  {
+    "text": "which are open source.",
+    "start": 1273.313,
+    "duration": 1.36
+  },
+  {
+    "text": "Some of you might be building\na business around this, so you want",
+    "start": 1274.933,
+    "duration": 3.34
+  },
+  {
+    "text": "to focus on pricing and quality.",
+    "start": 1278.273,
+    "duration": 2.08
+  },
+  {
+    "text": "Because of that, I want to make\nthis research categorize the results.",
+    "start": 1280.353,
+    "duration": 4.02
+  },
+  {
+    "text": "One important thing we're going to add\nis this project's compatibility.",
+    "start": 1284.613,
+    "duration": 3.98
+  },
+  {
+    "text": "This is especially important\nfor open-source or self-hosted models.",
+    "start": 1288.693,
+    "duration": 5.08
+  },
+  {
+    "text": "We want to find something that's\neasily compatible with Next.js,",
+    "start": 1293.813,
+    "duration": 4.84
+  },
+  {
+    "text": "specifically with AI SDK,",
+    "start": 1298.813,
+    "duration": 2.38
+  },
+  {
+    "text": "which is the toolkit we are going to use\nto actually invoke LLM functions.",
+    "start": 1301.193,
+    "duration": 4.96
+  },
+  {
+    "text": "And I'm also going to tell the agent",
+    "start": 1306.173,
+    "duration": 1.8
+  },
+  {
+    "text": "to categorize by anything\nelse we might find useful.",
+    "start": 1307.973,
+    "duration": 3.66
+  },
+  {
+    "text": "And last but not least, I'm going to tell\nthe agent to avoid recommending APIs,",
+    "start": 1311.693,
+    "duration": 4.76
+  },
+  {
+    "text": "which are wrappers around models we\ncan access directly without markup.",
+    "start": 1316.613,
+    "duration": 5.12
+  },
+  {
+    "text": "That is because when researching a lot\nof very, very popular video creation,",
+    "start": 1321.733,
+    "duration": 6.04
+  },
+  {
+    "text": "video generation APIs are actually\njust wrappers around popular models.",
+    "start": 1327.833,
+    "duration": 5.28
+  },
+  {
+    "text": "So I'm just going to tell my agent,\ndon't even recommend those.",
+    "start": 1333.113,
+    "duration": 3.46
+  },
+  {
+    "text": "Just tell me the underlying model they\nare using so that we can create a markup",
+    "start": 1336.773,
+    "duration": 4.68
+  },
+  {
+    "text": "if that's our goal,\nif we're building a business.",
+    "start": 1341.453,
+    "duration": 2.38
+  },
+  {
+    "text": "And now let's run this prompt.",
+    "start": 1343.833,
+    "duration": 1.74
+  },
+  {
+    "text": "Let's take a look\nat the result of this research.",
+    "start": 1346.273,
+    "duration": 2.94
+  },
+  {
+    "text": "So Higgsfield is mostly a router.",
+    "start": 1349.213,
+    "duration": 3.74
+  },
+  {
+    "text": "As we can see here, 20 out of the 22\nvideo model families in its API catalog",
+    "start": 1353.093,
+    "duration": 5.22
+  },
+  {
+    "text": "are third-party models\nwe can call directly.",
+    "start": 1358.313,
+    "duration": 4.06
+  },
+  {
+    "text": "This is great news for us because it means",
+    "start": 1362.373,
+    "duration": 3.1
+  },
+  {
+    "text": "that we can actually replicate\na lot of Higgsfield's features.",
+    "start": 1365.473,
+    "duration": 3.56
+  },
+  {
+    "text": "The best starting stack\nfor this project is Vercel AI Gateway.",
+    "start": 1369.293,
+    "duration": 4.76
+  },
+  {
+    "text": "So AI Gateway is essentially a router and\ngood news is that there is zero markup.",
+    "start": 1374.053,
+    "duration": 6.4
+  },
+  {
+    "text": "So there is no difference\nif we directly go",
+    "start": 1380.453,
+    "duration": 2.82
+  },
+  {
+    "text": "to each of these models' APIs\nor if we go to Vercel AI Gateway.",
+    "start": 1383.273,
+    "duration": 5.04
+  },
+  {
+    "text": "But the gateway allows us\nto change between many models",
+    "start": 1388.453,
+    "duration": 3.68
+  },
+  {
+    "text": "and it's instantly compatible with AI SDK,",
+    "start": 1392.133,
+    "duration": 3.32
+  },
+  {
+    "text": "which is the most popular toolkit\nfor interacting with AI models.",
+    "start": 1395.453,
+    "duration": 5.1
+  },
+  {
+    "text": "So how does Higgsfield actually work?",
+    "start": 1400.553,
+    "duration": 3.14
+  },
+  {
+    "text": "So my agent decided to research that.",
+    "start": 1403.693,
+    "duration": 2.66
+  },
+  {
+    "text": "For every vendor, it found the exact\nmodels it has in its catalog.",
+    "start": 1406.353,
+    "duration": 4.84
+  },
+  {
+    "text": "So we have something from Kling,\nAlibaba, ByteDance, MiniMax and others.",
+    "start": 1411.193,
+    "duration": 5.66
+  },
+  {
+    "text": "And then we have Higgsfield's own\nGenjutsu, which is Motion Transfer,",
+    "start": 1416.853,
+    "duration": 4.52
+  },
+  {
+    "text": "Restyle and Cinema Studio 4.0.",
+    "start": 1421.493,
+    "duration": 2.1
+  },
+  {
+    "text": "So this is something we can research later",
+    "start": 1423.593,
+    "duration": 3.12
+  },
+  {
+    "text": "because this one is extremely\ninteresting as well.",
+    "start": 1426.713,
+    "duration": 2.35
+  },
+  {
+    "text": "But for now, we just want\nto focus on these easy wins we can do",
+    "start": 1429.063,
+    "duration": 5.05
+  },
+  {
+    "text": "because they are mostly just wrappers\naround direct products here.",
+    "start": 1434.113,
+    "duration": 4.06
+  },
+  {
+    "text": "When it comes to quality versus price,\nthe top three contenders are Wan 3.0,",
+    "start": 1438.193,
+    "duration": 6.36
+  },
+  {
+    "text": "MiniMax H3 and Seedance 2.5.",
+    "start": 1444.593,
+    "duration": 3.38
+  },
+  {
+    "text": "Let's take a look at the results\noptimized by goal.",
+    "start": 1448.033,
+    "duration": 3.0
+  },
+  {
+    "text": "So the lowest cost is HeyGen Video 1",
+    "start": 1451.153,
+    "duration": 3.06
+  },
+  {
+    "text": "and Grok Imagine 1.5 Lite for drafts.",
+    "start": 1454.213,
+    "duration": 4.0
+  },
+  {
+    "text": "Wan 3.0 is still the best\nquality per dollar",
+    "start": 1458.293,
+    "duration": 2.82
+  },
+  {
+    "text": "but keep in mind that's the current status\nbecause it is at a 40% discount.",
+    "start": 1461.113,
+    "duration": 5.3
+  },
+  {
+    "text": "Now the highest quality one is once\nagain Wan 3.0 followed by MiniMax H3",
+    "start": 1466.573,
+    "duration": 5.92
+  },
+  {
+    "text": "and Seedance 2.5.",
+    "start": 1472.493,
+    "duration": 1.82
+  },
+  {
+    "text": "Use Seedance 2.5 when you need 4K\nor heavy reference control.",
+    "start": 1474.353,
+    "duration": 4.62
+  },
+  {
+    "text": "This makes Seedance very\nattractive in my opinion.",
+    "start": 1478.973,
+    "duration": 3.02
+  },
+  {
+    "text": "For Higgsfield-style features,\nKling 3.0 Motion Control",
+    "start": 1482.113,
+    "duration": 4.02
+  },
+  {
+    "text": "for motion transfer and Seedance\nand Grok for editing and extension.",
+    "start": 1486.133,
+    "duration": 4.66
+  },
+  {
+    "text": "And for the self-hosting list,\nwe have all of these open weights",
+    "start": 1490.933,
+    "duration": 3.86
+  },
+  {
+    "text": "which can be self-hosted with their\nlicense and their commercial terms",
+    "start": 1494.793,
+    "duration": 4.4
+  },
+  {
+    "text": "so you can verify if you can actually\nuse them the way you plan on using them.",
+    "start": 1499.193,
+    "duration": 5.6
+  },
+  {
+    "text": "When it comes\nto compatibility with this project,",
+    "start": 1504.993,
+    "duration": 2.84
+  },
+  {
+    "text": "I told my agent we were\ngoing to use AI SDK.",
+    "start": 1507.893,
+    "duration": 2.94
+  },
+  {
+    "text": "And AI SDK does have\nan experimental_generateVideo API,",
+    "start": 1511.133,
+    "duration": 3.38
+  },
+  {
+    "text": "even though it's experimental.",
+    "start": 1514.593,
+    "duration": 1.4
+  },
+  {
+    "text": "That only means, at least according",
+    "start": 1515.993,
+    "duration": 2.14
+  },
+  {
+    "text": "to their documentation,\nthat the API can change,",
+    "start": 1518.133,
+    "duration": 2.62
+  },
+  {
+    "text": "which doesn't really mean much to us\nbecause we will install AI SDK skills.",
+    "start": 1520.753,
+    "duration": 4.36
+  },
+  {
+    "text": "So whichever version\nof that package we are using,",
+    "start": 1525.153,
+    "duration": 2.78
+  },
+  {
+    "text": "the agent is going to know\nexactly what the API is.",
+    "start": 1528.093,
+    "duration": 3.32
+  },
+  {
+    "text": "It also told us exactly which models\nare available on the AI Gateway.",
+    "start": 1531.413,
+    "duration": 4.18
+  },
+  {
+    "text": "So we can access all of this by simply\nadding some credits to the AI Gateway",
+    "start": 1535.593,
+    "duration": 4.76
+  },
+  {
+    "text": "but for all of these we're going to have\nto go directly to the provider.",
+    "start": 1540.353,
+    "duration": 4.98
+  },
+  {
+    "text": "So as per the operational\ndetails for AI Gateway we need",
+    "start": 1545.413,
+    "duration": 4.46
+  },
+  {
+    "text": "to add a minimum of $10\nand then we can access Seedance, Wan,",
+    "start": 1549.873,
+    "duration": 5.42
+  },
+  {
+    "text": "Kling, MiniMax, Veo, Grok Imagine\nand all of these great models.",
+    "start": 1555.333,
+    "duration": 4.62
+  },
+  {
+    "text": "I feel like it's a great deal and here\nwe have some interesting information.",
+    "start": 1559.993,
+    "duration": 4.42
+  },
+  {
+    "text": "Generation is asynchronous,\nmeaning webhooks or a start/status pair.",
+    "start": 1564.413,
+    "duration": 4.92
+  },
+  {
+    "text": "And Node timeouts need to be extended.",
+    "start": 1569.433,
+    "duration": 2.94
+  },
+  {
+    "text": "So yes, this is a technical limitation of\nrunning LLMs within a Node.js environment.",
+    "start": 1572.493,
+    "duration": 6.5
+  },
+  {
+    "text": "That's only for first-hand demonstration.",
+    "start": 1579.093,
+    "duration": 3.1
+  },
+  {
+    "text": "Later, we are going to move the entire\nAI video generation into a stateless,",
+    "start": 1582.493,
+    "duration": 5.3
+  },
+  {
+    "text": "durable function using Trigger where it\nwill be able to run for as long as we",
+    "start": 1587.793,
+    "duration": 5.8
+  },
+  {
+    "text": "want it to without increasing the cost\nof our Next.js hosting application.",
+    "start": 1593.593,
+    "duration": 5.42
+  },
+  {
+    "text": "And down here we have\nsome wrappers and markups.",
+    "start": 1599.413,
+    "duration": 2.76
+  },
+  {
+    "text": "So avoid the Higgsfield API as expected\nand any reseller of Kling,",
+    "start": 1602.193,
+    "duration": 5.42
+  },
+  {
+    "text": "Seedance or Wan so we can access all\nof them directly using Vercel AI Gateway.",
+    "start": 1607.713,
+    "duration": 5.24
+  },
+  {
+    "text": "So its pricing page states no markup\nand no platform fee and gives us access",
+    "start": 1613.013,
+    "duration": 5.1
+  },
+  {
+    "text": "to all of those great models.",
+    "start": 1618.113,
+    "duration": 1.72
+  },
+  {
+    "text": "The minimum is $10.",
+    "start": 1619.833,
+    "duration": 1.36
+  },
+  {
+    "text": "So that is the route\nI'm going to proceed with.",
+    "start": 1621.193,
+    "duration": 4.02
+  },
+  {
+    "text": "So here is how I'm going to approach this.",
+    "start": 1625.473,
+    "duration": 2.86
+  },
+  {
+    "text": "I'm going to go to AI SDK documentation.",
+    "start": 1628.413,
+    "duration": 2.86
+  },
+  {
+    "text": "And in here, I have an easy toggle\nfor agents in which I can find the command",
+    "start": 1631.273,
+    "duration": 5.32
+  },
+  {
+    "text": "to install AI SDK skills.",
+    "start": 1636.593,
+    "duration": 2.58
+  },
+  {
+    "text": "That is always something I do first before\nI proceed with any kind of integration.",
+    "start": 1639.213,
+    "duration": 5.62
+  },
+  {
+    "text": "So let's go inside of the terminal\nwithin this project",
+    "start": 1644.833,
+    "duration": 2.78
+  },
+  {
+    "text": "and let's install AI SDK skill.",
+    "start": 1647.613,
+    "duration": 3.04
+  },
+  {
+    "text": "Next, I'm gonna go and execute\n/reload-skills within my agent.",
+    "start": 1650.653,
+    "duration": 5.02
+  },
+  {
+    "text": "Now we can tell our agent to use AI SDK\nskill to wire a video generation route",
+    "start": 1655.793,
+    "duration": 5.76
+  },
+  {
+    "text": "and video creation UI using\na model from Vercel's AI Gateway.",
+    "start": 1661.553,
+    "duration": 5.32
+  },
+  {
+    "text": "If you want to specify the exact model,\nsimply add it in parentheses.",
+    "start": 1666.973,
+    "duration": 3.64
+  },
+  {
+    "text": "I'm going to be using Seedance 2.5\nfor this first video generation.",
+    "start": 1670.773,
+    "duration": 4.28
+  },
+  {
+    "text": "While that's working, let's head",
+    "start": 1675.153,
+    "duration": 1.6
+  },
+  {
+    "text": "to Vercel's AI Gateway\nand let's grab an API key.",
+    "start": 1676.753,
+    "duration": 3.68
+  },
+  {
+    "text": "If this is your first time\ncreating a Vercel account,",
+    "start": 1680.613,
+    "duration": 2.92
+  },
+  {
+    "text": "keep in mind you're going to have to add\na valid payment method or a credit card",
+    "start": 1683.533,
+    "duration": 4.68
+  },
+  {
+    "text": "so that the API key actually works.",
+    "start": 1688.213,
+    "duration": 2.76
+  },
+  {
+    "text": "We now have to save the API key\nto our project.",
+    "start": 1691.133,
+    "duration": 2.9
+  },
+  {
+    "text": "So the first thing I do is I go\ninto the file explorer and in here I see",
+    "start": 1694.033,
+    "duration": 4.4
+  },
+  {
+    "text": "that we don't have any environment files.",
+    "start": 1698.433,
+    "duration": 2.44
+  },
+  {
+    "text": "So I'm going to ask my agent\nto set up .env.local",
+    "start": 1700.873,
+    "duration": 4.2
+  },
+  {
+    "text": "with a placeholder AI_GATEWAY_API_KEY\nand ensure that I can't commit it.",
+    "start": 1705.073,
+    "duration": 6.02
+  },
+  {
+    "text": "This is going to create a new file\nand it's going to add it to .gitignore so",
+    "start": 1711.093,
+    "duration": 5.06
+  },
+  {
+    "text": "that when we push changes, it's not going\nto be visible in that remote repository.",
+    "start": 1716.153,
+    "duration": 5.38
+  },
+  {
+    "text": "So there we go. We now have",
+    "start": 1721.533,
+    "duration": 2.22
+  },
+  {
+    "text": ".env.local and replace the value",
+    "start": 1725.193,
+    "duration": 2.86
+  },
+  {
+    "text": "of AI_GATEWAY_API_KEY with your API\nkey from the Vercel dashboard.",
+    "start": 1728.053,
+    "duration": 4.82
+  },
+  {
+    "text": "You can once again create it from here\nif you have accidentally overwritten",
+    "start": 1732.873,
+    "duration": 4.6
+  },
+  {
+    "text": "that value from before.",
+    "start": 1737.473,
+    "duration": 2.46
+  },
+  {
+    "text": "And then make sure this is saved.",
+    "start": 1740.133,
+    "duration": 2.64
+  },
+  {
+    "text": "To make sure the new\nenvironment key is loaded,",
+    "start": 1743.113,
+    "duration": 2.98
+  },
+  {
+    "text": "I'm going to stop the current development\nserver and I'm going to run it again.",
+    "start": 1746.213,
+    "duration": 4.64
+  },
+  {
+    "text": "Then I'm going to head to Create Video\nand I'm going to try out a prompt.",
+    "start": 1750.933,
+    "duration": 4.72
+  },
+  {
+    "text": "I'm going to go with a dog walking through\nthe city and I'm going to click Generate.",
+    "start": 1755.713,
+    "duration": 4.78
+  },
+  {
+    "text": "Your UI should now change\nto our Generating Video UI.",
+    "start": 1760.753,
+    "duration": 4.65
+  },
+  {
+    "text": "And if you want to see the output of the\ndevelopment server using the desktop app,",
+    "start": 1765.403,
+    "duration": 5.29
+  },
+  {
+    "text": "you can click on Show\ndevelopment server logs",
+    "start": 1770.693,
+    "duration": 2.46
+  },
+  {
+    "text": "so you can see exactly what's\nhappening within your application.",
+    "start": 1773.153,
+    "duration": 3.6
+  },
+  {
+    "text": "After a while,\nthe generation should be finished.",
+    "start": 1776.953,
+    "duration": 3.05
+  },
+  {
+    "text": "And if you're using Seedance 2.5,\nyou should get an output similar to this.",
+    "start": 1780.003,
+    "duration": 4.97
+  },
+  {
+    "text": "I have to say I'm quite\nimpressed with this result.",
+    "start": 1784.973,
+    "duration": 2.47
+  },
+  {
+    "text": "Even though it's quite short,\nit looks very realistic,",
+    "start": 1787.443,
+    "duration": 2.69
+  },
+  {
+    "text": "and I can say it's something I'd\nexpect Higgsfield to produce.",
+    "start": 1790.133,
+    "duration": 4.82
+  },
+  {
+    "text": "Even though the result looks quite good,",
+    "start": 1795.25,
+    "duration": 2.24
+  },
+  {
+    "text": "I'm not exactly satisfied\nwith how this actually works.",
+    "start": 1797.53,
+    "duration": 3.82
+  },
+  {
+    "text": "Let's look through the development server\nlogs to understand exactly what happened.",
+    "start": 1801.53,
+    "duration": 4.4
+  },
+  {
+    "text": "When I clicked on Generate,\nwe fired a POST request to /api/video,",
+    "start": 1805.95,
+    "duration": 5.68
+  },
+  {
+    "text": "which is our Next.js API route,",
+    "start": 1811.71,
+    "duration": 2.96
+  },
+  {
+    "text": "which then calls AI SDK with our API key.",
+    "start": 1814.67,
+    "duration": 4.06
+  },
+  {
+    "text": "And what happened next\nis our application is polling",
+    "start": 1818.73,
+    "duration": 5.1
+  },
+  {
+    "text": "/api/video/status until\nthe video is generated.",
+    "start": 1823.83,
+    "duration": 5.84
+  },
+  {
+    "text": "So what exactly does this mean?",
+    "start": 1829.79,
+    "duration": 1.88
+  },
+  {
+    "text": "If we triggered a redeployment\nto production of our Next.js",
+    "start": 1831.71,
+    "duration": 5.2
+  },
+  {
+    "text": "application in the middle of someone\ngenerating a video on our application,",
+    "start": 1836.91,
+    "duration": 4.12
+  },
+  {
+    "text": "their generation would be interrupted.",
+    "start": 1841.15,
+    "duration": 2.64
+  },
+  {
+    "text": "The same thing is true\nif our application crashes",
+    "start": 1843.79,
+    "duration": 3.6
+  },
+  {
+    "text": "or if they lose their Wi-Fi\nor if they accidentally close a tab.",
+    "start": 1847.39,
+    "duration": 6.18
+  },
+  {
+    "text": "Nothing exactly guarantees",
+    "start": 1853.71,
+    "duration": 1.32
+  },
+  {
+    "text": "that this video generation\nis not going to be interrupted,",
+    "start": 1855.03,
+    "duration": 4.94
+  },
+  {
+    "text": "which is, quite frankly, unacceptable when\nit comes to a production-ready project.",
+    "start": 1859.97,
+    "duration": 5.36
+  },
+  {
+    "text": "Now, this is where we begin to see\nthe difference between a vibe-coded",
+    "start": 1865.33,
+    "duration": 5.02
+  },
+  {
+    "text": "application, which would simply care\nabout the first result. Okay, it works.",
+    "start": 1870.35,
+    "duration": 4.6
+  },
+  {
+    "text": "We have a video. Let's call it a day.",
+    "start": 1874.95,
+    "duration": 2.0
+  },
+  {
+    "text": "And us, we are AI engineers.",
+    "start": 1877.07,
+    "duration": 2.26
+  },
+  {
+    "text": "We understand that this isn't\nthe ideal way this can work.",
+    "start": 1879.33,
+    "duration": 4.86
+  },
+  {
+    "text": "Instead, what we should do\nis this API endpoint,",
+    "start": 1884.41,
+    "duration": 4.52
+  },
+  {
+    "text": "the first one which we triggered,\nso POST /api/video, instead of it",
+    "start": 1889.15,
+    "duration": 4.68
+  },
+  {
+    "text": "handling the entire generation,\nit should simply invoke a durable",
+    "start": 1893.83,
+    "duration": 4.98
+  },
+  {
+    "text": "function hosted elsewhere, completely\nseparated from our Next.js application.",
+    "start": 1898.81,
+    "duration": 6.16
+  },
+  {
+    "text": "That way we achieve two things.",
+    "start": 1904.97,
+    "duration": 2.2
+  },
+  {
+    "text": "Our Next.js application can crash.",
+    "start": 1907.19,
+    "duration": 2.46
+  },
+  {
+    "text": "We don't care.",
+    "start": 1909.65,
+    "duration": 1.36
+  },
+  {
+    "text": "The video generation doesn't stop\nbecause it's being invoked somewhere else.",
+    "start": 1911.15,
+    "duration": 4.56
+  },
+  {
+    "text": "And the second thing, Next.js is not being",
+    "start": 1915.71,
+    "duration": 3.68
+  },
+  {
+    "text": "billed for video generation because\nthis is a long-running HTTP request,",
+    "start": 1919.39,
+    "duration": 5.94
+  },
+  {
+    "text": "which is the most expensive\ntype of bill you can get.",
+    "start": 1925.39,
+    "duration": 3.28
+  },
+  {
+    "text": "And that's why most providers",
+    "start": 1928.67,
+    "duration": 1.68
+  },
+  {
+    "text": "where you deploy your application\nto have a timeout limit, which means",
+    "start": 1930.35,
+    "duration": 4.44
+  },
+  {
+    "text": "that if you actually try\nto deploy this application,",
+    "start": 1934.79,
+    "duration": 3.14
+  },
+  {
+    "text": "chances are not even this video\nwould be able to be generated.",
+    "start": 1938.13,
+    "duration": 4.96
+  },
+  {
+    "text": "The reason this succeeded is because\nwe are running this server locally,",
+    "start": 1943.11,
+    "duration": 3.44
+  },
+  {
+    "text": "so our machine has no timeout\nand there's no bill, right?",
+    "start": 1946.55,
+    "duration": 3.073
+  },
+  {
+    "text": "It's running locally.",
+    "start": 1949.623,
+    "duration": 1.197
+  },
+  {
+    "text": "But if we were to deploy\nthis to some kind of HTTP server,",
+    "start": 1950.82,
+    "duration": 3.89
+  },
+  {
+    "text": "it would have to limit how\nlong an HTTP request can last.",
+    "start": 1954.71,
+    "duration": 5.08
+  },
+  {
+    "text": "And this can be anywhere between\n30 seconds to maybe five minutes.",
+    "start": 1959.79,
+    "duration": 3.72
+  },
+  {
+    "text": "And yes, you can go into settings",
+    "start": 1963.51,
+    "duration": 2.14
+  },
+  {
+    "text": "and expand the HTTP request,\nbut that would just make it",
+    "start": 1965.65,
+    "duration": 3.02
+  },
+  {
+    "text": "much more expensive and still wouldn't\nfix a ton of other issues that we have.",
+    "start": 1968.67,
+    "duration": 4.46
+  },
+  {
+    "text": "If you want to understand exactly,\ngo ahead and ask your agent,",
+    "start": 1973.13,
+    "duration": 3.82
+  },
+  {
+    "text": "what are the drawbacks of running AI\ngeneration within a Next.js route rather",
+    "start": 1976.95,
+    "duration": 4.98
+  },
+  {
+    "text": "than a durable function like Trigger.dev?",
+    "start": 1981.93,
+    "duration": 2.88
+  },
+  {
+    "text": "Give me concrete,",
+    "start": 1984.81,
+    "duration": 1.24
+  },
+  {
+    "text": "easy-to-understand examples based\non our current implementation.",
+    "start": 1986.05,
+    "duration": 3.9
+  },
+  {
+    "text": "And here's our answer.",
+    "start": 1990.15,
+    "duration": 1.68
+  },
+  {
+    "text": "A route only works\nwhile a request is open.",
+    "start": 1991.89,
+    "duration": 3.2
+  },
+  {
+    "text": "So right now, your browser tab\nis what keeps each video job alive.",
+    "start": 1995.13,
+    "duration": 4.52
+  },
+  {
+    "text": "A durable function keeps it\nalive on a server instead.",
+    "start": 1999.81,
+    "duration": 3.5
+  },
+  {
+    "text": "And here's what that means\nin our current implementation.",
+    "start": 2003.31,
+    "duration": 3.36
+  },
+  {
+    "text": "If we close the tab, we lose the video.",
+    "start": 2006.97,
+    "duration": 2.58
+  },
+  {
+    "text": "Let's say we click Generate\nand we are billed $1.16.",
+    "start": 2009.67,
+    "duration": 3.82
+  },
+  {
+    "text": "And in the middle of that generation,\nwe close our laptop.",
+    "start": 2013.89,
+    "duration": 3.42
+  },
+  {
+    "text": "The video generation\nis still going to finish,",
+    "start": 2017.49,
+    "duration": 2.72
+  },
+  {
+    "text": "but there is no browser tab to collect it.",
+    "start": 2020.25,
+    "duration": 2.72
+  },
+  {
+    "text": "And in the meantime, the link expires\nand the video generation is lost forever.",
+    "start": 2023.01,
+    "duration": 4.72
+  },
+  {
+    "text": "The next problem is that jobs\nlive in one browser only.",
+    "start": 2027.79,
+    "duration": 3.88
+  },
+  {
+    "text": "So if we start a video generation\non our laptop and then we attempt",
+    "start": 2031.67,
+    "duration": 4.86
+  },
+  {
+    "text": "to view it on our phone,\nit wouldn't be visible.",
+    "start": 2036.53,
+    "duration": 3.16
+  },
+  {
+    "text": "But not only that,\nif I click Generate right now",
+    "start": 2039.69,
+    "duration": 3.54
+  },
+  {
+    "text": "and I see generating UI\nand then I open my phone,",
+    "start": 2043.23,
+    "duration": 5.22
+  },
+  {
+    "text": "most of these applications\nwould synchronize that state, right?",
+    "start": 2048.45,
+    "duration": 4.18
+  },
+  {
+    "text": "It doesn't matter what machine you're on.",
+    "start": 2052.63,
+    "duration": 2.12
+  },
+  {
+    "text": "You start the generation on your laptop,",
+    "start": 2054.75,
+    "duration": 2.14
+  },
+  {
+    "text": "but you eventually get\nan email once it's done.",
+    "start": 2056.89,
+    "duration": 2.9
+  },
+  {
+    "text": "And then you can open your phone\nand you can see the finished video.",
+    "start": 2059.79,
+    "duration": 3.78
+  },
+  {
+    "text": "Right now, that's not possible",
+    "start": 2063.83,
+    "duration": 1.92
+  },
+  {
+    "text": "because each generation only exists\nfor your specific browser tab.",
+    "start": 2065.75,
+    "duration": 5.86
+  },
+  {
+    "text": "You can pause the screen to read the rest\nof the problems even though your agent has",
+    "start": 2071.63,
+    "duration": 4.22
+  },
+  {
+    "text": "most likely generated something similar.",
+    "start": 2075.85,
+    "duration": 2.18
+  },
+  {
+    "text": "Essentially, what we have right now\nis a very simple proof of concept,",
+    "start": 2078.17,
+    "duration": 4.12
+  },
+  {
+    "text": "even less than an MVP.",
+    "start": 2082.35,
+    "duration": 1.84
+  },
+  {
+    "text": "And if you think to yourself, well,",
+    "start": 2084.57,
+    "duration": 2.5
+  },
+  {
+    "text": "I don't really care about multiple users\nor having accounts and a database.",
+    "start": 2087.07,
+    "duration": 4.16
+  },
+  {
+    "text": "I just want to be able\nto generate videos like this.",
+    "start": 2091.23,
+    "duration": 2.86
+  },
+  {
+    "text": "Well, let me show you this.",
+    "start": 2094.09,
+    "duration": 1.56
+  },
+  {
+    "text": "How do you plan on implementing\nmulti-step flows?",
+    "start": 2095.81,
+    "duration": 3.98
+  },
+  {
+    "text": "What exactly are those?",
+    "start": 2099.99,
+    "duration": 1.62
+  },
+  {
+    "text": "Well, you've probably heard\nof Higgsfield Genjutsu, right?",
+    "start": 2101.67,
+    "duration": 4.18
+  },
+  {
+    "text": "And during our research, the agent told me",
+    "start": 2106.19,
+    "duration": 3.14
+  },
+  {
+    "text": "that there is no specific model\nthat Higgsfield is wrapping around.",
+    "start": 2109.33,
+    "duration": 4.6
+  },
+  {
+    "text": "Instead, what they supposedly do\nis chain multiple workflows together.",
+    "start": 2114.03,
+    "duration": 5.82
+  },
+  {
+    "text": "So for example, they first generate\nan image, then they enhance it,",
+    "start": 2119.97,
+    "duration": 4.04
+  },
+  {
+    "text": "then they rotate it, then they animate it,",
+    "start": 2124.09,
+    "duration": 2.4
+  },
+  {
+    "text": "and then they do maybe 50 other\nthings before the end result.",
+    "start": 2126.49,
+    "duration": 4.62
+  },
+  {
+    "text": "That is an insanely long-running task\nand it needs to be carefully chained.",
+    "start": 2131.25,
+    "duration": 5.98
+  },
+  {
+    "text": "There is pretty much no way we",
+    "start": 2137.23,
+    "duration": 2.18
+  },
+  {
+    "text": "can implement something as impressive\nas Genjutsu without a durable function.",
+    "start": 2139.41,
+    "duration": 5.38
+  },
+  {
+    "text": "But before we go on to implementing\ndurable functions, I want to create",
+    "start": 2145.05,
+    "duration": 4.4
+  },
+  {
+    "text": "a pull request with all of these changes",
+    "start": 2149.45,
+    "duration": 2.58
+  },
+  {
+    "text": "where we implemented our first\npiece of business logic.",
+    "start": 2152.03,
+    "duration": 3.24
+  },
+  {
+    "text": "Previously, we only implemented the UI,\nso we could freely merge that to main.",
+    "start": 2155.33,
+    "duration": 4.72
+  },
+  {
+    "text": "But I want to show you how I review\nmy pull requests with AI first.",
+    "start": 2160.09,
+    "duration": 5.02
+  },
+  {
+    "text": "The tool we're going to use\nis called Greptile,",
+    "start": 2165.19,
+    "duration": 2.74
+  },
+  {
+    "text": "and you can use the link on the screen\nto create a completely free account.",
+    "start": 2167.93,
+    "duration": 4.26
+  },
+  {
+    "text": "The way Greptile works isn't\njust a wrapper around an LLM request,",
+    "start": 2172.19,
+    "duration": 5.51
+  },
+  {
+    "text": "“Review this code.” No.",
+    "start": 2177.7,
+    "duration": 2.15
+  },
+  {
+    "text": "Instead, it does it in three\nvery interesting steps.",
+    "start": 2180.23,
+    "duration": 3.42
+  },
+  {
+    "text": "Step one is to index the entire codebase,\nwhich essentially builds a graph",
+    "start": 2183.99,
+    "duration": 4.68
+  },
+  {
+    "text": "of our repository, all files,\nfunctions, and dependencies.",
+    "start": 2188.67,
+    "duration": 4.28
+  },
+  {
+    "text": "When it comes to actually\nreviewing the pull request,",
+    "start": 2192.95,
+    "duration": 3.24
+  },
+  {
+    "text": "it spawns a swarm of agents who work\nin parallel to review the changes,",
+    "start": 2196.27,
+    "duration": 4.7
+  },
+  {
+    "text": "but also assess their impact\nbeyond the current diff.",
+    "start": 2200.97,
+    "duration": 4.66
+  },
+  {
+    "text": "So if this pull request\ncan potentially break",
+    "start": 2205.79,
+    "duration": 2.96
+  },
+  {
+    "text": "something previously in our codebase,\nthe agent is going to warn us.",
+    "start": 2208.75,
+    "duration": 4.48
+  },
+  {
+    "text": "And finally, these agents\nactually flag issues.",
+    "start": 2213.23,
+    "duration": 3.62
+  },
+  {
+    "text": "And last but not least, the more\npull requests you do and the more",
+    "start": 2216.85,
+    "duration": 4.14
+  },
+  {
+    "text": "you communicate with Greptile by answering\nto any comments made in the pull request,",
+    "start": 2220.99,
+    "duration": 5.72
+  },
+  {
+    "text": "it can read it, remember it, and then\nit can adapt to your coding standards.",
+    "start": 2226.71,
+    "duration": 6.28
+  },
+  {
+    "text": "I'd recommend creating an account using\nGitHub so it automatically has access",
+    "start": 2233.13,
+    "duration": 4.44
+  },
+  {
+    "text": "to your repositories.",
+    "start": 2237.57,
+    "duration": 1.36
+  },
+  {
+    "text": "And then follow through the setup\nof creating a new organization.",
+    "start": 2239.57,
+    "duration": 3.6
+  },
+  {
+    "text": "If you want to, let them know\nthat you came from Code with Antonio.",
+    "start": 2243.17,
+    "duration": 4.8
+  },
+  {
+    "text": "Once you've created an organization,\ngo ahead and connect your GitHub.",
+    "start": 2248.07,
+    "duration": 3.96
+  },
+  {
+    "text": "I'd recommend giving access\nto all repositories,",
+    "start": 2252.19,
+    "duration": 3.04
+  },
+  {
+    "text": "but if you don't want to do that,\ngo ahead and make sure it has OpenStudio.",
+    "start": 2255.23,
+    "duration": 4.92
+  },
+  {
+    "text": "Then once again, either\nenable all repositories",
+    "start": 2260.29,
+    "duration": 3.22
+  },
+  {
+    "text": "or highlight OpenStudio\nand enable that one.",
+    "start": 2263.51,
+    "duration": 3.1
+  },
+  {
+    "text": "You can choose exactly what you want\ndisplayed in your pull request,",
+    "start": 2266.61,
+    "duration": 4.3
+  },
+  {
+    "text": "such as confidence score,",
+    "start": 2270.97,
+    "duration": 1.6
+  },
+  {
+    "text": "findings, pull request summary,\nand any sequence diagrams.",
+    "start": 2272.73,
+    "duration": 3.84
+  },
+  {
+    "text": "You can also choose comment sensitivity,\nor how often Greptile should comment on P1",
+    "start": 2276.69,
+    "duration": 6.22
+  },
+  {
+    "text": "and P2 issues. You can fine-tune it\nto automatically re-trigger a review",
+    "start": 2282.91,
+    "duration": 5.5
+  },
+  {
+    "text": "if you push a new commit\nto a pull request.",
+    "start": 2288.41,
+    "duration": 2.6
+  },
+  {
+    "text": "It can automatically update\nthe pull request description",
+    "start": 2291.01,
+    "duration": 3.18
+  },
+  {
+    "text": "if you want it to do the summary for you.",
+    "start": 2294.19,
+    "duration": 2.28
+  },
+  {
+    "text": "And you can make it auto-approve a pull\nrequest if it hits a high quality score,",
+    "start": 2296.61,
+    "duration": 5.0
+  },
+  {
+    "text": "five out of five.",
+    "start": 2301.61,
+    "duration": 1.51
+  },
+  {
+    "text": "And one of the more useful things\nis to enable Prompt to Fix with AI.",
+    "start": 2303.12,
+    "duration": 5.26
+  },
+  {
+    "text": "So if it does find an issue,",
+    "start": 2308.38,
+    "duration": 2.25
+  },
+  {
+    "text": "it can offer you an easy Fix in Claude\nbutton, so you don't have to copy",
+    "start": 2310.63,
+    "duration": 5.78
+  },
+  {
+    "text": "your screenshot to your coding agent\nand you can do it with a simple click.",
+    "start": 2316.41,
+    "duration": 4.09
+  },
+  {
+    "text": "And a new account gives\nyou a hundred free trial credits.",
+    "start": 2320.5,
+    "duration": 4.55
+  },
+  {
+    "text": "If you get a dialog",
+    "start": 2325.13,
+    "duration": 1.3
+  },
+  {
+    "text": "to enable Greptile Security Review,\nI'd highly recommend doing that.",
+    "start": 2326.43,
+    "duration": 4.6
+  },
+  {
+    "text": "You can now either ask your agent\nto create a pull request for your changes,",
+    "start": 2331.07,
+    "duration": 5.02
+  },
+  {
+    "text": "or if you're using the desktop app,\nyou can click Create pull request.",
+    "start": 2336.09,
+    "duration": 4.68
+  },
+  {
+    "text": "In a moment, you're going to notice that\nyou are now on seedance-video-generation",
+    "start": 2341.01,
+    "duration": 4.38
+  },
+  {
+    "text": "or a similarly named branch.",
+    "start": 2345.39,
+    "duration": 2.25
+  },
+  {
+    "text": "And now prepare your remote repository\nand open pull requests.",
+    "start": 2347.64,
+    "duration": 4.99
+  },
+  {
+    "text": "And in a few moments,",
+    "start": 2352.69,
+    "duration": 1.4
+  },
+  {
+    "text": "you will see Greptile start to leave\ncomments regarding any issues it found.",
+    "start": 2354.17,
+    "duration": 4.36
+  },
+  {
+    "text": "In here, it noticed",
+    "start": 2358.65,
+    "duration": 1.4
+  },
+  {
+    "text": "that creating a new video erases\nhistory for any old generations.",
+    "start": 2360.05,
+    "duration": 4.6
+  },
+  {
+    "text": "Same with switching tabs for other jobs.",
+    "start": 2364.85,
+    "duration": 3.04
+  },
+  {
+    "text": "And it gave it a confidence\nscore of three out of five.",
+    "start": 2367.99,
+    "duration": 3.8
+  },
+  {
+    "text": "With a critical impact, the video\ngeneration routes can trigger paid",
+    "start": 2372.03,
+    "duration": 4.34
+  },
+  {
+    "text": "work through the app's AI Gateway\naccount, which is not protected.",
+    "start": 2376.37,
+    "duration": 4.28
+  },
+  {
+    "text": "Because we also enable a security review,\nwe have a separate comment for that where",
+    "start": 2380.83,
+    "duration": 5.1
+  },
+  {
+    "text": "it focuses on security issues\nrather than P1 and P2 findings.",
+    "start": 2385.93,
+    "duration": 4.82
+  },
+  {
+    "text": "So this pull request does not appear safe\nto merge because anyone on the internet",
+    "start": 2390.91,
+    "duration": 4.4
+  },
+  {
+    "text": "can start paid video generations billed\nto the server's gateway key with no login",
+    "start": 2395.31,
+    "duration": 4.82
+  },
+  {
+    "text": "and no limit, and as well\nas some other issues.",
+    "start": 2400.13,
+    "duration": 4.0
+  },
+  {
+    "text": "Now, just to clarify one thing, it's not\nthat our coding agent performed a bad job.",
+    "start": 2404.19,
+    "duration": 5.94
+  },
+  {
+    "text": "It's that we explicitly\nasked it to build an MVP.",
+    "start": 2410.13,
+    "duration": 3.92
+  },
+  {
+    "text": "So I know we don't have authentication.",
+    "start": 2414.39,
+    "duration": 3.04
+  },
+  {
+    "text": "I know we don't have a database. I know\nthat we don't have durable functions.",
+    "start": 2417.43,
+    "duration": 4.88
+  },
+  {
+    "text": "All of those things are expected but it's\na perfect pull request to demonstrate",
+    "start": 2422.35,
+    "duration": 5.02
+  },
+  {
+    "text": "something that a vibe coder\nwho would just prompt,",
+    "start": 2428.45,
+    "duration": 3.12
+  },
+  {
+    "text": "you know, “Clone Higgsfield,”\nwouldn't even be aware of.",
+    "start": 2431.57,
+    "duration": 3.74
+  },
+  {
+    "text": "But because we are building this type\nof workflow with a final review",
+    "start": 2435.31,
+    "duration": 4.26
+  },
+  {
+    "text": "by a swarm of security review agents,",
+    "start": 2439.57,
+    "duration": 3.74
+  },
+  {
+    "text": "we are that much more confident\nin the code that's being generated.",
+    "start": 2443.31,
+    "duration": 4.74
+  },
+  {
+    "text": "Once again, we are currently\nin a state of an MVP pull request.",
+    "start": 2448.37,
+    "duration": 3.54
+  },
+  {
+    "text": "So naturally, we have\nall of these problems.",
+    "start": 2451.91,
+    "duration": 2.24
+  },
+  {
+    "text": "And here's why I honestly wouldn't\nbother fixing all of them.",
+    "start": 2454.19,
+    "duration": 3.52
+  },
+  {
+    "text": "It's because pretty much\nall of this will be changed.",
+    "start": 2457.99,
+    "duration": 3.34
+  },
+  {
+    "text": "We are going to add authentication,\nwe're going to add a database,",
+    "start": 2461.33,
+    "duration": 3.06
+  },
+  {
+    "text": "and we're going to change\nthe AI generation",
+    "start": 2464.39,
+    "duration": 3.66
+  },
+  {
+    "text": "to go through a durable function.",
+    "start": 2468.05,
+    "duration": 2.14
+  },
+  {
+    "text": "So because of that,",
+    "start": 2470.25,
+    "duration": 1.54
+  },
+  {
+    "text": "I mostly wanted to demonstrate how\nGreptile works on this pull request.",
+    "start": 2471.79,
+    "duration": 5.02
+  },
+  {
+    "text": "But we don't really have\nto fix these issues.",
+    "start": 2476.81,
+    "duration": 2.64
+  },
+  {
+    "text": "We're just going to waste\ntokens because this code",
+    "start": 2479.45,
+    "duration": 2.36
+  },
+  {
+    "text": "is going to change entirely anyway.",
+    "start": 2481.81,
+    "duration": 1.94
+  },
+  {
+    "text": "So just make sure Greptile works.",
+    "start": 2483.75,
+    "duration": 2.6
+  },
+  {
+    "text": "Make sure you are actually\nseeing the comments.",
+    "start": 2486.35,
+    "duration": 2.43
+  },
+  {
+    "text": "Make sure you can see Fix in Claude\nif that's something you enabled.",
+    "start": 2488.78,
+    "duration": 3.85
+  },
+  {
+    "text": "And then feel free\nto merge the pull request.",
+    "start": 2492.63,
+    "duration": 2.75
+  },
+  {
+    "text": "You can then tell your agent,\n“Pull request has been merged.",
+    "start": 2495.38,
+    "duration": 3.27
+  },
+  {
+    "text": "Change back to the main\nbranch and pull changes.”",
+    "start": 2498.65,
+    "duration": 3.26
+  },
+  {
+    "text": "So we've now developed our first video\ncreation flow, but we did the whole",
+    "start": 2502.517,
+    "duration": 4.48
+  },
+  {
+    "text": "thing inside a Next.js route, which\nmeans we have the following problems.",
+    "start": 2506.997,
+    "duration": 4.72
+  },
+  {
+    "text": "When users click on Generate,\nwe start an HTTP request",
+    "start": 2511.817,
+    "duration": 3.98
+  },
+  {
+    "text": "which stays open until the video is ready,\nwhich means the user can't interrupt",
+    "start": 2515.797,
+    "duration": 5.98
+  },
+  {
+    "text": "this request, meaning they have\nto stare at a spinner and can't leave.",
+    "start": 2521.777,
+    "duration": 4.54
+  },
+  {
+    "text": "However, even if the user\ndoesn't interrupt the request,",
+    "start": 2526.317,
+    "duration": 3.72
+  },
+  {
+    "text": "every provider is going to have some\ntype of HTTP limit set in place.",
+    "start": 2530.117,
+    "duration": 5.4
+  },
+  {
+    "text": "And very often, that limit is not enough\nfor an AI video generation to complete,",
+    "start": 2535.697,
+    "duration": 5.5
+  },
+  {
+    "text": "meaning the request is going to time out.",
+    "start": 2541.277,
+    "duration": 2.52
+  },
+  {
+    "text": "Additionally, something wrong can happen\nat any place during this flow.",
+    "start": 2544.277,
+    "duration": 4.5
+  },
+  {
+    "text": "And if that happens, the user has\nto start all over again.",
+    "start": 2548.837,
+    "duration": 4.02
+  },
+  {
+    "text": "And the worst part of it all, you have",
+    "start": 2552.857,
+    "duration": 3.28
+  },
+  {
+    "text": "to pay for every second\nthis HTTP request is open.",
+    "start": 2556.137,
+    "duration": 4.94
+  },
+  {
+    "text": "The proper solution is to implement\na durable function using Trigger.",
+    "start": 2561.157,
+    "duration": 4.92
+  },
+  {
+    "text": "With this method,",
+    "start": 2566.297,
+    "duration": 1.44
+  },
+  {
+    "text": "when our users click Generate,\nwe once again start an HTTP request.",
+    "start": 2567.737,
+    "duration": 4.74
+  },
+  {
+    "text": "But the only job of this request\nis to hand the job to a Trigger task.",
+    "start": 2572.477,
+    "duration": 6.1
+  },
+  {
+    "text": "And the moment it does that,\nthe HTTP request can close.",
+    "start": 2578.617,
+    "duration": 4.18
+  },
+  {
+    "text": "When it closes, it can tell the user,",
+    "start": 2582.857,
+    "duration": 2.78
+  },
+  {
+    "text": "we started the generation,\nyou are free to leave this tab.",
+    "start": 2585.637,
+    "duration": 3.62
+  },
+  {
+    "text": "The actual generation is happening\non Trigger's own server,",
+    "start": 2589.497,
+    "duration": 4.58
+  },
+  {
+    "text": "outside of our HTTP request,\nand works until the video is ready.",
+    "start": 2594.237,
+    "duration": 5.08
+  },
+  {
+    "text": "Inside of this Trigger environment,\nthe user is free to leave.",
+    "start": 2599.577,
+    "duration": 3.98
+  },
+  {
+    "text": "The UI is simply going to update\nwhen it's done.",
+    "start": 2603.617,
+    "duration": 2.82
+  },
+  {
+    "text": "We also have no time limit.",
+    "start": 2606.437,
+    "duration": 2.58
+  },
+  {
+    "text": "If anything goes wrong, Trigger\ncan retry that individual step",
+    "start": 2609.097,
+    "duration": 4.98
+  },
+  {
+    "text": "where something happened. It doesn't have\nto do the whole thing all over again.",
+    "start": 2614.077,
+    "duration": 3.76
+  },
+  {
+    "text": "And the best part of it all is the bill.",
+    "start": 2617.837,
+    "duration": 2.66
+  },
+  {
+    "text": "Trigger.dev task sleeps while it waits,",
+    "start": 2620.937,
+    "duration": 3.08
+  },
+  {
+    "text": "meaning we only pay\nfor the seconds it actually works.",
+    "start": 2624.097,
+    "duration": 4.24
+  },
+  {
+    "text": "This is the production-ready\nimplementation.",
+    "start": 2628.457,
+    "duration": 3.1
+  },
+  {
+    "text": "You can use the link on the screen to\ncreate a completely free Trigger account.",
+    "start": 2631.637,
+    "duration": 4.62
+  },
+  {
+    "text": "Once you're logged in, go ahead\nand create an organization.",
+    "start": 2636.337,
+    "duration": 3.38
+  },
+  {
+    "text": "Feel free to select the free plan and then\ngo ahead and create a new project.",
+    "start": 2639.977,
+    "duration": 4.92
+  },
+  {
+    "text": "Once you've created a project,\ngo ahead and copy the AI agent prompt.",
+    "start": 2645.097,
+    "duration": 4.0
+  },
+  {
+    "text": "I'd recommend having a terminal ready",
+    "start": 2649.277,
+    "duration": 2.32
+  },
+  {
+    "text": "because there will be several\nsteps we have to do ourselves.",
+    "start": 2651.597,
+    "duration": 3.34
+  },
+  {
+    "text": "The agent will most likely\nask you to log in yourself.",
+    "start": 2655.037,
+    "duration": 3.54
+  },
+  {
+    "text": "To do that, we need to run\nthe following command in our terminal.",
+    "start": 2658.797,
+    "duration": 3.4
+  },
+  {
+    "text": "This is going to redirect you to your\nbrowser where you have to authorize.",
+    "start": 2662.237,
+    "duration": 3.64
+  },
+  {
+    "text": "The next thing we have to do after we\nlog in is add our TRIGGER_SECRET_KEY",
+    "start": 2665.917,
+    "duration": 5.52
+  },
+  {
+    "text": "to our environment file.",
+    "start": 2671.437,
+    "duration": 2.1
+  },
+  {
+    "text": "So let's prepare it here and then let's\ngo inside of our Trigger dashboard,",
+    "start": 2673.637,
+    "duration": 4.66
+  },
+  {
+    "text": "API keys and let's create a new API key.",
+    "start": 2678.717,
+    "duration": 3.5
+  },
+  {
+    "text": "I'm going to call it\nOpenStudio Development",
+    "start": 2682.837,
+    "duration": 2.32
+  },
+  {
+    "text": "and I'm going to make it never expire.",
+    "start": 2685.157,
+    "duration": 2.36
+  },
+  {
+    "text": "I'm going to give it full\naccess with no restrictions",
+    "start": 2687.717,
+    "duration": 2.98
+  },
+  {
+    "text": "and I'm going to click create API key.",
+    "start": 2690.697,
+    "duration": 2.76
+  },
+  {
+    "text": "I'm going to copy the value",
+    "start": 2693.477,
+    "duration": 1.36
+  },
+  {
+    "text": "and then I'm going to store\nit under TRIGGER_SECRET_KEY.",
+    "start": 2694.837,
+    "duration": 4.72
+  },
+  {
+    "text": "Make sure you didn't misspell\nthis value here. Once you did both,",
+    "start": 2699.617,
+    "duration": 3.84
+  },
+  {
+    "text": "go ahead and tell your agent you have\nlogged in and the key has been added.",
+    "start": 2703.457,
+    "duration": 4.4
+  },
+  {
+    "text": "Your agent will tell you whether\neverything works as expected",
+    "start": 2708.477,
+    "duration": 3.04
+  },
+  {
+    "text": "and you can verify it\nwith the background tasks.",
+    "start": 2711.517,
+    "duration": 3.02
+  },
+  {
+    "text": "In here you should find\na Trigger.dev worker running,",
+    "start": 2714.617,
+    "duration": 3.28
+  },
+  {
+    "text": "which is essentially a simulation\nof the Trigger environment in the cloud.",
+    "start": 2717.897,
+    "duration": 4.56
+  },
+  {
+    "text": "But because we are in development,\nwe can simply run this on our machine.",
+    "start": 2722.457,
+    "duration": 3.86
+  },
+  {
+    "text": "So this is now a separate environment\nwhere we are going to run our AI tasks.",
+    "start": 2726.317,
+    "duration": 5.5
+  },
+  {
+    "text": "If you go into your Trigger dashboard, you\nwill most likely find a Hello World task.",
+    "start": 2731.897,
+    "duration": 5.38
+  },
+  {
+    "text": "You can also find it within a run\nif your agent performed an initial",
+    "start": 2737.517,
+    "duration": 4.74
+  },
+  {
+    "text": "run like it did with mine\nwith the payload of a message OpenStudio.",
+    "start": 2742.257,
+    "duration": 5.08
+  },
+  {
+    "text": "Now, this is a bit abstract to understand\nif you're not a technical person,",
+    "start": 2747.337,
+    "duration": 4.3
+  },
+  {
+    "text": "but what's important here\nis that this entire task has been",
+    "start": 2751.637,
+    "duration": 3.9
+  },
+  {
+    "text": "run separately from our Next.js server,\nor more precisely, our Node.js server.",
+    "start": 2755.537,
+    "duration": 6.82
+  },
+  {
+    "text": "And this is the environment",
+    "start": 2762.357,
+    "duration": 1.3
+  },
+  {
+    "text": "where we are now going to migrate\nour AI video generation flow.",
+    "start": 2763.657,
+    "duration": 4.18
+  },
+  {
+    "text": "Before we run the migration,",
+    "start": 2768.057,
+    "duration": 1.62
+  },
+  {
+    "text": "let's make sure our agent has the skills\nso it knows how to use Trigger.",
+    "start": 2769.677,
+    "duration": 4.4
+  },
+  {
+    "text": "You can run the following\ncommand in your terminal.",
+    "start": 2774.077,
+    "duration": 2.34
+  },
+  {
+    "text": "Make sure Claude Code is selected\nand then highlight all skills available.",
+    "start": 2776.417,
+    "duration": 5.64
+  },
+  {
+    "text": "Then run /reload-skills",
+    "start": 2782.137,
+    "duration": 1.62
+  },
+  {
+    "text": "and you should see a bunch of new\nTrigger skills in your coding agent.",
+    "start": 2783.757,
+    "duration": 5.98
+  },
+  {
+    "text": "You can now tell your agent to use\nTrigger, AI SDK and Next.js skills",
+    "start": 2789.817,
+    "duration": 4.98
+  },
+  {
+    "text": "to migrate video creation flow\nto a new Trigger task.",
+    "start": 2794.797,
+    "duration": 3.98
+  },
+  {
+    "text": "So the video creation now runs in a new\ngenerate-video Trigger.dev task.",
+    "start": 2799.217,
+    "duration": 5.48
+  },
+  {
+    "text": "Our old video route now only validates\nthe settings and then triggers the task.",
+    "start": 2804.697,
+    "duration": 6.02
+  },
+  {
+    "text": "So the exact scenario we hoped for.",
+    "start": 2810.717,
+    "duration": 2.5
+  },
+  {
+    "text": "When we click on Generate,\nwe simply trigger the task",
+    "start": 2813.237,
+    "duration": 3.96
+  },
+  {
+    "text": "and then close the HTTP request.",
+    "start": 2817.197,
+    "duration": 2.72
+  },
+  {
+    "text": "We previously also had a status route,\nwhich the browser kept polling",
+    "start": 2820.137,
+    "duration": 5.0
+  },
+  {
+    "text": "to be able to tell the user\nthe generation is finally finished.",
+    "start": 2825.137,
+    "duration": 4.18
+  },
+  {
+    "text": "We no longer need that because we now use",
+    "start": 2829.317,
+    "duration": 2.96
+  },
+  {
+    "text": "the useRealtimeRun hook from Trigger.dev,",
+    "start": 2832.277,
+    "duration": 3.92
+  },
+  {
+    "text": "which uses an open socket to communicate\nwith the status of the generation.",
+    "start": 2836.197,
+    "duration": 5.64
+  },
+  {
+    "text": "So to test this out,\ntwo things are important.",
+    "start": 2842.237,
+    "duration": 3.4
+  },
+  {
+    "text": "Make sure npm run dev is running",
+    "start": 2845.757,
+    "duration": 2.08
+  },
+  {
+    "text": "and make sure\nnpx trigger.dev@latest dev is running.",
+    "start": 2847.837,
+    "duration": 3.12
+  },
+  {
+    "text": "If you use Claude Desktop, you can simply\nask your agent to handle both.",
+    "start": 2851.017,
+    "duration": 4.66
+  },
+  {
+    "text": "And now I'm going to try with a cat\nwalking through the street.",
+    "start": 2855.777,
+    "duration": 4.68
+  },
+  {
+    "text": "While this video is generating, the first\nthing I'm going to do is refresh the tab.",
+    "start": 2860.857,
+    "duration": 4.76
+  },
+  {
+    "text": "And you can see that I can do\nthat as many times as I want.",
+    "start": 2865.617,
+    "duration": 3.86
+  },
+  {
+    "text": "It's not going to interrupt the task.",
+    "start": 2869.717,
+    "duration": 2.01
+  },
+  {
+    "text": "And if I actually go\ninside of my Trigger runs,",
+    "start": 2871.727,
+    "duration": 3.65
+  },
+  {
+    "text": "I will see a new generate-video\nhappening right in front of my eyes.",
+    "start": 2875.377,
+    "duration": 6.25
+  },
+  {
+    "text": "And in here we have the logs so I can see\nevery single thing that's happening.",
+    "start": 2881.627,
+    "duration": 4.95
+  },
+  {
+    "text": "If something goes wrong, I will see that\nhere and I will also see when it finishes.",
+    "start": 2886.597,
+    "duration": 5.5
+  },
+  {
+    "text": "You can clearly see just how much\nmore elegant this solution is.",
+    "start": 2892.757,
+    "duration": 5.04
+  },
+  {
+    "text": "If you want to, you can fire\noff multiple generations",
+    "start": 2897.797,
+    "duration": 3.46
+  },
+  {
+    "text": "to happen in parallel with this video.",
+    "start": 2901.257,
+    "duration": 3.46
+  },
+  {
+    "text": "None of them will be clashing\nor interrupt each other.",
+    "start": 2904.777,
+    "duration": 3.08
+  },
+  {
+    "text": "You can go to the Explore page. If we\nhave an image generation in the future,",
+    "start": 2907.857,
+    "duration": 4.28
+  },
+  {
+    "text": "you can go generate some images, audio,",
+    "start": 2912.137,
+    "duration": 2.02
+  },
+  {
+    "text": "you can go search, you can log out,\nyou can create a new account, refresh.",
+    "start": 2914.157,
+    "duration": 4.08
+  },
+  {
+    "text": "Nothing is going to interrupt this\ngeneration that's happening right here.",
+    "start": 2918.537,
+    "duration": 4.6
+  },
+  {
+    "text": "And to remind you again, we are no\nlonger paying for this open HTTP request,",
+    "start": 2923.137,
+    "duration": 5.82
+  },
+  {
+    "text": "but we are only paying for the seconds\nthe task is actually generating something.",
+    "start": 2928.957,
+    "duration": 5.38
+  },
+  {
+    "text": "So the moment it's done,\nit closes the bill.",
+    "start": 2934.337,
+    "duration": 3.48
+  },
+  {
+    "text": "And here we have our result,\na cat walking through the city.",
+    "start": 2937.937,
+    "duration": 4.6
+  },
+  {
+    "text": "So visually nothing changed for our users,\nbut we now have an actually scalable",
+    "start": 2942.637,
+    "duration": 5.14
+  },
+  {
+    "text": "and production-ready infrastructure\nfor video generation.",
+    "start": 2947.777,
+    "duration": 3.62
+  },
+  {
+    "text": "If you're interested to hear what\nGreptile has to say about this change,",
+    "start": 2951.577,
+    "duration": 4.34
+  },
+  {
+    "text": "go ahead and create a pull request.",
+    "start": 2955.917,
+    "duration": 2.22
+  },
+  {
+    "text": "Because we introduced a much\nmore stable infrastructure,",
+    "start": 2958.317,
+    "duration": 3.32
+  },
+  {
+    "text": "Greptile gave our pull request a higher\nconfidence score than last time.",
+    "start": 2961.757,
+    "duration": 4.48
+  },
+  {
+    "text": "The summary of the changes is that we\nmoved video generation from browser-driven",
+    "start": 2966.237,
+    "duration": 4.7
+  },
+  {
+    "text": "checks into a Trigger task.",
+    "start": 2970.937,
+    "duration": 2.3
+  },
+  {
+    "text": "Greptile also performed a security\nreview and it deems this PR safe",
+    "start": 2973.597,
+    "duration": 5.02
+  },
+  {
+    "text": "to merge from a security standpoint,\nthough it mentions",
+    "start": 2978.617,
+    "duration": 3.38
+  },
+  {
+    "text": "that outside of this diff we still\nhave all of the unauthenticated",
+    "start": 2981.997,
+    "duration": 4.3
+  },
+  {
+    "text": "generation endpoints which we have\nto resolve first before we can deploy.",
+    "start": 2986.297,
+    "duration": 4.14
+  },
+  {
+    "text": "In short, we are safe\nto merge this pull request.",
+    "start": 2990.437,
+    "duration": 3.94
+  },
+  {
+    "text": "To make sure your coding agent\ndoesn't stay branched out, tell it",
+    "start": 2994.577,
+    "duration": 4.0
+  },
+  {
+    "text": "that the pull request has been merged\nand to pull changes back to main.",
+    "start": 2998.577,
+    "duration": 4.48
+  },
+  {
+    "text": "Now that we've solved durability problems,\nlet's ask our agent to use Firecrawl",
+    "start": 3003.217,
+    "duration": 4.92
+  },
+  {
+    "text": "to research what Higgsfield\nuses for authentication",
+    "start": 3008.137,
+    "duration": 2.54
+  },
+  {
+    "text": "and according to that info,\nrecommend a solution for our project.",
+    "start": 3010.677,
+    "duration": 4.84
+  },
+  {
+    "text": "The research found that Higgsfield\nuses Clerk, and it recommends",
+    "start": 3015.617,
+    "duration": 3.52
+  },
+  {
+    "text": "that we use it for OpenStudio as well.",
+    "start": 3019.137,
+    "duration": 2.28
+  },
+  {
+    "text": "It found proof in their sign-in page,\nwhich carried the Clerk meta tag.",
+    "start": 3021.617,
+    "duration": 3.92
+  },
+  {
+    "text": "The sign-in methods that Higgsfield\noffers are sign-in with Google,",
+    "start": 3025.537,
+    "duration": 3.9
+  },
+  {
+    "text": "Apple, Microsoft,\nChatGPT, Enterprise SSO, and email.",
+    "start": 3029.637,
+    "duration": 4.6
+  },
+  {
+    "text": "With Clerk, you will be able\nto offer your users the exact same.",
+    "start": 3034.377,
+    "duration": 3.66
+  },
+  {
+    "text": "Higgsfield has also developed custom\nUI on top of Clerk components,",
+    "start": 3038.457,
+    "duration": 4.06
+  },
+  {
+    "text": "so if that's something you care\nabout, consider it solved.",
+    "start": 3042.537,
+    "duration": 3.12
+  },
+  {
+    "text": "What about beyond the web application?",
+    "start": 3045.897,
+    "duration": 2.48
+  },
+  {
+    "text": "Higgsfield has an MCP server.",
+    "start": 3049.117,
+    "duration": 1.76
+  },
+  {
+    "text": "And once again, their authentication\nsolution is Clerk's OAuth client instance.",
+    "start": 3050.957,
+    "duration": 5.08
+  },
+  {
+    "text": "Here's why Clerk fits this project.",
+    "start": 3056.297,
+    "duration": 2.32
+  },
+  {
+    "text": "Because we don't have a database yet,",
+    "start": 3058.677,
+    "duration": 2.24
+  },
+  {
+    "text": "Clerk is the perfect solution because\nit maintains users and sessions itself.",
+    "start": 3060.977,
+    "duration": 4.28
+  },
+  {
+    "text": "It can also resolve the urgent gap,",
+    "start": 3065.477,
+    "duration": 2.56
+  },
+  {
+    "text": "which is our open API\nroute for video generation.",
+    "start": 3068.077,
+    "duration": 2.86
+  },
+  {
+    "text": "We can solve this with one\nline from Clerk.",
+    "start": 3071.097,
+    "duration": 3.48
+  },
+  {
+    "text": "If we later decide to add\norganizations, MCP server,",
+    "start": 3074.577,
+    "duration": 4.72
+  },
+  {
+    "text": "or CLI, we can authenticate and implement\nall of that with built-in Clerk features.",
+    "start": 3079.297,
+    "duration": 5.92
+  },
+  {
+    "text": "We can now go to Clerk's website\nand copy their prompt for agents.",
+    "start": 3085.297,
+    "duration": 3.7
+  },
+  {
+    "text": "I'm going to go back into my conversation\nand I'm going to run the prompt.",
+    "start": 3089.077,
+    "duration": 3.78
+  },
+  {
+    "text": "So the agent gives me a summary\nof what's going to happen.",
+    "start": 3093.137,
+    "duration": 3.04
+  },
+  {
+    "text": "It's going to use Clerk's CLI to install\nthe SDK and wire Clerk into OpenStudio.",
+    "start": 3096.177,
+    "duration": 5.98
+  },
+  {
+    "text": "It's going to add sign-in\ncontrols to the navigation,",
+    "start": 3102.157,
+    "duration": 2.9
+  },
+  {
+    "text": "protect the video API route,\nand then start the application.",
+    "start": 3105.317,
+    "duration": 3.44
+  },
+  {
+    "text": "Which Clerk application\nshould the project use?",
+    "start": 3108.897,
+    "duration": 2.94
+  },
+  {
+    "text": "So Clerk offers something called keyless,",
+    "start": 3112.017,
+    "duration": 2.68
+  },
+  {
+    "text": "which essentially allows you to create\na New temporary application",
+    "start": 3114.697,
+    "duration": 3.38
+  },
+  {
+    "text": "and then you can claim it later\nby creating a Clerk account.",
+    "start": 3118.077,
+    "duration": 3.5
+  },
+  {
+    "text": "It's the simplest choice right now,",
+    "start": 3121.597,
+    "duration": 1.7
+  },
+  {
+    "text": "so if you have the option,\nchoose New temporary app.",
+    "start": 3123.297,
+    "duration": 3.1
+  },
+  {
+    "text": "Next, the agent asks me how much of\nClerk's agent tooling we want to install.",
+    "start": 3126.397,
+    "duration": 6.28
+  },
+  {
+    "text": "I'm gonna stick with the recommended\noption which is Skills via the CLI.",
+    "start": 3132.817,
+    "duration": 4.44
+  },
+  {
+    "text": "We can always add the MCP server later.",
+    "start": 3137.277,
+    "duration": 2.68
+  },
+  {
+    "text": "Once the setup is complete, you will see\nSign In and Sign Up buttons in the navbar",
+    "start": 3140.217,
+    "duration": 4.24
+  },
+  {
+    "text": "which will take you to the login page.",
+    "start": 3144.457,
+    "duration": 2.2
+  },
+  {
+    "text": "Once you're logged in,\ninstead of those two buttons,",
+    "start": 3147.237,
+    "duration": 2.5
+  },
+  {
+    "text": "you will see a User button which allows\nyou to manage your account or sign out.",
+    "start": 3149.737,
+    "duration": 4.12
+  },
+  {
+    "text": "Now let's verify that our video\ngeneration route is protected.",
+    "start": 3153.857,
+    "duration": 3.58
+  },
+  {
+    "text": "Make sure that you are signed out,",
+    "start": 3157.577,
+    "duration": 1.64
+  },
+  {
+    "text": "click on Create Video\nand then run a test generation.",
+    "start": 3159.277,
+    "duration": 4.06
+  },
+  {
+    "text": "When logged out,\nit shouldn't generate anything",
+    "start": 3163.657,
+    "duration": 2.48
+  },
+  {
+    "text": "and you should see some kind of error,\n“Sign in to generate videos.” Now",
+    "start": 3166.137,
+    "duration": 4.12
+  },
+  {
+    "text": "in my opinion, this page shouldn't\neven be visible for logged-out users,",
+    "start": 3170.257,
+    "duration": 4.22
+  },
+  {
+    "text": "so that's the fine-tuning\nI'm going to tell my agent to do next.",
+    "start": 3174.477,
+    "duration": 3.72
+  },
+  {
+    "text": "In fact, I have an even better idea.",
+    "start": 3178.517,
+    "duration": 1.86
+  },
+  {
+    "text": "Instead of protecting\nthe Create Video page entirely,",
+    "start": 3180.377,
+    "duration": 3.3
+  },
+  {
+    "text": "I will allow users to visit it.",
+    "start": 3183.677,
+    "duration": 2.91
+  },
+  {
+    "text": "But when they click Generate,\nit's going to open a sign-in dialog.",
+    "start": 3186.587,
+    "duration": 4.07
+  },
+  {
+    "text": "I feel like this is a better\nfunnel for creating new users.",
+    "start": 3190.857,
+    "duration": 3.37
+  },
+  {
+    "text": "So I'm going to tell my agent,",
+    "start": 3194.227,
+    "duration": 1.56
+  },
+  {
+    "text": "“Make the Generate button open the sign-in\ndialog instead of showing an error.”",
+    "start": 3195.787,
+    "duration": 4.53
+  },
+  {
+    "text": "So I'm logged out. I have a prompt\nand I'm going to click Generate.",
+    "start": 3200.557,
+    "duration": 3.3
+  },
+  {
+    "text": "Instead of seeing an error,\nI'm seeing a sign-in dialog.",
+    "start": 3204.117,
+    "duration": 3.02
+  },
+  {
+    "text": "But here's the problem.",
+    "start": 3207.137,
+    "duration": 1.12
+  },
+  {
+    "text": "Once I sign in, my prompt is lost\nand I have to do it all over again.",
+    "start": 3208.257,
+    "duration": 4.44
+  },
+  {
+    "text": "So I'm going to tell my agent,\nimplement auto-start in an elegant way,",
+    "start": 3212.697,
+    "duration": 3.78
+  },
+  {
+    "text": "either using URL or local storage.",
+    "start": 3216.537,
+    "duration": 2.52
+  },
+  {
+    "text": "Let's try it out now.",
+    "start": 3219.617,
+    "duration": 1.28
+  },
+  {
+    "text": "Make sure you are logged out,\nenter a prompt and click Generate.",
+    "start": 3221.097,
+    "duration": 4.3
+  },
+  {
+    "text": "Once again, you should see the sign-in\ndialog, but once you sign in, it",
+    "start": 3225.857,
+    "duration": 4.28
+  },
+  {
+    "text": "should automatically start the generation,\nwhich is exactly what happens.",
+    "start": 3230.137,
+    "duration": 4.06
+  },
+  {
+    "text": "And once again, you should have\na successful generation.",
+    "start": 3234.257,
+    "duration": 3.14
+  },
+  {
+    "text": "But this time, completely auth-protected.",
+    "start": 3237.397,
+    "duration": 2.8
+  },
+  {
+    "text": "With authentication in place,",
+    "start": 3240.337,
+    "duration": 1.7
+  },
+  {
+    "text": "we are ready to create a pull request\nand make Greptile review it.",
+    "start": 3242.037,
+    "duration": 4.26
+  },
+  {
+    "text": "We have a confidence score of 4\nout of 5 and several findings",
+    "start": 3246.397,
+    "duration": 4.36
+  },
+  {
+    "text": "which could be interesting to fix.\nLet's take a look at this summary.",
+    "start": 3250.757,
+    "duration": 3.6
+  },
+  {
+    "text": "So we added Clerk, account controls,",
+    "start": 3254.357,
+    "duration": 2.38
+  },
+  {
+    "text": "and the video API now\nrequires a signed-in caller.",
+    "start": 3256.737,
+    "duration": 3.24
+  },
+  {
+    "text": "Signed-out generation requests are saved\nand resumed after sign-in.",
+    "start": 3260.317,
+    "duration": 3.94
+  },
+  {
+    "text": "So yes, that is the general\nidea of this pull request.",
+    "start": 3264.257,
+    "duration": 3.14
+  },
+  {
+    "text": "Security review is great.",
+    "start": 3267.397,
+    "duration": 1.8
+  },
+  {
+    "text": "This pull request appears safe\nto merge from a security standpoint.",
+    "start": 3269.357,
+    "duration": 3.44
+  },
+  {
+    "text": "This is the most important part.",
+    "start": 3272.797,
+    "duration": 1.9
+  },
+  {
+    "text": "Our /api/video now rejects signed-out\ncallers before the paid Trigger task runs.",
+    "start": 3274.697,
+    "duration": 5.84
+  },
+  {
+    "text": "We do, however, still have unlimited\npaid generations because we didn't",
+    "start": 3280.557,
+    "duration": 4.6
+  },
+  {
+    "text": "implement billing, but that's actually\nsomething Clerk can help us with as well.",
+    "start": 3285.157,
+    "duration": 4.7
+  },
+  {
+    "text": "They actually offer their billing service.",
+    "start": 3289.857,
+    "duration": 2.6
+  },
+  {
+    "text": "But let's focus on these findings\nthe general Greptile review found.",
+    "start": 3292.477,
+    "duration": 5.12
+  },
+  {
+    "text": "So, two tabs start duplicate jobs,",
+    "start": 3298.017,
+    "duration": 2.78
+  },
+  {
+    "text": "Generate skips sign-in while loading,\nand the paid endpoint has no rate limit.",
+    "start": 3301.177,
+    "duration": 5.56
+  },
+  {
+    "text": "So I can't guarantee you will get\nthe exact same findings, but if you do,",
+    "start": 3306.777,
+    "duration": 5.3
+  },
+  {
+    "text": "let me show you how you can apply them.",
+    "start": 3312.077,
+    "duration": 2.1
+  },
+  {
+    "text": "So I'm mostly interested in this P1,",
+    "start": 3314.177,
+    "duration": 1.88
+  },
+  {
+    "text": "“Two tabs start duplicate jobs.”\nThis seems like a genuine bug.",
+    "start": 3316.057,
+    "duration": 4.88
+  },
+  {
+    "text": "If two video tabs receive\na sign-in event together,",
+    "start": 3320.977,
+    "duration": 3.36
+  },
+  {
+    "text": "both can read the entry before either\ndeletes it, which basically means",
+    "start": 3324.377,
+    "duration": 3.91
+  },
+  {
+    "text": "that if the user has two video tabs while\nsigned out and then logs in on one of them",
+    "start": 3328.287,
+    "duration": 5.39
+  },
+  {
+    "text": "and both of them receive a sign-in event,\nit will start two generations.",
+    "start": 3333.677,
+    "duration": 4.6
+  },
+  {
+    "text": "So let's go ahead and see\nthe prompt to fix this.",
+    "start": 3338.337,
+    "duration": 3.08
+  },
+  {
+    "text": "I'm just going to paste it in here.",
+    "start": 3341.457,
+    "duration": 1.64
+  },
+  {
+    "text": "And here's Claude's opinion.",
+    "start": 3343.357,
+    "duration": 1.78
+  },
+  {
+    "text": "“The comment is valid, and I fixed\nit.” The saved generation is now read",
+    "start": 3345.157,
+    "duration": 4.0
+  },
+  {
+    "text": "and deleted under a cross-tab lock\nso only one tab can get it.",
+    "start": 3349.157,
+    "duration": 4.18
+  },
+  {
+    "text": "And then I'm gonna tell it,\n“Commit and push,”",
+    "start": 3353.557,
+    "duration": 1.98
+  },
+  {
+    "text": "so this pull request is updated and so\nthat Greptile marks this as resolved.",
+    "start": 3355.537,
+    "duration": 5.14
+  },
+  {
+    "text": "If you want to resolve\nall findings at once,",
+    "start": 3360.717,
+    "duration": 2.88
+  },
+  {
+    "text": "you can copy the unified\nprompt for all issues.",
+    "start": 3363.597,
+    "duration": 3.44
+  },
+  {
+    "text": "I'm going to mention to my agent\nissue one has just been resolved.",
+    "start": 3367.117,
+    "duration": 4.32
+  },
+  {
+    "text": "We now have all three issues resolved.",
+    "start": 3371.537,
+    "duration": 2.7
+  },
+  {
+    "text": "Issue number two was",
+    "start": 3374.357,
+    "duration": 1.56
+  },
+  {
+    "text": "that the Generate button could be\nclicked before Clerk would load.",
+    "start": 3375.917,
+    "duration": 3.62
+  },
+  {
+    "text": "And the fix is to disable it\nuntil Clerk has finished loading.",
+    "start": 3379.537,
+    "duration": 4.08
+  },
+  {
+    "text": "And the sign-in branch now treats anything\nother than signed in as signed out.",
+    "start": 3383.677,
+    "duration": 5.32
+  },
+  {
+    "text": "This way the user can't\nclick a button until we",
+    "start": 3389.017,
+    "duration": 3.26
+  },
+  {
+    "text": "actually know their authentication status.",
+    "start": 3392.277,
+    "duration": 2.44
+  },
+  {
+    "text": "Issue number three is more interesting.",
+    "start": 3394.977,
+    "duration": 2.14
+  },
+  {
+    "text": "It allowed every logged-in user\nto generate unlimited paid videos.",
+    "start": 3397.237,
+    "duration": 5.74
+  },
+  {
+    "text": "We fix that by tying each run to the user",
+    "start": 3402.977,
+    "duration": 3.46
+  },
+  {
+    "text": "and implementing a per-user\nconcurrency limit of one.",
+    "start": 3406.437,
+    "duration": 4.1
+  },
+  {
+    "text": "So if the user clicks Generate\nand then clicks Generate five more times,",
+    "start": 3410.557,
+    "duration": 4.4
+  },
+  {
+    "text": "instead of running all of those tasks\nin parallel, we now have a queue.",
+    "start": 3414.997,
+    "duration": 4.42
+  },
+  {
+    "text": "So the user has to wait until\neach of them is implemented",
+    "start": 3419.417,
+    "duration": 3.66
+  },
+  {
+    "text": "and only then will it start\nworking on the other one.",
+    "start": 3423.077,
+    "duration": 3.8
+  },
+  {
+    "text": "And every user has a daily limit\nwhich has been hard-coded to 10.",
+    "start": 3426.897,
+    "duration": 4.32
+  },
+  {
+    "text": "You can, of course, change this.",
+    "start": 3431.237,
+    "duration": 1.56
+  },
+  {
+    "text": "And we can later implement pricing\nto increase all of these limits,",
+    "start": 3432.797,
+    "duration": 4.28
+  },
+  {
+    "text": "but I would recommend having\nsome type of limit in place",
+    "start": 3437.077,
+    "duration": 3.38
+  },
+  {
+    "text": "because we will deploy this and there\nare swarms of agents nowadays",
+    "start": 3440.457,
+    "duration": 4.58
+  },
+  {
+    "text": "just looking for something to abuse.",
+    "start": 3445.037,
+    "duration": 3.2
+  },
+  {
+    "text": "So do make your agent implement some type\nof rate limit. And once you're ready,",
+    "start": 3448.517,
+    "duration": 5.28
+  },
+  {
+    "text": "commit and push these changes and then\nfeel free to merge the pull request.",
+    "start": 3453.797,
+    "duration": 4.82
+  },
+  {
+    "text": "As always, don't forget to tell\nyour agent, “Pull request has been merged.",
+    "start": 3458.857,
+    "duration": 4.1
+  },
+  {
+    "text": "Pull changes back into main.”\nWhen we set up Clerk,",
+    "start": 3462.957,
+    "duration": 3.7
+  },
+  {
+    "text": "the agent asked us what type of Clerk\napplication should the project use",
+    "start": 3466.737,
+    "duration": 4.48
+  },
+  {
+    "text": "and I chose the default\nNew temporary app option.",
+    "start": 3471.217,
+    "duration": 4.3
+  },
+  {
+    "text": "Because of that, these Clerk keys\nin our environment file don't belong",
+    "start": 3475.857,
+    "duration": 4.24
+  },
+  {
+    "text": "to any account. So let's claim them.",
+    "start": 3480.097,
+    "duration": 2.28
+  },
+  {
+    "text": "This will not require any code change.",
+    "start": 3482.377,
+    "duration": 2.24
+  },
+  {
+    "text": "We are simply going to get new environment\nvariables and we're going to have",
+    "start": 3484.617,
+    "duration": 3.32
+  },
+  {
+    "text": "to create an account with Clerk.",
+    "start": 3487.937,
+    "duration": 1.58
+  },
+  {
+    "text": "So we can tell our agent,\n“Use Clerk skills to claim",
+    "start": 3489.517,
+    "duration": 3.32
+  },
+  {
+    "text": "this app.” The agent is going to guide\nyou through the setup, so go ahead",
+    "start": 3492.837,
+    "duration": 4.38
+  },
+  {
+    "text": "and create a Clerk account and then\nallow permissions to the Clerk CLI.",
+    "start": 3497.217,
+    "duration": 4.72
+  },
+  {
+    "text": "If required,\ntell your agent you're signed in.",
+    "start": 3501.937,
+    "duration": 3.24
+  },
+  {
+    "text": "You should now see a message that the app\nhas been claimed and that the Clerk CLI",
+    "start": 3505.177,
+    "duration": 4.96
+  },
+  {
+    "text": "rewrote the Clerk keys in .env.local\nfor the development instance.",
+    "start": 3510.137,
+    "duration": 4.34
+  },
+  {
+    "text": "You can now sign in to your Clerk account",
+    "start": 3514.597,
+    "duration": 2.38
+  },
+  {
+    "text": "and in your dashboard you should see\na new application called OpenStudio.",
+    "start": 3516.977,
+    "duration": 4.0
+  },
+  {
+    "text": "To verify your app has been\nproperly linked, go ahead",
+    "start": 3520.977,
+    "duration": 3.82
+  },
+  {
+    "text": "and start your development server and then\ncreate a new account in your application.",
+    "start": 3524.797,
+    "duration": 4.82
+  },
+  {
+    "text": "And as you sign in, go back\nto your dashboard and it",
+    "start": 3529.637,
+    "duration": 3.96
+  },
+  {
+    "text": "should stop watching for users and instead\nshow you the exact user you just created.",
+    "start": 3533.597,
+    "duration": 5.18
+  },
+  {
+    "text": "So now these Clerk keys are no longer\ntemporary keys we can't use in production,",
+    "start": 3538.997,
+    "duration": 5.4
+  },
+  {
+    "text": "but instead they are tied\nto this OpenStudio project.",
+    "start": 3544.397,
+    "duration": 3.9
+  },
+  {
+    "text": "You can even verify\nthat by going inside of Configure,",
+    "start": 3548.337,
+    "duration": 3.22
+  },
+  {
+    "text": "Developer, scroll down until\nyou find Instance, and then API Keys.",
+    "start": 3551.557,
+    "duration": 5.04
+  },
+  {
+    "text": "You can go ahead and compare the two.",
+    "start": 3556.737,
+    "duration": 2.08
+  },
+  {
+    "text": "They are exactly the same.",
+    "start": 3558.857,
+    "duration": 1.46
+  },
+  {
+    "text": "So now I'm going to establish\ncontinuous integration",
+    "start": 3560.633,
+    "duration": 2.78
+  },
+  {
+    "text": "and deployment for our project.",
+    "start": 3563.413,
+    "duration": 1.96
+  },
+  {
+    "text": "And for that,\nwe're going to be using Railway.",
+    "start": 3565.473,
+    "duration": 2.1
+  },
+  {
+    "text": "And fun fact, Higgsfield\nis actually Railway's client,",
+    "start": 3567.773,
+    "duration": 3.42
+  },
+  {
+    "text": "so we are once again on the dot\nwith the tech stack we are using.",
+    "start": 3571.193,
+    "duration": 3.88
+  },
+  {
+    "text": "You can use the link on the screen\nto create a free Railway account",
+    "start": 3575.113,
+    "duration": 3.52
+  },
+  {
+    "text": "and claim $20 in credits.",
+    "start": 3578.633,
+    "duration": 2.32
+  },
+  {
+    "text": "Once you create an account, you actually\ndon't have to create any projects.",
+    "start": 3581.013,
+    "duration": 4.0
+  },
+  {
+    "text": "Instead, you can go into their agents\nsection and simply copy the prompt.",
+    "start": 3585.173,
+    "duration": 4.44
+  },
+  {
+    "text": "Then go inside a new thread\nand give it to your agent.",
+    "start": 3589.613,
+    "duration": 3.8
+  },
+  {
+    "text": "This is going to install the Railway CLI,\nagent skills, and the MCP server.",
+    "start": 3593.533,
+    "duration": 5.34
+  },
+  {
+    "text": "We do, however, have\nto perform a railway login.",
+    "start": 3598.973,
+    "duration": 3.18
+  },
+  {
+    "text": "So either run this in a new terminal\nor tell your agent to do it for you.",
+    "start": 3602.153,
+    "duration": 5.48
+  },
+  {
+    "text": "In case you have an error,\n“command not found: railway,”",
+    "start": 3607.633,
+    "duration": 2.78
+  },
+  {
+    "text": "first run the source command\nand then perform railway login again.",
+    "start": 3610.413,
+    "duration": 4.78
+  },
+  {
+    "text": "Now you will be redirected\nto the authorization page.",
+    "start": 3615.193,
+    "duration": 3.08
+  },
+  {
+    "text": "After successful authentication,\nif you're using the desktop app,",
+    "start": 3618.293,
+    "duration": 4.24
+  },
+  {
+    "text": "you might need to restart your connectors.",
+    "start": 3622.533,
+    "duration": 2.46
+  },
+  {
+    "text": "So simply click Reload servers.",
+    "start": 3625.193,
+    "duration": 2.18
+  },
+  {
+    "text": "And now you should see Railway.",
+    "start": 3627.473,
+    "duration": 2.68
+  },
+  {
+    "text": "The MCP server will most likely fail",
+    "start": 3630.293,
+    "duration": 2.56
+  },
+  {
+    "text": "to connect because we need to restart\nClaude Code. So go ahead and do that.",
+    "start": 3632.853,
+    "duration": 4.24
+  },
+  {
+    "text": "Then go back to your conversation.",
+    "start": 3637.093,
+    "duration": 1.64
+  },
+  {
+    "text": "And this time the Railway\nconnector should say connected.",
+    "start": 3638.733,
+    "duration": 3.78
+  },
+  {
+    "text": "You can now tell your agent",
+    "start": 3642.873,
+    "duration": 1.6
+  },
+  {
+    "text": "to use Railway to deploy this project\nand assign environment variables.",
+    "start": 3644.473,
+    "duration": 4.5
+  },
+  {
+    "text": "And just like that, the app is deployed",
+    "start": 3649.333,
+    "duration": 2.28
+  },
+  {
+    "text": "and live at a public URL\nwhich you can visit.",
+    "start": 3651.613,
+    "duration": 3.4
+  },
+  {
+    "text": "If you go inside\nof your Railway dashboard,",
+    "start": 3655.133,
+    "duration": 1.92
+  },
+  {
+    "text": "you will see that you have\na new project called OpenStudio.",
+    "start": 3657.053,
+    "duration": 3.07
+  },
+  {
+    "text": "And inside of here,\nyou have a service called web.",
+    "start": 3660.123,
+    "duration": 3.63
+  },
+  {
+    "text": "And inside of its variables you have\nall variables from the environment file.",
+    "start": 3663.893,
+    "duration": 4.64
+  },
+  {
+    "text": "We now know how to manually start\na deployment, but what about automatic",
+    "start": 3668.773,
+    "duration": 4.84
+  },
+  {
+    "text": "or continuous integration?",
+    "start": 3673.613,
+    "duration": 1.96
+  },
+  {
+    "text": "Well, in that case,\nlet's go inside of settings,",
+    "start": 3675.833,
+    "duration": 2.36
+  },
+  {
+    "text": "let's click Connect Repository,\nand then let's find OpenStudio,",
+    "start": 3678.393,
+    "duration": 4.06
+  },
+  {
+    "text": "and then click Deploy.",
+    "start": 3682.453,
+    "duration": 1.6
+  },
+  {
+    "text": "From now on, every time you push to main,",
+    "start": 3684.133,
+    "duration": 2.74
+  },
+  {
+    "text": "it's going to trigger an automatic\ndeployment with your latest changes.",
+    "start": 3687.093,
+    "duration": 3.18
+  },
+  {
+    "text": "This will, however, only work\nwhen you push to main.",
+    "start": 3690.273,
+    "duration": 3.86
+  },
+  {
+    "text": "So if you want to have a preview\nfor every pull request you create, simply",
+    "start": 3694.293,
+    "duration": 4.32
+  },
+  {
+    "text": "go inside of Settings, Environments,\nand enable Pull Request Environments.",
+    "start": 3698.613,
+    "duration": 4.74
+  },
+  {
+    "text": "That's all you have to do.",
+    "start": 3703.413,
+    "duration": 1.58
+  },
+  {
+    "text": "So now every time you open a pull\nrequest, Railway is going to spin",
+    "start": 3705.053,
+    "duration": 3.96
+  },
+  {
+    "text": "up a New environment, and it's\ngoing to append the live preview URL",
+    "start": 3709.013,
+    "duration": 4.16
+  },
+  {
+    "text": "for that environment in your pull request\nso you can review the changes yourself.",
+    "start": 3713.173,
+    "duration": 5.18
+  },
+  {
+    "text": "There is one more thing we have\nto resolve and it's regarding Trigger",
+    "start": 3718.473,
+    "duration": 3.28
+  },
+  {
+    "text": "and video generation. Right now,\nevery time we tested video generation,",
+    "start": 3721.753,
+    "duration": 4.74
+  },
+  {
+    "text": "we had a Trigger server\nrunning on our machine.",
+    "start": 3726.493,
+    "duration": 3.78
+  },
+  {
+    "text": "So this is essentially simulating\nTrigger's cloud server.",
+    "start": 3730.273,
+    "duration": 3.92
+  },
+  {
+    "text": "Let's go back to this diagram.",
+    "start": 3734.313,
+    "duration": 1.7
+  },
+  {
+    "text": "This Next.js route that hands\nthe job to Trigger is Railway.",
+    "start": 3736.093,
+    "duration": 4.16
+  },
+  {
+    "text": "And Trigger is its own server\noutside of the HTTP request.",
+    "start": 3740.253,
+    "duration": 5.66
+  },
+  {
+    "text": "So nowhere in this Railway environment\ndo we have a Trigger server running,",
+    "start": 3746.513,
+    "duration": 5.1
+  },
+  {
+    "text": "which means that this environment\nvariable, TRIGGER_SECRET_KEY,",
+    "start": 3751.613,
+    "duration": 4.08
+  },
+  {
+    "text": "is purely meant to be\nused for development.",
+    "start": 3755.693,
+    "duration": 3.39
+  },
+  {
+    "text": "Meaning it can contact this server\nrunning on our machine.",
+    "start": 3759.083,
+    "duration": 4.39
+  },
+  {
+    "text": "Obviously, that is not\nready for production.",
+    "start": 3763.653,
+    "duration": 2.76
+  },
+  {
+    "text": "So what we have to do is we have\nto deploy Trigger separately.",
+    "start": 3766.413,
+    "duration": 3.86
+  },
+  {
+    "text": "To do that, I'm going to go\ninside of my environment file",
+    "start": 3770.333,
+    "duration": 2.92
+  },
+  {
+    "text": "and I'm going to copy all values.",
+    "start": 3773.253,
+    "duration": 2.22
+  },
+  {
+    "text": "Next, I'm going to go inside\nof my Trigger dashboard,",
+    "start": 3775.833,
+    "duration": 2.28
+  },
+  {
+    "text": "scroll down until I find environment\nvariables and I'm going to click Add New.",
+    "start": 3778.373,
+    "duration": 4.28
+  },
+  {
+    "text": "I'm going to highlight both\nproduction and development",
+    "start": 3782.833,
+    "duration": 3.0
+  },
+  {
+    "text": "and I'm going to paste all of them here.",
+    "start": 3785.833,
+    "duration": 2.12
+  },
+  {
+    "text": "We can remove the TRIGGER_SECRET_KEY\nas that one is definitely not used",
+    "start": 3787.993,
+    "duration": 4.12
+  },
+  {
+    "text": "and then click Save.",
+    "start": 3792.113,
+    "duration": 1.24
+  },
+  {
+    "text": "Next, I'm gonna go inside of my terminal",
+    "start": 3793.353,
+    "duration": 2.14
+  },
+  {
+    "text": "and I'm going to run\nnpx trigger.dev@latest deploy.",
+    "start": 3795.493,
+    "duration": 4.48
+  },
+  {
+    "text": "You could technically ask your agent to do\nthis as well, but more often than not,",
+    "start": 3800.133,
+    "duration": 4.72
+  },
+  {
+    "text": "it's going to fail because\nof a lack of permissions.",
+    "start": 3804.853,
+    "duration": 2.24
+  },
+  {
+    "text": "So I always do it manually.",
+    "start": 3807.093,
+    "duration": 1.68
+  },
+  {
+    "text": "The deployment might fail\nif you didn't verify a credit card.",
+    "start": 3809.213,
+    "duration": 4.14
+  },
+  {
+    "text": "You can still stay on the free tier,",
+    "start": 3813.413,
+    "duration": 2.08
+  },
+  {
+    "text": "but you do need a valid\ncredit card for deployment.",
+    "start": 3815.553,
+    "duration": 2.96
+  },
+  {
+    "text": "Once you've added a valid credit card,\nthe deployment is going to succeed.",
+    "start": 3818.653,
+    "duration": 3.62
+  },
+  {
+    "text": "You can then go back inside\nof your dashboard, change the environment",
+    "start": 3822.273,
+    "duration": 3.76
+  },
+  {
+    "text": "to production, and then scroll\ndown until you find API keys,",
+    "start": 3826.033,
+    "duration": 3.74
+  },
+  {
+    "text": "and then create a new one,\nthis time for production.",
+    "start": 3829.773,
+    "duration": 3.3
+  },
+  {
+    "text": "I'm going to call it OpenStudioProduction.",
+    "start": 3833.373,
+    "duration": 2.0
+  },
+  {
+    "text": "I'm going to make it never expire,\nand I'm going to give it full access.",
+    "start": 3835.373,
+    "duration": 3.68
+  },
+  {
+    "text": "Then I'm going to copy the value,",
+    "start": 3839.393,
+    "duration": 1.58
+  },
+  {
+    "text": "and I'm going to go inside of my Railway,\nand I'm going to replace the existing",
+    "start": 3840.973,
+    "duration": 3.38
+  },
+  {
+    "text": "TRIGGER_SECRET_KEY with the production\nvalue, and then I'm going to click Deploy.",
+    "start": 3844.353,
+    "duration": 4.3
+  },
+  {
+    "text": "Now go ahead and try generating\na video on your live URL.",
+    "start": 3848.653,
+    "duration": 4.42
+  },
+  {
+    "text": "Once you click Generate,\nyou can go back inside of Trigger,",
+    "start": 3853.313,
+    "duration": 3.1
+  },
+  {
+    "text": "make sure you are in the production\nenvironment and go inside of Runs.",
+    "start": 3856.553,
+    "duration": 3.9
+  },
+  {
+    "text": "You should see a live\ngenerate-video task executing.",
+    "start": 3860.513,
+    "duration": 3.64
+  },
+  {
+    "text": "And just like that, our application is now\nlive with fully working video generation.",
+    "start": 3864.333,
+    "duration": 5.02
+  },
+  {
+    "text": "However, before we start\ndeveloping new features,",
+    "start": 3869.85,
+    "duration": 2.84
+  },
+  {
+    "text": "we have to solve database\npersistence and object storage.",
+    "start": 3872.85,
+    "duration": 3.16
+  },
+  {
+    "text": "So right now,\nwhen users click on Generate,",
+    "start": 3876.27,
+    "duration": 2.14
+  },
+  {
+    "text": "we fire a Trigger.dev task\nwhich returns a provider link.",
+    "start": 3878.53,
+    "duration": 4.14
+  },
+  {
+    "text": "We then save that link\nin the browser's local storage.",
+    "start": 3882.79,
+    "duration": 3.68
+  },
+  {
+    "text": "That link will eventually expire\nand then the user's paid video is gone.",
+    "start": 3886.75,
+    "duration": 5.5
+  },
+  {
+    "text": "Even if it doesn't expire, if the user\ntries logging in on another device,",
+    "start": 3892.57,
+    "duration": 4.9
+  },
+  {
+    "text": "their history is going to be empty.",
+    "start": 3897.51,
+    "duration": 2.18
+  },
+  {
+    "text": "Or if they accidentally clean\ntheir cookies or local storage,",
+    "start": 3899.85,
+    "duration": 3.82
+  },
+  {
+    "text": "every generation disappears.",
+    "start": 3903.71,
+    "duration": 1.62
+  },
+  {
+    "text": "In conclusion, our users are paying\nfor videos they can't keep.",
+    "start": 3905.59,
+    "duration": 4.6
+  },
+  {
+    "text": "If you open Inspect Element and go\ninside of Application, Local Storage,",
+    "start": 3910.69,
+    "duration": 4.36
+  },
+  {
+    "text": "chances are you will find some type\nof key like OpenStudio, Video Jobs,",
+    "start": 3915.15,
+    "duration": 4.66
+  },
+  {
+    "text": "Video Generations, something like that.",
+    "start": 3919.95,
+    "duration": 2.04
+  },
+  {
+    "text": "And in here we can see an object\nwhich represents our recent generation,",
+    "start": 3921.99,
+    "duration": 4.76
+  },
+  {
+    "text": "a bird flying through the city.",
+    "start": 3926.77,
+    "duration": 1.6
+  },
+  {
+    "text": "And here is the video URL.",
+    "start": 3928.37,
+    "duration": 1.96
+  },
+  {
+    "text": "So I'm going to copy the value.",
+    "start": 3930.47,
+    "duration": 1.403
+  },
+  {
+    "text": "It's been over 24 hours\nsince I made that generation.",
+    "start": 3931.873,
+    "duration": 4.677
+  },
+  {
+    "text": "So when I paste it here, we can see\nthat the request has been denied",
+    "start": 3936.55,
+    "duration": 3.8
+  },
+  {
+    "text": "because it has expired.",
+    "start": 3940.35,
+    "duration": 1.93
+  },
+  {
+    "text": "Which means that if I go back\nto this page and if I refresh,",
+    "start": 3942.28,
+    "duration": 3.69
+  },
+  {
+    "text": "I can no longer access my paid video.",
+    "start": 3945.97,
+    "duration": 3.52
+  },
+  {
+    "text": "This is the problem we\nare trying to solve.",
+    "start": 3949.57,
+    "duration": 2.26
+  },
+  {
+    "text": "We can solve this issue\nentirely using Railway.",
+    "start": 3951.95,
+    "duration": 2.98
+  },
+  {
+    "text": "So we just deployed our web service\nand all we have to do is ask our agent",
+    "start": 3955.13,
+    "duration": 4.12
+  },
+  {
+    "text": "to set up a Postgres database\nand then connect it",
+    "start": 3959.25,
+    "duration": 2.74
+  },
+  {
+    "text": "to our existing deployment on Railway.",
+    "start": 3961.99,
+    "duration": 2.16
+  },
+  {
+    "text": "And then we can do the same\nfor object storage, Redis, cron job,",
+    "start": 3964.27,
+    "duration": 4.02
+  },
+  {
+    "text": "another database, another backend.",
+    "start": 3968.47,
+    "duration": 1.8
+  },
+  {
+    "text": "Railway is built for this type of stuff.",
+    "start": 3970.49,
+    "duration": 1.94
+  },
+  {
+    "text": "So what I'm going to do\nis I'm going to tell my agent,",
+    "start": 3972.49,
+    "duration": 2.21
+  },
+  {
+    "text": "“Right now we have a video generation\nflow without a database or object storage.",
+    "start": 3974.7,
+    "duration": 4.89
+  },
+  {
+    "text": "So we use local storage",
+    "start": 3979.59,
+    "duration": 1.64
+  },
+  {
+    "text": "and have no solution for expired video\ngeneration links as we demonstrated.",
+    "start": 3981.23,
+    "duration": 5.06
+  },
+  {
+    "text": "Use Railway to spin up a Postgres database",
+    "start": 3986.51,
+    "duration": 2.6
+  },
+  {
+    "text": "and object storage and integrate both\ninto our project's video creation flow.",
+    "start": 3989.11,
+    "duration": 5.06
+  },
+  {
+    "text": "Let me know which new\nenvironment variables I need",
+    "start": 3994.35,
+    "duration": 2.92
+  },
+  {
+    "text": "to add to my Trigger deployment\nas that lives outside Railway.",
+    "start": 3997.27,
+    "duration": 4.16
+  },
+  {
+    "text": "Ensure local development uses\nthe same new services. In parentheses,",
+    "start": 4001.57,
+    "duration": 3.98
+  },
+  {
+    "text": "update my .env.local accordingly.”\nYou can open your Railway dashboard",
+    "start": 4005.77,
+    "duration": 4.32
+  },
+  {
+    "text": "to see the Postgres service and the object\nstorage get created in real time.",
+    "start": 4010.09,
+    "duration": 4.38
+  },
+  {
+    "text": "I want to immediately\ntest this in production.",
+    "start": 4014.49,
+    "duration": 2.42
+  },
+  {
+    "text": "So I'm going to go inside of my .env.local",
+    "start": 4016.91,
+    "duration": 3.04
+  },
+  {
+    "text": "and I'm going to copy\nall of these variables",
+    "start": 4019.95,
+    "duration": 1.8
+  },
+  {
+    "text": "and I'm going to add it\nto my Trigger dashboard.",
+    "start": 4021.75,
+    "duration": 2.2
+  },
+  {
+    "text": "Once you find the variables for database",
+    "start": 4024.05,
+    "duration": 2.0
+  },
+  {
+    "text": "and object storage, go ahead\nand add them to Trigger.",
+    "start": 4026.05,
+    "duration": 3.18
+  },
+  {
+    "text": "Just make sure you selected\nthe production environment",
+    "start": 4029.35,
+    "duration": 2.46
+  },
+  {
+    "text": "and the development environment\nand then click Save.",
+    "start": 4031.81,
+    "duration": 3.34
+  },
+  {
+    "text": "And then once again, perform\nnpx trigger.dev@latest deploy.",
+    "start": 4035.59,
+    "duration": 2.84
+  },
+  {
+    "text": "You can also tell your agent\nto do it, but as I said before,",
+    "start": 4038.49,
+    "duration": 3.06
+  },
+  {
+    "text": "sometimes the permissions don't allow it.",
+    "start": 4041.69,
+    "duration": 1.86
+  },
+  {
+    "text": "That's why I prefer doing\nit manually in the terminal.",
+    "start": 4043.59,
+    "duration": 2.46
+  },
+  {
+    "text": "We can now tell our agent Trigger\nhas been successfully deployed,",
+    "start": 4046.05,
+    "duration": 3.3
+  },
+  {
+    "text": "so we can push the changes to the main\nbranch to trigger CI/CD on Railway",
+    "start": 4049.35,
+    "duration": 4.1
+  },
+  {
+    "text": "and redeploy the web service.",
+    "start": 4053.45,
+    "duration": 1.66
+  },
+  {
+    "text": "If you want to, you can also use our\nexisting flow of creating a pull request",
+    "start": 4055.33,
+    "duration": 4.32
+  },
+  {
+    "text": "and then going through the review,\nbut just to speed things up,",
+    "start": 4059.65,
+    "duration": 3.2
+  },
+  {
+    "text": "I'm going to tell my agent\nto push all of these changes directly",
+    "start": 4062.85,
+    "duration": 3.02
+  },
+  {
+    "text": "to the main branch so we\ncan test the live preview.",
+    "start": 4065.87,
+    "duration": 2.72
+  },
+  {
+    "text": "Let's take a look at what\nwe have on Railway.",
+    "start": 4069.27,
+    "duration": 2.28
+  },
+  {
+    "text": "So we just redeployed the web service",
+    "start": 4071.55,
+    "duration": 1.92
+  },
+  {
+    "text": "which is now connected\nto our Postgres database.",
+    "start": 4073.47,
+    "duration": 2.68
+  },
+  {
+    "text": "This database has the generations\ntable which is currently empty.",
+    "start": 4076.33,
+    "duration": 3.88
+  },
+  {
+    "text": "We also have the videos object storage",
+    "start": 4080.55,
+    "duration": 2.54
+  },
+  {
+    "text": "where we are going to store\nour generated videos.",
+    "start": 4083.09,
+    "duration": 3.46
+  },
+  {
+    "text": "Let's try it out on the live URL\nand click Generate.",
+    "start": 4086.93,
+    "duration": 4.06
+  },
+  {
+    "text": "So it looks like nothing has changed.",
+    "start": 4091.13,
+    "duration": 2.18
+  },
+  {
+    "text": "The video generation still works, but how\nit's stored is completely different.",
+    "start": 4093.35,
+    "duration": 4.3
+  },
+  {
+    "text": "Let's take a look at our Railway service.",
+    "start": 4097.73,
+    "duration": 2.3
+  },
+  {
+    "text": "In our Postgres database,\nwe can now access generations",
+    "start": 4100.11,
+    "duration": 3.58
+  },
+  {
+    "text": "and we can see a new entry and it's tied\nto the currently logged-in user ID.",
+    "start": 4103.69,
+    "duration": 5.7
+  },
+  {
+    "text": "We have the prompt, duration,\naspect ratio, all the info.",
+    "start": 4109.51,
+    "duration": 3.13
+  },
+  {
+    "text": "And we also have the storage key,",
+    "start": 4112.64,
+    "duration": 2.33
+  },
+  {
+    "text": "which means that we can go inside\nof our videos object storage files.",
+    "start": 4114.97,
+    "duration": 3.84
+  },
+  {
+    "text": "And in here we have videos\nthat belong to this user ID.",
+    "start": 4118.81,
+    "duration": 4.63
+  },
+  {
+    "text": "And in here we are now storing\nthe video file, so we no longer have",
+    "start": 4123.44,
+    "duration": 5.27
+  },
+  {
+    "text": "to worry about this video ever expiring.",
+    "start": 4128.71,
+    "duration": 2.26
+  },
+  {
+    "text": "So if I were to wait another 24 hours,",
+    "start": 4130.97,
+    "duration": 3.04
+  },
+  {
+    "text": "we would no longer have the problem\nof video no longer being available.",
+    "start": 4134.01,
+    "duration": 4.547
+  },
+  {
+    "text": "So essentially, we went from this scenario",
+    "start": 4138.557,
+    "duration": 3.593
+  },
+  {
+    "text": "where we stored the provider link\nin local storage in the browser",
+    "start": 4142.15,
+    "duration": 5.04
+  },
+  {
+    "text": "to this scenario where we\nnow have our object storage",
+    "start": 4147.19,
+    "duration": 4.38
+  },
+  {
+    "text": "and our database which Trigger.dev\ncopies the information into.",
+    "start": 4151.57,
+    "duration": 5.04
+  },
+  {
+    "text": "So no matter which device or which\nbrowser the user visits their account,",
+    "start": 4156.71,
+    "duration": 5.6
+  },
+  {
+    "text": "they will still see this video.",
+    "start": 4162.31,
+    "duration": 2.48
+  },
+  {
+    "text": "It is no longer tied\nto this browser or local storage.",
+    "start": 4164.81,
+    "duration": 3.78
+  },
+  {
+    "text": "If they go on their phone and log in,\nthey will see this video.",
+    "start": 4168.61,
+    "duration": 3.58
+  },
+  {
+    "text": "If they revisit a year from now,\nthey will still see this video.",
+    "start": 4172.19,
+    "duration": 4.84
+  },
+  {
+    "text": "This is our foundation.\nThis is what we wanted.",
+    "start": 4177.09,
+    "duration": 3.42
+  },
+  {
+    "text": "So what do I mean when I say\nour foundation is now complete?",
+    "start": 4180.667,
+    "duration": 3.84
+  },
+  {
+    "text": "To understand what we have now, we have\nto go back to what we had at the beginning",
+    "start": 4184.627,
+    "duration": 4.3
+  },
+  {
+    "text": "and why we avoided prompts\nlike “Build Higgsfield”.",
+    "start": 4188.927,
+    "duration": 3.44
+  },
+  {
+    "text": "It is because at that time, the agent had\nto invent every layer by itself.",
+    "start": 4192.367,
+    "duration": 5.34
+  },
+  {
+    "text": "We didn't have Firecrawl,",
+    "start": 4197.847,
+    "duration": 1.74
+  },
+  {
+    "text": "so the research was outdated guesses\nfrom the model's training data.",
+    "start": 4199.587,
+    "duration": 4.12
+  },
+  {
+    "text": "We didn't have Paper or Mobbin,",
+    "start": 4203.707,
+    "duration": 2.18
+  },
+  {
+    "text": "so the design was generic\nUI guessed from nothing.",
+    "start": 4205.887,
+    "duration": 3.4
+  },
+  {
+    "text": "We didn't have Clerk, so auth and billing\nwould be hand-rolled and very fragile.",
+    "start": 4209.347,
+    "duration": 5.56
+  },
+  {
+    "text": "We didn't have Trigger,",
+    "start": 4215.007,
+    "duration": 1.4
+  },
+  {
+    "text": "so long jobs were automatically\ncreated inside HTTP requests.",
+    "start": 4216.467,
+    "duration": 4.46
+  },
+  {
+    "text": "We didn't have a database or object\nstorage, so nothing would be stored.",
+    "start": 4220.987,
+    "duration": 4.68
+  },
+  {
+    "text": "And the result is a demo\nthat can look right,",
+    "start": 4225.667,
+    "duration": 3.62
+  },
+  {
+    "text": "but it's not even an MVP and it\ndefinitely breaks at important parts.",
+    "start": 4229.327,
+    "duration": 5.32
+  },
+  {
+    "text": "But take a look at what\nwe've developed so far.",
+    "start": 4234.847,
+    "duration": 2.74
+  },
+  {
+    "text": "If we asked our agent a large\nprompt like “Build Higgsfield”,",
+    "start": 4237.587,
+    "duration": 4.12
+  },
+  {
+    "text": "the agent doesn't have to invent anything.",
+    "start": 4241.727,
+    "duration": 2.3
+  },
+  {
+    "text": "It simply picks the block\nfor each problem.",
+    "start": 4244.027,
+    "duration": 2.64
+  },
+  {
+    "text": "If it needs to do research for current\ndocumentation, models, and pricing,",
+    "start": 4246.707,
+    "duration": 4.22
+  },
+  {
+    "text": "it will simply use Firecrawl.",
+    "start": 4251.007,
+    "duration": 1.88
+  },
+  {
+    "text": "If it needs a design,",
+    "start": 4252.887,
+    "duration": 1.64
+  },
+  {
+    "text": "it can find real application patterns\nand design files using Paper and Mobbin.",
+    "start": 4254.627,
+    "duration": 4.88
+  },
+  {
+    "text": "If it needs a framework for pages,",
+    "start": 4259.527,
+    "duration": 2.3
+  },
+  {
+    "text": "routes, and the UI development,\nit can use Next.js and shadcn/ui.",
+    "start": 4261.967,
+    "duration": 4.24
+  },
+  {
+    "text": "If it needs authentication, organizations,\nand billing, it will use Clerk.",
+    "start": 4266.347,
+    "duration": 4.32
+  },
+  {
+    "text": "If it needs deployment, database,\nobject storage, or any other service,",
+    "start": 4270.807,
+    "duration": 4.22
+  },
+  {
+    "text": "it can spin it up on Railway.",
+    "start": 4275.167,
+    "duration": 1.6
+  },
+  {
+    "text": "If it needs durability,",
+    "start": 4276.887,
+    "duration": 1.48
+  },
+  {
+    "text": "background jobs, and agent sessions,\nit will reach out to Trigger.dev.",
+    "start": 4278.607,
+    "duration": 4.04
+  },
+  {
+    "text": "And if it needs any AI tooling\nand model providers, it will use AI SDK.",
+    "start": 4282.887,
+    "duration": 4.84
+  },
+  {
+    "text": "This is our foundation.",
+    "start": 4287.887,
+    "duration": 1.8
+  },
+  {
+    "text": "Now let's make sure our agent\nactually follows this foundation.",
+    "start": 4289.787,
+    "duration": 3.38
+  },
+  {
+    "text": "Update agent instructions so they\ndescribe the stack we use in this project.",
+    "start": 4293.387,
+    "duration": 4.14
+  },
+  {
+    "text": "Keep whatever is already in there.",
+    "start": 4297.627,
+    "duration": 1.8
+  },
+  {
+    "text": "Add a short building blocks section\nthat tells you which tool to reach for,",
+    "start": 4299.527,
+    "duration": 4.12
+  },
+  {
+    "text": "and then a list of all of our tools\nand their purpose.",
+    "start": 4303.647,
+    "duration": 3.22
+  },
+  {
+    "text": "The point is that when I give\nyou a big vague prompt,",
+    "start": 4307.107,
+    "duration": 3.26
+  },
+  {
+    "text": "you should not invent your own solution.",
+    "start": 4310.367,
+    "duration": 2.12
+  },
+  {
+    "text": "Pick the matching block from this list,",
+    "start": 4312.587,
+    "duration": 1.98
+  },
+  {
+    "text": "load its skill or MCP first, and only\nask me if nothing on the list fits.",
+    "start": 4314.567,
+    "duration": 5.06
+  },
+  {
+    "text": "Keep it short, no fluff,\nand look at the codebase first",
+    "start": 4319.787,
+    "duration": 3.06
+  },
+  {
+    "text": "so what you write matches\nhow we actually use these.",
+    "start": 4322.847,
+    "duration": 2.82
+  },
+  {
+    "text": "Since there are multiple standards\nfor agent instructions, I'm going to tell",
+    "start": 4325.967,
+    "duration": 3.34
+  },
+  {
+    "text": "my agent that if you have both AGENTS.md\nand CLAUDE.md, sync them via reference",
+    "start": 4329.307,
+    "duration": 4.38
+  },
+  {
+    "text": "or symbolic link, and then push all\nof the changes directly to main.",
+    "start": 4333.687,
+    "duration": 3.68
+  },
+  {
+    "text": "So with all the building blocks in place",
+    "start": 4337.567,
+    "duration": 2.16
+  },
+  {
+    "text": "and our agent's instructions on how\nto use them, we can finally try out",
+    "start": 4339.727,
+    "duration": 4.18
+  },
+  {
+    "text": "a larger prompt with more than just one\nfeature or just one implementation.",
+    "start": 4343.907,
+    "duration": 4.32
+  },
+  {
+    "text": "Because models are very powerful nowadays",
+    "start": 4348.227,
+    "duration": 2.78
+  },
+  {
+    "text": "and they have a pretty large context,\nwhich you shouldn't be afraid to use.",
+    "start": 4351.007,
+    "duration": 4.72
+  },
+  {
+    "text": "So we purposely avoided\nprompts like “Build Higgsfield”",
+    "start": 4355.807,
+    "duration": 4.4
+  },
+  {
+    "text": "because we had this problem.",
+    "start": 4360.207,
+    "duration": 2.08
+  },
+  {
+    "text": "The agent would have\nto invent every single layer,",
+    "start": 4362.347,
+    "duration": 2.42
+  },
+  {
+    "text": "but we no longer have this problem.",
+    "start": 4364.767,
+    "duration": 1.86
+  },
+  {
+    "text": "Now, I still wouldn't advocate\nfor prompts like this,",
+    "start": 4366.627,
+    "duration": 3.16
+  },
+  {
+    "text": "but I would advocate for something like\nthis. Let's go through it together.",
+    "start": 4369.787,
+    "duration": 4.14
+  },
+  {
+    "text": "I'm going to start by giving\nmy agent some context.",
+    "start": 4373.987,
+    "duration": 2.46
+  },
+  {
+    "text": "OpenStudio is a Higgsfield clone,",
+    "start": 4376.807,
+    "duration": 1.6
+  },
+  {
+    "text": "and so far, we have an MVP\nof the video creation flow.",
+    "start": 4378.407,
+    "duration": 3.62
+  },
+  {
+    "text": "This way, it knows exactly\nwhat the current codebase is.",
+    "start": 4382.067,
+    "duration": 3.36
+  },
+  {
+    "text": "Next, I'm going to give my agent\nsome general rules about how",
+    "start": 4386.007,
+    "duration": 3.1
+  },
+  {
+    "text": "to develop UI with a proper design.",
+    "start": 4389.107,
+    "duration": 2.3
+  },
+  {
+    "text": "Now, this is something we could have added\nto AGENTS.md in our previous prompt,",
+    "start": 4391.487,
+    "duration": 4.38
+  },
+  {
+    "text": "but it actually shows a real scenario",
+    "start": 4395.867,
+    "duration": 2.8
+  },
+  {
+    "text": "where you find yourself repeating\nsomething to your agent and then think",
+    "start": 4398.667,
+    "duration": 4.16
+  },
+  {
+    "text": "to yourself, oh, I should probably\nmake this a rule in agent instructions.",
+    "start": 4402.827,
+    "duration": 4.2
+  },
+  {
+    "text": "So this is what that looks like.",
+    "start": 4407.027,
+    "duration": 2.18
+  },
+  {
+    "text": "Never code UI without a design.",
+    "start": 4409.447,
+    "duration": 2.34
+  },
+  {
+    "text": "Every UI addition or change needs\na Mobbin reference from Higgsfield",
+    "start": 4411.847,
+    "duration": 4.12
+  },
+  {
+    "text": "and then a Paper design\nin our existing file.",
+    "start": 4415.967,
+    "duration": 3.05
+  },
+  {
+    "text": "And I give it the exact name of the file.",
+    "start": 4419.017,
+    "duration": 2.47
+  },
+  {
+    "text": "You can go inside of your Paper and then\nin the tab up above you will find the name",
+    "start": 4421.487,
+    "duration": 4.6
+  },
+  {
+    "text": "of your file with the current\ndesign and then use shadcn/ui.",
+    "start": 4426.087,
+    "duration": 4.24
+  },
+  {
+    "text": "To make sure I don't have\nto repeat this, I'm going to tell it,",
+    "start": 4430.367,
+    "duration": 2.85
+  },
+  {
+    "text": "“Add this to the agent instructions.”\nBecause we previously added a database",
+    "start": 4433.217,
+    "duration": 4.31
+  },
+  {
+    "text": "and we already have some bucket\nstorage and we have some records,",
+    "start": 4437.527,
+    "duration": 3.82
+  },
+  {
+    "text": "I'm going to tell it, “No backward\ncompatibility is needed.” Essentially,",
+    "start": 4441.347,
+    "duration": 4.5
+  },
+  {
+    "text": "if you need to delete anything from the\ndatabase, feel free to do that, right?",
+    "start": 4445.847,
+    "duration": 3.96
+  },
+  {
+    "text": "Don't be afraid to run any migrations\nand you can do migrations without asking.",
+    "start": 4449.807,
+    "duration": 4.48
+  },
+  {
+    "text": "All current data is test data.",
+    "start": 4454.367,
+    "duration": 2.36
+  },
+  {
+    "text": "Now, only write this if you truly\nare in the same situation as me where",
+    "start": 4456.787,
+    "duration": 4.74
+  },
+  {
+    "text": "all generated data can be lost because\nin my case I don't really care about it",
+    "start": 4461.527,
+    "duration": 3.96
+  },
+  {
+    "text": "and I don't want the agent to waste\ntokens developing backward compatibility.",
+    "start": 4465.487,
+    "duration": 3.82
+  },
+  {
+    "text": "Now let's talk about new features.",
+    "start": 4469.847,
+    "duration": 1.92
+  },
+  {
+    "text": "Enable mandatory Clerk organizations",
+    "start": 4471.867,
+    "duration": 2.08
+  },
+  {
+    "text": "and a paid B2B plan like\nHiggsfield's team plans.",
+    "start": 4473.947,
+    "duration": 4.04
+  },
+  {
+    "text": "Those plans add credits\nto the organization's ledger,",
+    "start": 4478.087,
+    "duration": 3.08
+  },
+  {
+    "text": "which can be a Postgres table\nfor this custom billing feature.",
+    "start": 4481.167,
+    "duration": 3.42
+  },
+  {
+    "text": "Every AI generation should deduct\ncredits at a provider cost plus",
+    "start": 4484.827,
+    "duration": 4.26
+  },
+  {
+    "text": "a reasonable margin so we stay profitable.",
+    "start": 4489.087,
+    "duration": 2.82
+  },
+  {
+    "text": "Now let's define some\nnew generation features.",
+    "start": 4491.967,
+    "duration": 2.34
+  },
+  {
+    "text": "Gather Higgsfield's video, image, and\naudio features via Firecrawl and Mobbin.",
+    "start": 4494.527,
+    "duration": 5.02
+  },
+  {
+    "text": "Build only those that you find via\nresearch and every one our current",
+    "start": 4499.667,
+    "duration": 4.24
+  },
+  {
+    "text": "building blocks support.",
+    "start": 4503.907,
+    "duration": 1.6
+  },
+  {
+    "text": "And then remove all demo placeholders\nand form items for the rest.",
+    "start": 4505.567,
+    "duration": 4.54
+  },
+  {
+    "text": "The rest being whatever the research\nfound doesn't match this description",
+    "start": 4510.127,
+    "duration": 4.32
+  },
+  {
+    "text": "or what our current building blocks\nunfortunately do not support.",
+    "start": 4514.447,
+    "duration": 4.38
+  },
+  {
+    "text": "I'm gonna make my agent build at least\none of Higgsfield's multi-step workflow",
+    "start": 4518.907,
+    "duration": 4.76
+  },
+  {
+    "text": "video features like Genjutsu,\nwhich means upload a clip,",
+    "start": 4523.667,
+    "duration": 3.86
+  },
+  {
+    "text": "then motion transfer or element swap.",
+    "start": 4527.547,
+    "duration": 2.44
+  },
+  {
+    "text": "So something like that.",
+    "start": 4529.987,
+    "duration": 1.24
+  },
+  {
+    "text": "And I want it to use Trigger for that.",
+    "start": 4531.227,
+    "duration": 2.34
+  },
+  {
+    "text": "Now, because our design features\na lot of placeholder gradients,",
+    "start": 4534.007,
+    "duration": 4.46
+  },
+  {
+    "text": "I'm going to tell my agent to replace all\ngradient thumbnail placeholders with real",
+    "start": 4538.487,
+    "duration": 5.04
+  },
+  {
+    "text": "imagery generated with Paper MCP",
+    "start": 4543.527,
+    "duration": 2.5
+  },
+  {
+    "text": "because they actually do have\na built-in tool for that specific case.",
+    "start": 4546.027,
+    "duration": 4.92
+  },
+  {
+    "text": "And finally, open a pull request\nwhen done, mapping each UI change",
+    "start": 4550.967,
+    "duration": 4.56
+  },
+  {
+    "text": "to its Paper screen and Mobbin reference",
+    "start": 4555.527,
+    "duration": 2.1
+  },
+  {
+    "text": "and listing the Higgsfield\nfeatures you left out and why.",
+    "start": 4557.627,
+    "duration": 3.26
+  },
+  {
+    "text": "And this is going to trigger\na Greptile review.",
+    "start": 4560.947,
+    "duration": 2.4
+  },
+  {
+    "text": "So I just went through this generation and\nI can't even express how impressed I am.",
+    "start": 4563.387,
+    "duration": 5.18
+  },
+  {
+    "text": "This is what we had before\nand this is what we have now.",
+    "start": 4568.567,
+    "duration": 3.42
+  },
+  {
+    "text": "Let's go through Create Video.",
+    "start": 4572.127,
+    "duration": 1.68
+  },
+  {
+    "text": "We can now choose a start\nframe and an end frame.",
+    "start": 4573.907,
+    "duration": 3.02
+  },
+  {
+    "text": "We can also choose\nthe specific model we want.",
+    "start": 4576.987,
+    "duration": 2.6
+  },
+  {
+    "text": "In the History tab, clicking on a video\nopens it in a dialog like this.",
+    "start": 4579.787,
+    "duration": 3.94
+  },
+  {
+    "text": "For this generation, I used a prompt, “A\npaper boat drifts down a rain gutter past",
+    "start": 4583.727,
+    "duration": 5.32
+  },
+  {
+    "text": "fallen leaves.” I downloaded this video\nand then I went into Edit Video,",
+    "start": 4589.047,
+    "duration": 4.83
+  },
+  {
+    "text": "Motion Transfer and take\na look at what happens.",
+    "start": 4593.877,
+    "duration": 2.89
+  },
+  {
+    "text": "It replaces the paper boat with a pirate\nship and it's sailing across molten gold.",
+    "start": 4596.787,
+    "duration": 6.04
+  },
+  {
+    "text": "The exact thing I described in the prompt.",
+    "start": 4602.887,
+    "duration": 2.96
+  },
+  {
+    "text": "So we changed the subject\nfrom a paper boat to a pirate boat",
+    "start": 4605.867,
+    "duration": 4.4
+  },
+  {
+    "text": "and we changed the environment.",
+    "start": 4610.267,
+    "duration": 1.78
+  },
+  {
+    "text": "Besides that, we can now also choose the\npreset which changes how a certain video",
+    "start": 4612.187,
+    "duration": 5.28
+  },
+  {
+    "text": "is generated and can even change the model\nif some model is better for that preset.",
+    "start": 4617.467,
+    "duration": 5.5
+  },
+  {
+    "text": "But besides video,\nwe also have image generation",
+    "start": 4623.207,
+    "duration": 3.2
+  },
+  {
+    "text": "and we have audio generation\nusing ElevenLabs models.",
+    "start": 4626.407,
+    "duration": 4.06
+  },
+  {
+    "text": "Now, what's cool about this is that every\nsingle generation actually costs credits",
+    "start": 4630.567,
+    "duration": 4.78
+  },
+  {
+    "text": "and you can see your credits\nin the navbar right here.",
+    "start": 4635.347,
+    "duration": 3.16
+  },
+  {
+    "text": "Now, this isn't hard-coded.",
+    "start": 4638.547,
+    "duration": 1.7
+  },
+  {
+    "text": "This is a fully functional credit ledger\nand you can buy credits by subscribing",
+    "start": 4640.347,
+    "duration": 5.6
+  },
+  {
+    "text": "to a paid plan.",
+    "start": 4645.947,
+    "duration": 2.02
+  },
+  {
+    "text": "Now, plans are scoped to organizations,",
+    "start": 4648.187,
+    "duration": 2.62
+  },
+  {
+    "text": "so you can actually invite\nyour friends or your employees",
+    "start": 4650.807,
+    "duration": 3.98
+  },
+  {
+    "text": "and then all of you share from the same\nledger of credits for your company.",
+    "start": 4654.787,
+    "duration": 5.52
+  },
+  {
+    "text": "However, it wasn't perfect from the start.",
+    "start": 4660.347,
+    "duration": 2.34
+  },
+  {
+    "text": "When I got the result, I found\nsmall issues like this dropdown,",
+    "start": 4662.687,
+    "duration": 4.38
+  },
+  {
+    "text": "which I told the agent\nlooks broken or overflowing.",
+    "start": 4667.067,
+    "duration": 3.8
+  },
+  {
+    "text": "So I let the agent rework it\nand now it looks like this.",
+    "start": 4670.927,
+    "duration": 4.42
+  },
+  {
+    "text": "Much better. On the Explore page,",
+    "start": 4675.487,
+    "duration": 1.64
+  },
+  {
+    "text": "I noticed that when I clicked on a preset,\nit didn't automatically select it.",
+    "start": 4677.127,
+    "duration": 4.58
+  },
+  {
+    "text": "So I told that problem to the agent\nand it was fixed as well.",
+    "start": 4681.707,
+    "duration": 3.56
+  },
+  {
+    "text": "Now this is an interesting one\nbecause it isn't really a bug,",
+    "start": 4685.287,
+    "duration": 2.98
+  },
+  {
+    "text": "but something that annoys me\nand I know shadcn/ui has a fix for it.",
+    "start": 4688.267,
+    "duration": 3.92
+  },
+  {
+    "text": "I really hate the native scrollbar.",
+    "start": 4692.187,
+    "duration": 3.54
+  },
+  {
+    "text": "You can see how I have a very nice\nand smooth and subtle-looking scrollbar.",
+    "start": 4695.727,
+    "duration": 4.78
+  },
+  {
+    "text": "To achieve this, I told my agent,",
+    "start": 4700.507,
+    "duration": 1.98
+  },
+  {
+    "text": "“Replace all overflow scrolls with smooth\nshadcn scroll areas.” So in every place",
+    "start": 4702.487,
+    "duration": 5.68
+  },
+  {
+    "text": "where a scroll can appear,\nit uses this scrollbar,",
+    "start": 4708.167,
+    "duration": 4.1
+  },
+  {
+    "text": "which is invisible unless hovered",
+    "start": 4712.267,
+    "duration": 2.88
+  },
+  {
+    "text": "or active, and it doesn't\npush the content in any way.",
+    "start": 4715.147,
+    "duration": 3.68
+  },
+  {
+    "text": "And you can even see the agent\ndesign the exact scenario for that.",
+    "start": 4718.827,
+    "duration": 5.44
+  },
+  {
+    "text": "So this is something you might want to ask\nyour agent because it makes your app look",
+    "start": 4724.267,
+    "duration": 4.16
+  },
+  {
+    "text": "that much more professional.",
+    "start": 4728.427,
+    "duration": 1.58
+  },
+  {
+    "text": "And last but not least, I told my agent\nthat the X page overflow is visible",
+    "start": 4730.247,
+    "duration": 5.12
+  },
+  {
+    "text": "on pretty much every page\nif zoomed in enough.",
+    "start": 4735.367,
+    "duration": 3.14
+  },
+  {
+    "text": "Because I always zoom in this page\nso that you can actually see it.",
+    "start": 4738.507,
+    "duration": 3.6
+  },
+  {
+    "text": "And then I noticed that I'm able to scroll\nthe page from the left to the right.",
+    "start": 4742.107,
+    "duration": 4.24
+  },
+  {
+    "text": "And it just doesn't look responsive.",
+    "start": 4746.347,
+    "duration": 2.34
+  },
+  {
+    "text": "So I told the agent design\nand develop a responsive view.",
+    "start": 4748.827,
+    "duration": 3.66
+  },
+  {
+    "text": "Since we gave it agent instructions\nto use Mobbin and Paper,",
+    "start": 4752.527,
+    "duration": 4.36
+  },
+  {
+    "text": "the agent actually designed mobile views.",
+    "start": 4756.967,
+    "duration": 4.02
+  },
+  {
+    "text": "So this is how my page looks now.",
+    "start": 4760.987,
+    "duration": 2.88
+  },
+  {
+    "text": "Let me zoom in on mobile.",
+    "start": 4763.867,
+    "duration": 1.8
+  },
+  {
+    "text": "There we go. So you can see\nhow I have a bottom navbar now",
+    "start": 4765.727,
+    "duration": 3.86
+  },
+  {
+    "text": "or a footer navigation bar,\nhowever you want to call it.",
+    "start": 4769.587,
+    "duration": 3.16
+  },
+  {
+    "text": "So tell your agent to do that. Tell it\nto design and develop a responsive view.",
+    "start": 4772.767,
+    "duration": 4.46
+  },
+  {
+    "text": "The overflow actually\nwasn't my last request.",
+    "start": 4777.227,
+    "duration": 3.06
+  },
+  {
+    "text": "I also asked the agent\nthat generated videos",
+    "start": 4780.287,
+    "duration": 2.92
+  },
+  {
+    "text": "and images should be openable in a dialog\nwith a nice video player or image preview",
+    "start": 4783.207,
+    "duration": 4.68
+  },
+  {
+    "text": "and not use native video HTML because\nI feel like it looks more professional",
+    "start": 4787.887,
+    "duration": 5.22
+  },
+  {
+    "text": "when it opens in a dialog\nand uses a custom video player.",
+    "start": 4793.107,
+    "duration": 3.4
+  },
+  {
+    "text": "So once again it reached\nfor Mobbin references",
+    "start": 4796.567,
+    "duration": 3.36
+  },
+  {
+    "text": "and then designed that in Paper\nand you can see how that looks here.",
+    "start": 4799.927,
+    "duration": 4.46
+  },
+  {
+    "text": "So if you want the same type of look,",
+    "start": 4804.387,
+    "duration": 2.04
+  },
+  {
+    "text": "simply tell it to develop an actual video\npreview or video player and image display.",
+    "start": 4806.427,
+    "duration": 6.78
+  },
+  {
+    "text": "What I'm trying to say is now it's time",
+    "start": 4813.507,
+    "duration": 2.66
+  },
+  {
+    "text": "to go through your application\nand fine-tune it to your liking.",
+    "start": 4816.167,
+    "duration": 4.02
+  },
+  {
+    "text": "Your agent has the building\nblocks, the foundation",
+    "start": 4820.427,
+    "duration": 2.34
+  },
+  {
+    "text": "and the instructions on how to develop.",
+    "start": 4822.767,
+    "duration": 2.66
+  },
+  {
+    "text": "So don't be afraid to go through your app",
+    "start": 4825.487,
+    "duration": 2.2
+  },
+  {
+    "text": "and tell it everything you don't like\nand you can get a pretty amazing result.",
+    "start": 4827.687,
+    "duration": 5.22
+  },
+  {
+    "text": "And of course, since this is a pretty\nlarge feature, I want to make sure",
+    "start": 4832.967,
+    "duration": 4.14
+  },
+  {
+    "text": "that Greptile gives it a green light.",
+    "start": 4837.107,
+    "duration": 2.36
+  },
+  {
+    "text": "And we can see that it actually\nfound a lot of problems.",
+    "start": 4839.467,
+    "duration": 3.38
+  },
+  {
+    "text": "Running jobs lose their charge,\nfailed refunds cannot recover,",
+    "start": 4842.887,
+    "duration": 3.8
+  },
+  {
+    "text": "removing queued jobs loses credits,\nold balances replace new balances,",
+    "start": 4846.747,
+    "duration": 4.46
+  },
+  {
+    "text": "failed batches leave stored files,\nunlimited uploads with no quota,",
+    "start": 4851.387,
+    "duration": 3.78
+  },
+  {
+    "text": "and webhook buffers unbounded bodies.",
+    "start": 4855.407,
+    "duration": 2.88
+  },
+  {
+    "text": "So I'm simply going to copy all\nof that and I'm going to give it",
+    "start": 4858.307,
+    "duration": 3.42
+  },
+  {
+    "text": "to my agent so that then we are ready\nto merge this pull request.",
+    "start": 4861.727,
+    "duration": 3.46
+  },
+  {
+    "text": "This just shows you how useful\ntools like Greptile are.",
+    "start": 4865.247,
+    "duration": 3.42
+  },
+  {
+    "text": "Even though I used the best possible\nmodel at the time of me making this video,",
+    "start": 4868.727,
+    "duration": 4.78
+  },
+  {
+    "text": "it still managed to find seven\nvalid flags that Claude just fixed.",
+    "start": 4873.547,
+    "duration": 5.2
+  },
+  {
+    "text": "Before you merge your pull\nrequest, it's a good idea",
+    "start": 4879.067,
+    "duration": 2.82
+  },
+  {
+    "text": "to perform any database migrations,\nadd any missing environment variables",
+    "start": 4881.887,
+    "duration": 4.26
+  },
+  {
+    "text": "to the Trigger environment,\nand finally deploy Trigger to production.",
+    "start": 4886.147,
+    "duration": 4.58
+  },
+  {
+    "text": "Or you can simply ask your agent to list\nand perform all steps you can do yourself",
+    "start": 4890.727,
+    "duration": 4.72
+  },
+  {
+    "text": "before I merge the pull request,\nwhich will trigger an automatic deploy.",
+    "start": 4895.447,
+    "duration": 3.54
+  },
+  {
+    "text": "So, any new environment variables,\nTrigger deployment.",
+    "start": 4898.987,
+    "duration": 3.03
+  },
+  {
+    "text": "And then we can get an exact\nlist of what was already done.",
+    "start": 4902.017,
+    "duration": 3.44
+  },
+  {
+    "text": "So Railway variables, database migration,",
+    "start": 4905.457,
+    "duration": 2.65
+  },
+  {
+    "text": "the build, request limits, Trigger.dev\nproduction variables are all set.",
+    "start": 4908.427,
+    "duration": 4.35
+  },
+  {
+    "text": "The only thing it needed\nmy explicit permission for was",
+    "start": 4912.777,
+    "duration": 4.43
+  },
+  {
+    "text": "to run Trigger deploy.",
+    "start": 4917.207,
+    "duration": 2.62
+  },
+  {
+    "text": "So I told it, “You run it.”\nAnd then it successfully deployed that.",
+    "start": 4919.967,
+    "duration": 3.35
+  },
+  {
+    "text": "And then I can merge the pull request\nwhich will trigger a redeploy.",
+    "start": 4923.317,
+    "duration": 3.67
+  },
+  {
+    "text": "So, before we can start sending invites",
+    "start": 4927.1,
+    "duration": 2.08
+  },
+  {
+    "text": "to our new application,\nit's important to understand",
+    "start": 4929.18,
+    "duration": 2.38
+  },
+  {
+    "text": "that your users will inevitably find all\nkinds of bugs throughout the application.",
+    "start": 4931.56,
+    "duration": 5.26
+  },
+  {
+    "text": "And here's one of them.",
+    "start": 4936.98,
+    "duration": 1.32
+  },
+  {
+    "text": "For this image, I used the prompt,",
+    "start": 4938.32,
+    "duration": 2.0
+  },
+  {
+    "text": "“A lighthouse on a cliff in thick\nmorning fog.” When I click Download,",
+    "start": 4940.32,
+    "duration": 4.28
+  },
+  {
+    "text": "the algorithm generates a file\nname based on this prompt.",
+    "start": 4944.76,
+    "duration": 4.02
+  },
+  {
+    "text": "Because it uses Latin characters,\nthere's no problem with this file.",
+    "start": 4949.04,
+    "duration": 4.12
+  },
+  {
+    "text": "But what if we encounter a user\nthat doesn't use the Latin alphabet?",
+    "start": 4953.16,
+    "duration": 4.98
+  },
+  {
+    "text": "The image generation works just fine,\nbut once the user tries to download,",
+    "start": 4958.34,
+    "duration": 4.58
+  },
+  {
+    "text": "the algorithm is going to try and create\na file name with a non-Latin alphabet,",
+    "start": 4963.02,
+    "duration": 4.68
+  },
+  {
+    "text": "which eventually causes\nthis type of error.",
+    "start": 4967.7,
+    "duration": 3.12
+  },
+  {
+    "text": "Now, I'm not saying your application\nhas the same problem.",
+    "start": 4970.86,
+    "duration": 3.48
+  },
+  {
+    "text": "I'm trying to demonstrate",
+    "start": 4974.34,
+    "duration": 1.42
+  },
+  {
+    "text": "that there are bugs in your application\nwhich you didn't even think of.",
+    "start": 4975.76,
+    "duration": 4.14
+  },
+  {
+    "text": "And the biggest problem with this bug\nspecifically is that the user has no",
+    "start": 4979.9,
+    "duration": 4.66
+  },
+  {
+    "text": "idea what happened.",
+    "start": 4984.56,
+    "duration": 1.48
+  },
+  {
+    "text": "They will simply report,\n“I can't download an image,” even",
+    "start": 4986.12,
+    "duration": 4.78
+  },
+  {
+    "text": "though the problem is in us not\nsupporting non-Latin characters.",
+    "start": 4990.9,
+    "duration": 4.72
+  },
+  {
+    "text": "And if you were to somehow\nuncover this in your deploy logs,",
+    "start": 4995.68,
+    "duration": 4.02
+  },
+  {
+    "text": "the only thing you would see\nis a weird TypeError.",
+    "start": 4999.76,
+    "duration": 3.16
+  },
+  {
+    "text": "To put it in perspective, this is\nthe feedback loop we have right now.",
+    "start": 5002.92,
+    "duration": 4.24
+  },
+  {
+    "text": "So we have a feature where downloads are\nnow named after the prompt the user types.",
+    "start": 5007.2,
+    "duration": 5.12
+  },
+  {
+    "text": "So a user writes a prompt in Japanese\nand clicks Download.",
+    "start": 5012.5,
+    "duration": 4.0
+  },
+  {
+    "text": "They get an error page and no file.",
+    "start": 5016.72,
+    "duration": 3.06
+  },
+  {
+    "text": "The feedback they have\nfor you is that download is broken.",
+    "start": 5020.04,
+    "duration": 3.74
+  },
+  {
+    "text": "So we tried it ourselves\nwith an English prompt,",
+    "start": 5023.92,
+    "duration": 2.86
+  },
+  {
+    "text": "of course, and it works just fine for us.",
+    "start": 5026.78,
+    "duration": 2.26
+  },
+  {
+    "text": "So we tell the agent, “Download\nis broken for some users.” The agent",
+    "start": 5029.04,
+    "duration": 5.02
+  },
+  {
+    "text": "then has to guess a fix, we have\nto hope it works, and we call it a day.",
+    "start": 5034.06,
+    "duration": 4.64
+  },
+  {
+    "text": "But what if there was a better way?",
+    "start": 5038.9,
+    "duration": 2.1
+  },
+  {
+    "text": "What if we instead developed\na self-healing loop for our application?",
+    "start": 5041.02,
+    "duration": 4.26
+  },
+  {
+    "text": "So the next time a user encounters\nan error, instead of having",
+    "start": 5045.28,
+    "duration": 3.98
+  },
+  {
+    "text": "to wait for them to tell us what happened,\nSentry could simply record that.",
+    "start": 5049.26,
+    "duration": 5.0
+  },
+  {
+    "text": "So we did find the error that happened,\nbut we have no idea what this means.",
+    "start": 5054.26,
+    "duration": 5.26
+  },
+  {
+    "text": "But with Sentry, we could capture the\nexact session replay video with the error.",
+    "start": 5059.62,
+    "duration": 5.28
+  },
+  {
+    "text": "Next, we could use Sentry's Seer agent\nto find the root cause from our codebase,",
+    "start": 5065.12,
+    "duration": 5.52
+  },
+  {
+    "text": "the exact line and file.",
+    "start": 5070.64,
+    "duration": 2.06
+  },
+  {
+    "text": "That same agent can write the fix\nand open a pull request on its own.",
+    "start": 5072.82,
+    "duration": 4.5
+  },
+  {
+    "text": "And furthermore, we can use Greptile\nto automatically review that pull request",
+    "start": 5077.52,
+    "duration": 4.62
+  },
+  {
+    "text": "and merge it. And this way,\nwe achieved a self-healing loop.",
+    "start": 5082.14,
+    "duration": 4.18
+  },
+  {
+    "text": "In case you haven't heard about Sentry\nbefore, they are essentially the standard",
+    "start": 5086.6,
+    "duration": 3.96
+  },
+  {
+    "text": "when it comes to application monitoring.",
+    "start": 5090.56,
+    "duration": 1.92
+  },
+  {
+    "text": "And yes, all of these companies\nyou see on the screen are choosing",
+    "start": 5092.7,
+    "duration": 3.2
+  },
+  {
+    "text": "to use Sentry to let them know what's\nhappening in their application.",
+    "start": 5095.9,
+    "duration": 3.86
+  },
+  {
+    "text": "While Sentry offers a free tier,\nyou can use the link on the screen",
+    "start": 5099.88,
+    "duration": 3.54
+  },
+  {
+    "text": "to unlock a premium version for three\nmonths with 150,000 errors included.",
+    "start": 5103.42,
+    "duration": 5.84
+  },
+  {
+    "text": "Once you have an account, you can simply\ncopy the prompt from the onboarding.",
+    "start": 5109.34,
+    "duration": 3.46
+  },
+  {
+    "text": "I'm going to give it to my agent.",
+    "start": 5112.8,
+    "duration": 1.68
+  },
+  {
+    "text": "This will set up a new Sentry project\nand initialize the SDK within our app.",
+    "start": 5114.58,
+    "duration": 4.96
+  },
+  {
+    "text": "The agent detected",
+    "start": 5119.84,
+    "duration": 1.3
+  },
+  {
+    "text": "that this is a Next.js repository\nwith a separate Trigger environment.",
+    "start": 5121.14,
+    "duration": 4.14
+  },
+  {
+    "text": "So I'm going to set up two projects\nas recommended, one for the web",
+    "start": 5125.28,
+    "duration": 3.8
+  },
+  {
+    "text": "and one for the background tasks.",
+    "start": 5129.08,
+    "duration": 1.82
+  },
+  {
+    "text": "To get the best results\nfor monitoring your application,",
+    "start": 5130.92,
+    "duration": 3.06
+  },
+  {
+    "text": "make sure to include tracing,\nlogs, and session replay.",
+    "start": 5134.02,
+    "duration": 2.92
+  },
+  {
+    "text": "Your agent will sign in using the CLI.",
+    "start": 5137.04,
+    "duration": 2.78
+  },
+  {
+    "text": "It will analyze the application.",
+    "start": 5139.82,
+    "duration": 1.34
+  },
+  {
+    "text": "It will create either one or two\nprojects depending on your choice.",
+    "start": 5141.16,
+    "duration": 3.96
+  },
+  {
+    "text": "Neither is wrong. I chose two options\nso I have a separate Trigger environment",
+    "start": 5145.12,
+    "duration": 4.02
+  },
+  {
+    "text": "and a separate Next.js environment.",
+    "start": 5149.14,
+    "duration": 2.0
+  },
+  {
+    "text": "It's going to initialize the SDK.",
+    "start": 5151.24,
+    "duration": 1.8
+  },
+  {
+    "text": "It's going to perform a temporary error\nroute to make sure the connection is valid",
+    "start": 5153.04,
+    "duration": 4.5
+  },
+  {
+    "text": "and then it's going to prepare\nfor production.",
+    "start": 5157.54,
+    "duration": 2.44
+  },
+  {
+    "text": "And this is where you're\ngoing to have to step in.",
+    "start": 5159.98,
+    "duration": 2.28
+  },
+  {
+    "text": "In my case, the agent explicitly asks me\nif it should set up these two environment",
+    "start": 5162.26,
+    "duration": 4.8
+  },
+  {
+    "text": "variables on my Railway web service\nbecause it can read the agent instructions",
+    "start": 5167.06,
+    "duration": 4.84
+  },
+  {
+    "text": "where I mentioned Railway\nis the building block for deployment.",
+    "start": 5171.9,
+    "duration": 3.9
+  },
+  {
+    "text": "In case your agent didn't do that,",
+    "start": 5175.8,
+    "duration": 2.04
+  },
+  {
+    "text": "either tell it what are the next steps\nfor production or explicitly tell it",
+    "start": 5177.84,
+    "duration": 4.56
+  },
+  {
+    "text": "to set these two environment\nvariables on Railway web.",
+    "start": 5182.4,
+    "duration": 3.56
+  },
+  {
+    "text": "However, one of the variables is a secret\nso the agent can't do it for you and it's",
+    "start": 5186.14,
+    "duration": 4.72
+  },
+  {
+    "text": "most likely going to give\nyou a link like this.",
+    "start": 5190.86,
+    "duration": 2.7
+  },
+  {
+    "text": "Essentially, inside of your organization,\nscroll down until you find Developer",
+    "start": 5193.72,
+    "duration": 4.17
+  },
+  {
+    "text": "Settings, Organization Tokens,\nand then click Create New Token.",
+    "start": 5197.89,
+    "duration": 3.93
+  },
+  {
+    "text": "I'm going to give it\nthe name of OpenStudio.",
+    "start": 5201.88,
+    "duration": 2.22
+  },
+  {
+    "text": "I'm going to click create\nand then I'm going to copy the value.",
+    "start": 5204.12,
+    "duration": 2.8
+  },
+  {
+    "text": "I'm going to go inside\nof my Railway web service variables.",
+    "start": 5206.94,
+    "duration": 3.04
+  },
+  {
+    "text": "I'm going to add a new variable.",
+    "start": 5210.02,
+    "duration": 1.68
+  },
+  {
+    "text": "I'm going to paste the value and I'm\ngoing to name it SENTRY_AUTH_TOKEN.",
+    "start": 5211.76,
+    "duration": 5.0
+  },
+  {
+    "text": "To make sure you don't misspell it,\nyou can also copy it from whatever",
+    "start": 5216.82,
+    "duration": 3.24
+  },
+  {
+    "text": "your agent told you to do\nand click Add and then Deploy.",
+    "start": 5220.06,
+    "duration": 3.78
+  },
+  {
+    "text": "To make sure Sentry can access the Trigger\nenvironment, we need to add SENTRY_DSN.",
+    "start": 5223.88,
+    "duration": 4.9
+  },
+  {
+    "text": "I simply asked my agent\nto do it and to deploy Trigger.",
+    "start": 5228.78,
+    "duration": 3.47
+  },
+  {
+    "text": "It was able to verify that the only\nmissing variable is indeed SENTRY_DSN,",
+    "start": 5232.25,
+    "duration": 4.73
+  },
+  {
+    "text": "and then it performed the deployment.",
+    "start": 5236.98,
+    "duration": 1.86
+  },
+  {
+    "text": "Because we just deployed Trigger,\nit is actually ahead of our main branch.",
+    "start": 5239.04,
+    "duration": 4.02
+  },
+  {
+    "text": "So if you go ahead and test\nyour app in production right now,",
+    "start": 5243.06,
+    "duration": 3.1
+  },
+  {
+    "text": "chances are something's going to crash.",
+    "start": 5246.16,
+    "duration": 2.18
+  },
+  {
+    "text": "So what I'm going to do now\nis I'm going to tell my agent",
+    "start": 5248.34,
+    "duration": 2.42
+  },
+  {
+    "text": "to add Sentry logs across both Next.js\nand Trigger.dev environments,",
+    "start": 5250.76,
+    "duration": 4.46
+  },
+  {
+    "text": "push all changes to main\nand redeploy Trigger if needed.",
+    "start": 5255.54,
+    "duration": 3.02
+  },
+  {
+    "text": "And this will make both\nour Next.js service",
+    "start": 5258.64,
+    "duration": 2.28
+  },
+  {
+    "text": "and our Trigger service on the same page.",
+    "start": 5260.92,
+    "duration": 2.1
+  },
+  {
+    "text": "So we are ready to try\nthis out in production.",
+    "start": 5263.02,
+    "duration": 2.52
+  },
+  {
+    "text": "The only thing left to do now\nis actually use your application.",
+    "start": 5265.7,
+    "duration": 3.52
+  },
+  {
+    "text": "Go ahead and create a video,\nthen go ahead and create an image,",
+    "start": 5269.22,
+    "duration": 3.9
+  },
+  {
+    "text": "perhaps try and download something\nand trigger an error.",
+    "start": 5273.36,
+    "duration": 3.14
+  },
+  {
+    "text": "Whatever you can do to get some\ninteresting logs in your Sentry dashboard.",
+    "start": 5276.5,
+    "duration": 4.46
+  },
+  {
+    "text": "From now on, you no longer have\nto wait for your users to report problems.",
+    "start": 5281.08,
+    "duration": 3.66
+  },
+  {
+    "text": "Instead, the moment they happen,\nSentry is going to file a new issue",
+    "start": 5284.74,
+    "duration": 4.06
+  },
+  {
+    "text": "with the exact line of code\nwhich caused the bug.",
+    "start": 5288.8,
+    "duration": 2.98
+  },
+  {
+    "text": "To make sure Sentry can open\npull requests in our repository,",
+    "start": 5291.88,
+    "duration": 3.3
+  },
+  {
+    "text": "let's make sure we give\nit GitHub connection.",
+    "start": 5295.3,
+    "duration": 2.24
+  },
+  {
+    "text": "Once you install the GitHub connector,\ngo inside of Integrations, Repositories,",
+    "start": 5297.62,
+    "duration": 4.36
+  },
+  {
+    "text": "and click on Manage Repositories.",
+    "start": 5301.98,
+    "duration": 1.96
+  },
+  {
+    "text": "Then scroll down until you find\nyour repository access.",
+    "start": 5303.94,
+    "duration": 3.38
+  },
+  {
+    "text": "Either give it access to all repositories",
+    "start": 5307.44,
+    "duration": 2.26
+  },
+  {
+    "text": "or explicitly select OpenStudio\nand click Save.",
+    "start": 5309.7,
+    "duration": 3.36
+  },
+  {
+    "text": "Refresh this page and make sure OpenStudio\nis visible within your repositories.",
+    "start": 5313.22,
+    "duration": 4.72
+  },
+  {
+    "text": "Now scroll up until you find Seer,\nAutofix, and then click Add Project.",
+    "start": 5317.96,
+    "duration": 4.14
+  },
+  {
+    "text": "Go ahead and select OpenStudio web\nand select OpenStudio repository.",
+    "start": 5322.24,
+    "duration": 4.28
+  },
+  {
+    "text": "And then click Save project.",
+    "start": 5326.7,
+    "duration": 1.76
+  },
+  {
+    "text": "You can do the same thing for OpenStudio\ntasks if you have two separate projects.",
+    "start": 5328.74,
+    "duration": 4.48
+  },
+  {
+    "text": "So I'm just going to repeat the entire\nthing and click Save Project again.",
+    "start": 5333.22,
+    "duration": 3.56
+  },
+  {
+    "text": "We can now go back to our errors screen.",
+    "start": 5336.86,
+    "duration": 2.52
+  },
+  {
+    "text": "Find the error, scroll down\nuntil we find the Seer section,",
+    "start": 5339.52,
+    "duration": 3.72
+  },
+  {
+    "text": "click on Start Analysis,\nand begin the fix.",
+    "start": 5343.58,
+    "duration": 2.56
+  },
+  {
+    "text": "In a few seconds, you will see\nthe root cause behind the problem.",
+    "start": 5346.38,
+    "duration": 3.3
+  },
+  {
+    "text": "As we expected, our function\nwhich generates the file name",
+    "start": 5349.7,
+    "duration": 3.74
+  },
+  {
+    "text": "doesn't work for non-ASCII prompts\nor non-Latin characters.",
+    "start": 5353.44,
+    "duration": 4.48
+  },
+  {
+    "text": "So I'm satisfied with this root cause,\nand I'm going to click Yes, Make a Plan.",
+    "start": 5357.92,
+    "duration": 4.48
+  },
+  {
+    "text": "Once you're satisfied with the plan,\nclick Yes, Write a Code Fix.",
+    "start": 5362.4,
+    "duration": 4.24
+  },
+  {
+    "text": "And finally, draft a pull request.",
+    "start": 5367.2,
+    "duration": 2.16
+  },
+  {
+    "text": "You will now have a new pull request open",
+    "start": 5369.6,
+    "duration": 2.38
+  },
+  {
+    "text": "in your GitHub repository and Greptile\nis automatically going to review it.",
+    "start": 5371.98,
+    "duration": 4.32
+  },
+  {
+    "text": "Looks like this is a good pull request\nso we can merge it. And just like that,",
+    "start": 5376.34,
+    "duration": 3.96
+  },
+  {
+    "text": "we fixed a bug our user had without us\nhaving to wait for them to report it.",
+    "start": 5380.3,
+    "duration": 4.8
+  },
+  {
+    "text": "Because this error was found before we set\nup Seer, we had to trigger this manually.",
+    "start": 5385.1,
+    "duration": 5.08
+  },
+  {
+    "text": "But from now on, this entire\nflow can go automatically.",
+    "start": 5390.18,
+    "duration": 3.36
+  },
+  {
+    "text": "I've purposely injected\none more bug in my app",
+    "start": 5393.64,
+    "duration": 3.0
+  },
+  {
+    "text": "to demonstrate Sentry's\nsession replay feature.",
+    "start": 5396.64,
+    "duration": 2.84
+  },
+  {
+    "text": "So I'm gonna go inside of my image tab\nand I'm going to type Sentry demo.",
+    "start": 5399.48,
+    "duration": 4.46
+  },
+  {
+    "text": "I'm gonna click Generate,\nand we have an error,",
+    "start": 5404.06,
+    "duration": 2.12
+  },
+  {
+    "text": "“Could not start the generation.” We\nimmediately have a new issue reported,",
+    "start": 5406.18,
+    "duration": 3.86
+  },
+  {
+    "text": "but this time, if I scroll down, we even\nhave a session replay, which is amazing.",
+    "start": 5410.16,
+    "duration": 6.02
+  },
+  {
+    "text": "If you play it, you can see\nexactly what the user was doing",
+    "start": 5416.18,
+    "duration": 3.7
+  },
+  {
+    "text": "when they got this error.",
+    "start": 5419.88,
+    "duration": 1.7
+  },
+  {
+    "text": "So this can give you a clearer\npicture of what actually happened.",
+    "start": 5421.58,
+    "duration": 3.4
+  },
+  {
+    "text": "And this time, without having\nto trigger Seer manually, it opened",
+    "start": 5425.34,
+    "duration": 3.88
+  },
+  {
+    "text": "a new pull request in our repository,\nwhich triggered a Greptile review.",
+    "start": 5429.22,
+    "duration": 4.14
+  },
+  {
+    "text": "You could now go inside\nof Greptile settings,",
+    "start": 5433.48,
+    "duration": 2.34
+  },
+  {
+    "text": "and you could enable automatic merge\nif confidence score is 5 out of 5.",
+    "start": 5435.82,
+    "duration": 4.82
+  },
+  {
+    "text": "This way, you would even remove\nthis manual step where we have",
+    "start": 5440.7,
+    "duration": 3.48
+  },
+  {
+    "text": "to merge a pull request. And to prove\nthat this was automatically triggered,",
+    "start": 5444.18,
+    "duration": 4.0
+  },
+  {
+    "text": "I'm going to go inside of Autofix here.",
+    "start": 5448.18,
+    "duration": 2.06
+  },
+  {
+    "text": "I'm going to scroll here and there we go.",
+    "start": 5450.3,
+    "duration": 2.42
+  },
+  {
+    "text": "Auto triggered on event ingestion\nas opposed to our previous one",
+    "start": 5452.94,
+    "duration": 3.76
+  },
+  {
+    "text": "which was manually triggered.",
+    "start": 5456.7,
+    "duration": 1.56
+  },
+  {
+    "text": "And just like that, we developed\nour own self-healing loop.",
+    "start": 5458.3,
+    "duration": 4.28
+  },
+  {
+    "text": "We no longer have to wait for our users\nto report a problem but instead we have",
+    "start": 5462.58,
+    "duration": 4.56
+  },
+  {
+    "text": "a pull request ready to be merged\nthe moment it happens to them.",
+    "start": 5467.14,
+    "duration": 3.5
+  },
+  {
+    "text": "And we can even automatically merge the\npull request with a high confidence score.",
+    "start": 5470.68,
+    "duration": 4.14
+  },
+  {
+    "text": "Now, you might have noticed that my app\nhas a few things we didn't build together,",
+    "start": 5475.183,
+    "duration": 4.58
+  },
+  {
+    "text": "like the Cinema Studio,\nthe Marketing Studio,",
+    "start": 5479.783,
+    "duration": 2.08
+  },
+  {
+    "text": "and a completely new home screen.",
+    "start": 5481.863,
+    "duration": 1.78
+  },
+  {
+    "text": "I built all of that off-camera, and I\ndidn't add a single new building block.",
+    "start": 5483.703,
+    "duration": 4.44
+  },
+  {
+    "text": "It was just prompting.\nSo let me show you how it went.",
+    "start": 5488.143,
+    "duration": 2.9
+  },
+  {
+    "text": "The very first prompt was just this.",
+    "start": 5491.143,
+    "duration": 2.52
+  },
+  {
+    "text": "Add Higgsfield Studios features\nto this project. That's it.",
+    "start": 5493.803,
+    "duration": 3.54
+  },
+  {
+    "text": "Because our agent has the instructions\nand building blocks, it went",
+    "start": 5497.543,
+    "duration": 3.34
+  },
+  {
+    "text": "to Mobbin to find the references,\nit designed the screens in Paper,",
+    "start": 5500.883,
+    "duration": 3.46
+  },
+  {
+    "text": "and then it built three studios,\nCinema, Lipsync and Marketing.",
+    "start": 5504.343,
+    "duration": 3.98
+  },
+  {
+    "text": "However, it wasn't perfect from the start.",
+    "start": 5508.563,
+    "duration": 2.44
+  },
+  {
+    "text": "Everything worked, but it looked more like\na settings form rather than Higgsfield.",
+    "start": 5511.263,
+    "duration": 3.78
+  },
+  {
+    "text": "So I told my agent to compare this design\nwith the Mobbin reference side by side",
+    "start": 5515.083,
+    "duration": 4.12
+  },
+  {
+    "text": "and then fix the layout, spacing\nand the overall hierarchy.",
+    "start": 5519.203,
+    "duration": 3.44
+  },
+  {
+    "text": "After that, it was mostly fine-tuning.",
+    "start": 5523.143,
+    "duration": 2.22
+  },
+  {
+    "text": "I went through every studio and told\nmy agent everything I didn't like.",
+    "start": 5525.463,
+    "duration": 4.08
+  },
+  {
+    "text": "The sidebar was missing, the titles\nand the images were too small",
+    "start": 5529.603,
+    "duration": 3.42
+  },
+  {
+    "text": "and the lip sync controls looked\nnothing like Cinema Studio.",
+    "start": 5533.023,
+    "duration": 3.12
+  },
+  {
+    "text": "And this is how it looks now, much better.",
+    "start": 5536.223,
+    "duration": 2.34
+  },
+  {
+    "text": "And of course, before merging, I wanted\nGreptile to give it a green light.",
+    "start": 5538.803,
+    "duration": 3.74
+  },
+  {
+    "text": "It found two valid bugs",
+    "start": 5542.583,
+    "duration": 1.24
+  },
+  {
+    "text": "and one of them would actually charge\nthe user credits for the wrong video.",
+    "start": 5543.823,
+    "duration": 3.46
+  },
+  {
+    "text": "So I simply gave that to my agent and then\nI merged the pull request. Besides that,",
+    "start": 5547.283,
+    "duration": 4.72
+  },
+  {
+    "text": "I noticed the new studios now looked\nmuch better than my home screen.",
+    "start": 5552.003,
+    "duration": 3.34
+  },
+  {
+    "text": "So I told my agent to feature the studios",
+    "start": 5555.403,
+    "duration": 1.92
+  },
+  {
+    "text": "on the home screen and regenerate\nall of the images in the same style.",
+    "start": 5557.323,
+    "duration": 3.4
+  },
+  {
+    "text": "And just like that, we have three new\nstudios and a brand new home screen.",
+    "start": 5560.723,
+    "duration": 4.2
+  },
+  {
+    "text": "And that brings us\nto the end of this tutorial.",
+    "start": 5565.383,
+    "duration": 2.28
+  },
+  {
+    "text": "I am extremely satisfied with what\nwe achieved, but more than",
+    "start": 5567.963,
+    "duration": 3.38
+  },
+  {
+    "text": "just the end product, I'm satisfied\nwith the workflows we've established.",
+    "start": 5571.343,
+    "duration": 4.18
+  },
+  {
+    "text": "I hope that you understand\nthat you can now simply ask your agent",
+    "start": 5575.623,
+    "duration": 3.74
+  },
+  {
+    "text": "to develop any additional features\nyou like from either Higgsfield",
+    "start": 5579.363,
+    "duration": 3.6
+  },
+  {
+    "text": "or any other product in the world.",
+    "start": 5582.963,
+    "duration": 2.3
+  },
+  {
+    "text": "So you're not constrained by what\nI taught you how to do in this video,",
+    "start": 5585.263,
+    "duration": 4.12
+  },
+  {
+    "text": "but instead you can expand and use these\nskills for any other project you want.",
+    "start": 5589.383,
+    "duration": 4.42
+  },
+  {
+    "text": "If you liked the video, remember",
+    "start": 5593.923,
+    "duration": 1.52
+  },
+  {
+    "text": "to interact with it so the algorithm\ncan recommend it to other people.",
+    "start": 5595.443,
+    "duration": 3.7
+  },
+  {
+    "text": "Thank you for watching\nand see you in the next video.",
+    "start": 5599.183,
+    "duration": 2.54
+  }
+]

@@ -1,5 +1,5 @@
 // test/sfx/sfx_engine.test.ts
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { execFile as execFileCb } from 'node:child_process';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,6 +25,7 @@ describe('Trending SFX Kit & Remote API Mixer Engine', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
@@ -90,7 +91,15 @@ describe('Trending SFX Kit & Remote API Mixer Engine', () => {
     expect(probe.hasAudio).toBe(true);
   });
 
+  it('refuses paid SFX generation when STUDIO_LIVE is disabled', async () => {
+    vi.stubEnv('STUDIO_LIVE', '0');
+    const fetchFn = vi.fn(async () => { throw new Error('unexpected provider call'); });
+    await expect(fetchRemoteApiSfx({ provider: 'elevenlabs', queryOrPrompt: 'wind', studioRoot: root, apiKey: 'test', fetchFn })).rejects.toThrow(/STUDIO_LIVE/);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('fetches and normalizes remote API SFX via ElevenLabs & Freesound into 48kHz WAV', async () => {
+    vi.stubEnv('STUDIO_LIVE', '1');
     const sampleWav = join(root, 'mock_api.wav');
     await execFile('ffmpeg', [
       '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=0.6',

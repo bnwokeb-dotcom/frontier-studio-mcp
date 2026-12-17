@@ -26,7 +26,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const mcpTransport = transportEnv === 'sse' || transportEnv === 'http' ? 'sse' : 'stdio';
   const parsedPort = Number(env.PORT);
   const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
-  const host = env.HOST || '0.0.0.0';
+  const host = env.HOST || '127.0.0.1';
   const r2Configured = Boolean(
     env.R2_ACCOUNT_ID?.trim() && env.R2_ACCESS_KEY_ID?.trim() && env.R2_SECRET_ACCESS_KEY?.trim(),
   );

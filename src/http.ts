@@ -857,7 +857,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   return {
     server,
     port: opts.port ?? 3000,
-    host: opts.host ?? '0.0.0.0',
+    host: opts.host ?? '127.0.0.1',
     close: async () => {
       for (const { transport, mcpServer } of sessions.values()) {
         try {

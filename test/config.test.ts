@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { StudioError } from '../src/errors.js';
+import { createHttpServer } from '../src/http.js';
 
 describe('loadConfig', () => {
   it('loads studioRoot and flags from env', () => {
@@ -16,7 +17,7 @@ describe('loadConfig', () => {
     expect(cfg.studioLive).toBe(true);
     expect(cfg.mcpTransport).toBe('stdio');
     expect(cfg.port).toBe(3000);
-    expect(cfg.host).toBe('0.0.0.0');
+    expect(cfg.host).toBe('127.0.0.1');
   });
 
   it('parses custom MCP_TRANSPORT, PORT, and HOST', () => {
@@ -24,11 +25,11 @@ describe('loadConfig', () => {
       STUDIO_ROOT: '/studio',
       MCP_TRANSPORT: 'sse',
       PORT: '8080',
-      HOST: '127.0.0.1',
+      HOST: '0.0.0.0',
     });
     expect(cfg.mcpTransport).toBe('sse');
     expect(cfg.port).toBe(8080);
-    expect(cfg.host).toBe('127.0.0.1');
+    expect(cfg.host).toBe('0.0.0.0');
   });
   it('refuses to start without STUDIO_ROOT, naming the fix', () => {
     expect(() => loadConfig({})).toThrow(StudioError);
@@ -39,5 +40,12 @@ describe('loadConfig', () => {
       expect(err.code).toBe('VALIDATION');
       expect(err.nextAction).toMatch(/STUDIO_ROOT/);
     }
+  });
+});
+
+describe('HTTP listener defaults', () => {
+  it('binds to loopback unless a host is explicitly provided', () => {
+    expect(createHttpServer({ studioRoot: '/studio' }).host).toBe('127.0.0.1');
+    expect(createHttpServer({ studioRoot: '/studio', host: '0.0.0.0' }).host).toBe('0.0.0.0');
   });
 });
