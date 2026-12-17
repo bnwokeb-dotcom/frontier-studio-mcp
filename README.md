@@ -32,7 +32,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `MCP_TRANSPORT` | no | `stdio` (default) or `sse` for remote HTTP/SSE daemon |
 | `BRIDGE_PORT` | no | Local Chrome bridge port in `stdio` mode (default `8081`; `disabled` to omit) |
 
-## Tools (34)
+## Tools (57)
 
 ### Registry Core (8)
 

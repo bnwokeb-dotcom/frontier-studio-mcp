@@ -1,5 +1,6 @@
 // src/http.ts — HTTP & SSE transport server for remote MCP clients and static artifact streaming.
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat, readFile, readdir, writeFile, mkdir, rename } from 'node:fs/promises';
 import { execFile as execFileCb } from 'node:child_process';
@@ -58,11 +59,23 @@ export interface StudioHttpServer {
   close: () => Promise<void>;
 }
 
-async function readBodyJson<T = any>(req: IncomingMessage): Promise<T> {
+async function readBodyJson<T = any>(req: IncomingMessage, maxBytes = 33_554_432): Promise<T> {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', (chunk) => { raw += chunk.toString(); });
+    let size = 0;
+    let overflow = false;
+    req.on('data', (chunk) => {
+      if (overflow) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        overflow = true;
+        reject(new Error(`request body exceeds ${maxBytes} bytes`));
+        return;
+      }
+      raw += chunk.toString();
+    });
     req.on('end', () => {
+      if (overflow) return;
       try {
         resolve(raw ? JSON.parse(raw) : {} as T);
       } catch (e) {
@@ -73,23 +86,91 @@ async function readBodyJson<T = any>(req: IncomingMessage): Promise<T> {
   });
 }
 
+function positiveIntEnv(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+function tokenMatches(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   const root = resolve(opts.studioRoot);
   const version = opts.version || '0.1.0';
   const sessions = new Map<string, { transport: SSEServerTransport; mcpServer: McpServer }>();
   const bridgeServer = new WebBridgeServer({ studioRoot: root, queue: getSharedBridgeQueue(root) });
 
+  const httpToken = (process.env.MCP_HTTP_TOKEN ?? '').trim();
+  const corsOrigins = (process.env.MCP_CORS_ORIGINS ?? '*')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const maxBodyBytes = positiveIntEnv('MCP_MAX_BODY_BYTES', 33_554_432);
+  const rateLimitPerMin = positiveIntEnv('MCP_RATE_LIMIT_PER_MIN', 120);
+  const renderRateLimitPerMin = positiveIntEnv('MCP_RENDER_RATE_LIMIT_PER_MIN', 10);
+  const sseMessagePath = (process.env.MCP_SSE_MESSAGE_PATH ?? '/messages').trim() || '/messages';
+
+  const rateBuckets = new Map<string, { start: number; count: number }>();
+  const allowRate = (key: string, limit: number): { ok: boolean; retryAfter: number } => {
+    const now = Date.now();
+    if (rateBuckets.size > 10_000) {
+      for (const [k, b] of rateBuckets) {
+        if (now - b.start >= 60_000) rateBuckets.delete(k);
+      }
+    }
+    const bucket = rateBuckets.get(key);
+    if (!bucket || now - bucket.start >= 60_000) {
+      rateBuckets.set(key, { start: now, count: 1 });
+      return { ok: true, retryAfter: 0 };
+    }
+    if (bucket.count >= limit) {
+      return { ok: false, retryAfter: Math.ceil((60_000 - (now - bucket.start)) / 1000) };
+    }
+    bucket.count += 1;
+    return { ok: true, retryAfter: 0 };
+  };
+
   const dispatchRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    // CORS headers for browser clients
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    // CORS: '*' by default; set MCP_CORS_ORIGINS to an explicit allowlist for deployment.
+    const requestOrigin = req.headers.origin;
+    if (corsOrigins.includes('*')) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    } else if (requestOrigin && corsOrigins.includes(requestOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Mcp-Token');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
       return;
     }
+
+    const readJsonBody = <T = any>(req: IncomingMessage): Promise<T> => readBodyJson<T>(req, maxBodyBytes);
+
+    // Declared-size fast reject before any route reads the stream.
+    const declaredLength = Number(req.headers['content-length']);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
+      res.writeHead(413, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: `request body exceeds ${maxBodyBytes} bytes` }));
+      return;
+    }
+
+    const rateGuard = (category: string, limit: number): boolean => {
+      const ip = req.socket.remoteAddress ?? 'unknown';
+      const verdict = allowRate(`${ip}:${category}`, limit);
+      if (!verdict.ok) {
+        res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(verdict.retryAfter) });
+        res.end(JSON.stringify({ error: `rate limit exceeded (${limit}/min); retry in ${verdict.retryAfter}s` }));
+        return false;
+      }
+      return true;
+    };
 
     const hostHeader = req.headers.host || 'localhost';
     const rawUrl = req.url ?? '/';
@@ -110,6 +191,32 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       return;
     }
     const pathname = parsedUrl.pathname;
+
+    // Bearer-token gate (MCP_HTTP_TOKEN). Static pages, discovery, health and the
+    // Chrome bridge stay open; every data, media and MCP route requires the token.
+    if (httpToken) {
+      const exempt =
+        pathname === '/health'
+        || pathname === '/'
+        || pathname === '/api/info'
+        || pathname === '/studio'
+        || pathname === '/landing'
+        || pathname === '/bridge'
+        || pathname.startsWith('/bridge/');
+      if (!exempt) {
+        const authHeader = String(req.headers.authorization ?? '');
+        const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+        const altToken = String(req.headers['x-mcp-token'] ?? '').trim();
+        const authorized =
+          (bearer && tokenMatches(bearer, httpToken))
+          || (altToken && tokenMatches(altToken, httpToken));
+        if (!authorized) {
+          res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer realm="frontier-studio-mcp"' });
+          res.end(JSON.stringify({ error: 'Unauthorized' }));
+          return;
+        }
+      }
+    }
 
     // Google AI Pro Browser Extension Bridge API (/bridge/*)
     if (pathname === '/bridge' || pathname.startsWith('/bridge/')) {
@@ -142,7 +249,6 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       service: 'frontier-studio-mcp',
       mode: 'hybrid-studio-and-mcp',
       version,
-      studioRoot: root,
       endpoints: {
         studio_ui: '/studio',
         landing_ui: '/landing',
@@ -207,7 +313,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     // ── 2. Create Film Project API ───────────────────────────────────────────
     if (req.method === 'POST' && pathname === '/api/films') {
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const paths = studioPaths(root);
         const filmId = body.film_id || `film_${Date.now()}`;
         const meta = await filmCreate(paths, filmId, {
@@ -306,7 +412,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     // ── 4. Create / Update Shot API ──────────────────────────────────────────
     if (req.method === 'POST' && pathname === '/api/shots') {
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const paths = studioPaths(root);
         const filmId = body.film_id;
         const shotData = body.shot;
@@ -330,8 +436,9 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     // ── 5. Real GPU Video Render Submission API ───────────────────────────────
     if (req.method === 'POST' && pathname === '/api/shots/render') {
+      if (!rateGuard('render', renderRateLimitPerMin)) return;
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const filmId = body.film_id || 'film_heart_of_colossus';
         const shotId = body.shot_id;
         const quality = (body.quality || 'standard') as VideoQuality;
@@ -372,8 +479,9 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     // ── 6. Live Job Status & Auto-Download Poller API ─────────────────────────
     if (req.method === 'POST' && pathname === '/api/jobs/poll') {
+      if (!rateGuard('poll', rateLimitPerMin)) return;
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const filmId = typeof body?.film_id === 'string' && body.film_id.trim() ? body.film_id.trim() : 'film_heart_of_colossus';
         const jobId = typeof body?.job_id === 'string' ? body.job_id.trim() : '';
         if (!jobId) {
@@ -621,8 +729,9 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     }
 
     if (req.method === 'POST' && pathname === '/api/sfx/fetch') {
+      if (!rateGuard('sfx-fetch', rateLimitPerMin)) return;
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const result = await fetchRemoteApiSfx({
           provider: body.provider === 'freesound' ? 'freesound' : 'elevenlabs',
           queryOrPrompt: String(body.query || body.prompt || ''),
@@ -643,7 +752,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     // ── 7c. Continuity Paper-Render & Voice Enrollment APIs ───────────────────
     if (req.method === 'POST' && pathname === '/api/continuity/validate-table') {
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const audit = await validateShotTable(body);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(audit));
@@ -657,7 +766,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     if (req.method === 'POST' && pathname === '/api/continuity/voice-enroll') {
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const resEnroll = await enrollCharacterVoice(studioPaths(root), body);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(resEnroll));
@@ -671,7 +780,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     if (req.method === 'POST' && pathname === '/api/director-desk/compile') {
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const compiled = compileDirectorDeskScene(body);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(compiled));
@@ -694,8 +803,9 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     }
 
     if (req.method === 'POST' && (pathname === '/api/clipping/plan' || pathname === '/api/clipping/render')) {
+      if (!rateGuard(pathname === '/api/clipping/render' ? 'clip-render' : 'clip-plan', rateLimitPerMin)) return;
       try {
-        const body = await readBodyJson(req);
+        const body = await readJsonBody(req);
         const clipId = String(body.clip_id || `clip_${Date.now()}`);
         const startS = Number(body.start_s ?? 0);
         const endS = Number(body.end_s ?? 15);
@@ -753,14 +863,15 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     // ── 8. Health Check Probe ────────────────────────────────────────────────
     if (req.method === 'GET' && pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ok', version, studioRoot: root }));
+      res.end(JSON.stringify({ status: 'ok', version }));
       return;
     }
 
     // ── 9. SSE Handshake Endpoint ─────────────────────────────────────────────
     if (req.method === 'GET' && pathname === '/sse') {
+      if (!rateGuard('sse', rateLimitPerMin)) return;
       try {
-        const transport = new SSEServerTransport('/messages', res);
+        const transport = new SSEServerTransport(sseMessagePath, res);
         const mcpServer = buildServer({ studioRoot: root });
         const sessionId = transport.sessionId;
 
@@ -787,6 +898,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     // ── 10. Post Messages for Active SSE Sessions ─────────────────────────────
     if (req.method === 'POST' && pathname === '/messages') {
+      if (!rateGuard('mcp-messages', rateLimitPerMin)) return;
       const sessionId = parsedUrl.searchParams.get('sessionId');
       if (!sessionId || !sessions.has(sessionId)) {
         res.writeHead(404, { 'Content-Type': 'application/json' });

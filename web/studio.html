@@ -508,6 +508,26 @@
   </div>
 
   <script>
+    // Access token + deploy prefix: lets this console run behind nginx under /mcp/
+    // with MCP_HTTP_TOKEN enabled. Token lives in localStorage only.
+    const MCP_TOKEN_KEY = 'frontier_mcp_token';
+    let mcpToken = localStorage.getItem(MCP_TOKEN_KEY);
+    if (mcpToken === null) {
+      const entered = prompt('MCP access token (leave empty for local open mode):');
+      mcpToken = entered || '';
+      localStorage.setItem(MCP_TOKEN_KEY, mcpToken);
+    }
+    const MCP_PREFIX = location.pathname.startsWith('/mcp/') ? '/mcp' : '';
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = (input, init = {}) => {
+      const url = typeof input === 'string' && input.startsWith('/') && !input.startsWith('//')
+        ? MCP_PREFIX + input
+        : input;
+      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      if (mcpToken && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + mcpToken);
+      return nativeFetch(url, { ...init, headers });
+    };
+
     let activeFilmId = 'film_heart_of_colossus';
     document.getElementById('hostLabel').innerText = location.host || 'localhost:8080';
 

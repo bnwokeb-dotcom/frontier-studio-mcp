@@ -48,7 +48,7 @@ describe('StudioHttpServer', () => {
     const data = await res.json();
     expect(data.status).toBe('ok');
     expect(data.version).toBe('0.1.0');
-    expect(data.studioRoot).toBeTruthy();
+    expect(data.studioRoot).toBeUndefined();
   });
 
   it('serves CORS headers on OPTIONS', async () => {
@@ -56,6 +56,103 @@ describe('StudioHttpServer', () => {
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(res.headers.get('Access-Control-Allow-Methods')).toContain('GET');
+  });
+
+  const startGuarded = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+    const guarded = await startHttpServer({ studioRoot: root, port: 0, host: '127.0.0.1' });
+    const addr = guarded.server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 3000;
+    return { base: `http://127.0.0.1:${port}`, close: () => guarded.close() };
+  };
+
+  it('requires a bearer token on data routes when MCP_HTTP_TOKEN is set', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token');
+    const guarded = await startGuarded();
+    try {
+      expect((await fetch(`${guarded.base}/health`)).status).toBe(200);
+      expect((await fetch(`${guarded.base}/api/films`)).status).toBe(401);
+      expect(
+        (await fetch(`${guarded.base}/api/films`, { headers: { Authorization: 'Bearer wrong' } })).status,
+      ).toBe(401);
+      expect(
+        (await fetch(`${guarded.base}/api/films`, { headers: { Authorization: 'Bearer test-token' } })).status,
+      ).toBe(200);
+      expect(
+        (await fetch(`${guarded.base}/api/films`, { headers: { 'X-Mcp-Token': 'test-token' } })).status,
+      ).toBe(200);
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('rejects oversized JSON bodies with 413', async () => {
+    vi.stubEnv('MCP_MAX_BODY_BYTES', '64');
+    const guarded = await startGuarded();
+    try {
+      const res = await fetch(`${guarded.base}/api/films`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'x'.repeat(200) }),
+      });
+      expect(res.status).toBe(413);
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('rate limits billed render submissions per IP', async () => {
+    vi.stubEnv('MCP_RENDER_RATE_LIMIT_PER_MIN', '1');
+    const guarded = await startGuarded();
+    try {
+      const submit = () =>
+        fetch(`${guarded.base}/api/shots/render`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ film_id: 'f_missing', shot_id: 's_missing' }),
+        });
+      expect((await submit()).status).not.toBe(429);
+      const second = await submit();
+      expect(second.status).toBe(429);
+      expect(second.headers.get('Retry-After')).toBeTruthy();
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('honours the MCP_CORS_ORIGINS allowlist', async () => {
+    vi.stubEnv('MCP_CORS_ORIGINS', 'https://toolzhub.cc');
+    const guarded = await startGuarded();
+    try {
+      const allowed = await fetch(`${guarded.base}/health`, { headers: { Origin: 'https://toolzhub.cc' } });
+      expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe('https://toolzhub.cc');
+      const denied = await fetch(`${guarded.base}/health`, { headers: { Origin: 'https://evil.example' } });
+      expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('advertises a prefixed SSE message endpoint when MCP_SSE_MESSAGE_PATH is set', async () => {
+    vi.stubEnv('MCP_SSE_MESSAGE_PATH', '/mcp/messages');
+    const guarded = await startGuarded();
+    const controller = new AbortController();
+    try {
+      const res = await fetch(`${guarded.base}/sse`, {
+        signal: controller.signal,
+        headers: { Accept: 'text/event-stream' },
+      });
+      expect(res.status).toBe(200);
+      const reader = res.body?.getReader();
+      expect(reader).toBeTruthy();
+      if (reader) {
+        const { value } = await reader.read();
+        expect(new TextDecoder().decode(value)).toContain('/mcp/messages?sessionId=');
+        await reader.cancel().catch(() => {});
+      }
+    } finally {
+      controller.abort();
+      await guarded.close();
+    }
   });
 
   it('serves static files under /artifacts', async () => {
@@ -154,7 +251,6 @@ describe('StudioHttpServer', () => {
       service: 'frontier-studio-mcp',
       mode: 'hybrid-studio-and-mcp',
       version: '0.1.0',
-      studioRoot: root,
       endpoints: {
         studio_ui: '/studio',
         landing_ui: '/landing',
