@@ -67,6 +67,22 @@ Fix in the Cloudflare dashboard (requires operator access):
 - add `mcp.toolzhub.cc` → `http://127.0.0.1:8090` (then set
   `MCP_SSE_MESSAGE_PATH=/messages`).
 
+## Public IP access (no SSH needed)
+
+`/etc/nginx/sites-available/mcp-ip.conf` (enabled) serves the IP literal on
+port 80:
+
+- `http://104.105.201.108/mcp/studio` — studio console (prompts for token)
+- `http://104.105.201.108/mcp/health` — health (open)
+- `http://104.105.201.108/mcp/api/...`, `/mcp/sse`, `/mcp/messages`,
+  `/mcp/artifacts/...` — require `Authorization: Bearer <MCP_HTTP_TOKEN>`
+- `/mcp/bridge/*` is denied from the public internet (local write path)
+
+Token: `ssh ops-vps "grep MCP_HTTP_TOKEN /srv/toolzhub/mcp/.env"`.
+Caveat: plain HTTP, so the token travels unencrypted; acceptable while
+`STUDIO_LIVE=0` and no provider keys are on the box. Move to the
+Cloudflare HTTPS hostname for production use.
+
 ## Verified locally on the box
 
 `/health` 200 · `/api/films` unauth 401 · auth 200 · SSE endpoint event
