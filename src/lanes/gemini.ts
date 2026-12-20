@@ -275,3 +275,19 @@ export class GeminiLane implements ImageLane {
     return raw;
   }
 }
+
+/**
+ * Opt-in image lane selection. Default is unchanged: the Gemini lane.
+ * Set IMAGE_LANE=generate (+ GENERATE_API_URL/GENERATE_API_KEY) to route
+ * through the Cloud Run AdLab Generate API ("ADC app").
+ */
+export async function createImageLane(
+  cfg: StudioConfig,
+  env: Record<string, string | undefined> = process.env,
+): Promise<ImageLane> {
+  if (env.IMAGE_LANE === 'generate') {
+    const { GenerateLane } = await import('./generate.js');
+    return GenerateLane.fromEnv(env);
+  }
+  return GeminiLane.fromConfigOrAdc(cfg);
+}

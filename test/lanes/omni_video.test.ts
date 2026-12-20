@@ -110,3 +110,36 @@ describe('OmniVideoLane submit/status/result', () => {
     await expect(lane.submit(req({ aspectRatio: '21:9' }))).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('OmniVideoLane result with reference-video conditioning (regression)', () => {
+  it('returns the MODEL OUTPUT video, not the reference video sent as input', async () => {
+    const REF_B64 = Buffer.from('reference-previz-input-bytes').toString('base64');
+    const OUT_B64 = Buffer.from('model-output-video-bytes').toString('base64');
+    const fetchFn: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.includes('/interactions/int_ref')) {
+        return {
+          ok: true, status: 200,
+          text: async () => JSON.stringify({
+            id: 'int_ref', status: 'completed', object: 'interaction',
+            usage: { output_tokens_by_modality: [{ modality: 'video', tokens: 20000 }] },
+            steps: [
+              { type: 'user_input', content: [{ type: 'image', mime_type: 'image/png', data: 'aW1n' }] },
+              { type: 'user_input', content: [{ type: 'video', mime_type: 'video/mp4', data: REF_B64 }] },
+              { type: 'user_input', content: [{ type: 'text' }] },
+              { type: 'thought', content: [] },
+              { type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: OUT_B64 }] },
+            ],
+          }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+    const art = await lane.result({ jobId: 'int_ref' });
+    expect(art.data.toString()).toBe('model-output-video-bytes');
+  });
+});

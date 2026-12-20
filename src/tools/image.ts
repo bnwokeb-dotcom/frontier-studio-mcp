@@ -27,7 +27,7 @@ import {
   formatBiologicalMarkersClause,
   readBiologicalMarkers,
 } from '../store/asset.js';
-import { GeminiLane } from '../lanes/gemini.js';
+import { GeminiLane, createImageLane } from '../lanes/gemini.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { assetTurnaroundPrompt, keyframePrompt } from './prompts.js';
 import { guard, out } from './registry.js';
@@ -170,7 +170,7 @@ export function registerImageTools(server: McpServer, studioRoot: string): void 
 
     // 4. STUDIO_LIVE gate + lane (lazily, per call) — the gate fires before the
     // lane exists, so STUDIO_LIVE=0 can never reach a billed call
-    const lane = await GeminiLane.fromConfigOrAdc(liveLaneConfig(studioRoot));
+    const lane = await createImageLane(liveLaneConfig(studioRoot));
     const req = {
       prompt: a.prompt,
       refImages,

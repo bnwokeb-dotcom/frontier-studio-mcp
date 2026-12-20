@@ -183,9 +183,18 @@ export class OmniVideoLane implements VideoLane {
     if (body.status !== 'completed') {
       throw errValidation('Omni interaction still running', 'poll job_status until completed');
     }
+    // Only the model's own output is the artifact. With reference-video
+    // conditioning the interaction also carries user_input steps containing
+    // the previz mp4 — picking the first video part returned OUR reference
+    // bytes instead of the render (found live on shot02, cost $0.278).
     const videoPart = (body.steps ?? [])
+      .filter((s) => s.type === 'model_output')
       .flatMap((s) => s.content ?? [])
-      .find((c) => c.type === 'video');
+      .find((c) => c.type === 'video')
+      ?? (body.steps ?? [])
+        .flatMap((s) => s.content ?? [])
+        .filter((c) => c.type === 'video')
+        .at(-1);
     if (!videoPart) throw errLaneDown('Omni completed with zero video outputs', 're-run shot render');
 
     let data: Buffer;
