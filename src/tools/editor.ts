@@ -1,6 +1,6 @@
 // src/tools/editor.ts — The Cutting Room: FFmpeg rough-cut assembly, multi-track FCPXML 1.10 / OTIO export, color grading, and dialogue lip-sync.
 import { z } from 'zod';
-import { readdir, writeFile, appendFile, mkdir, stat, rename, rm } from 'node:fs/promises';
+import { readdir, readFile, writeFile, appendFile, mkdir, stat, rename, rm } from 'node:fs/promises';
 import { join, resolve, dirname, basename } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ import { shotShow, type ShotRecord } from '../store/shot.js';
 import { readJobs, type VideoJobEntry } from '../store/jobs.js';
 import { resolveShotTakes, selectedTake } from '../store/takes.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
+import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
 import { uploadToR2 } from '../storage/r2.js';
 import { errAuth, errNotFound, errValidation } from '../errors.js';
 import { guard, out } from './registry.js';
@@ -1227,6 +1228,213 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           eyeline_note: eyelineNote,
           directorial_directive: directorialDirective,
           chain_parent_id: recommendedTransition === 'continuous' ? shotA.id : null,
+        });
+      }),
+  );
+
+  // Shot-contract linter: the deterministic gate before any paid generation.
+  server.tool(
+    'qc_lint_shot',
+    'Lints a shot contract before generation: rejects conflicting camera moves, speaking shots without character refs, unverified voice locks, stuffed anatomy negatives and incomplete lighting contracts. Returns errors[], warnings[] and a normalized contract to patch and re-submit.',
+    {
+      film_id: z.string().optional(),
+      shot_id: z.string().optional(),
+      contract: z.record(z.unknown()).optional().describe('Raw contract when no shot_id is given: { action, camera, refs[], dialogue[], voice_locks, exclusions[], negative_prompt, lighting_contract }'),
+      exclusions: z.array(z.string()).optional(),
+      negative_prompt: z.string().optional(),
+      lighting_contract: z
+        .object({
+          key_direction: z.string().optional(),
+          color_temp_k: z.number().optional(),
+          shadow_hardness: z.string().optional(),
+          exposure_lock: z.boolean().optional(),
+          forbidden_shifts: z.array(z.string()).optional(),
+        })
+        .passthrough()
+        .optional(),
+      supports_exclusions: z.boolean().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        let input: ShotContractInput;
+        if (a.shot_id) {
+          const filmId = a.film_id ?? (await getActiveFilm(paths));
+          if (!filmId) throw errNotFound('no active film set', 'pass film_id or set one with film_set_active');
+          const shot = await shotShow(paths, filmId, a.shot_id);
+
+          // Enrolled voice profile = the lock source for a character today.
+          const voiceLocks: Record<string, string> = {};
+          for (const ref of shot.refs) {
+            if (ref.role !== 'character') continue;
+            try {
+              const profile = JSON.parse(
+                await readFile(join(paths.assetDir(filmId, 'characters', ref.assetId), 'voice_profile.json'), 'utf8'),
+              ) as { voice_lock_id?: string; persona?: string; voiceId?: string };
+              const lock = profile.voice_lock_id ?? profile.persona ?? profile.voiceId;
+              if (lock) voiceLocks[ref.assetId] = lock;
+            } catch {
+              // no enrolled profile -> the lock stays unverified
+            }
+          }
+          const charIds = shot.refs.filter((r) => r.role === 'character').map((r) => r.assetId);
+          input = {
+            shot_id: shot.id,
+            action: shot.action,
+            camera: {
+              ...(shot.camera.move ? { move: shot.camera.move } : {}),
+              ...(shot.camera.lens ? { lens: shot.camera.lens } : {}),
+              ...(shot.camera.framing ? { framing: shot.camera.framing } : {}),
+              ...(shot.camera.screenDirection ? { screen_direction: shot.camera.screenDirection } : {}),
+            },
+            refs: shot.refs.map((r) => ({ asset_id: r.assetId, role: r.role })),
+            dialogue: (shot.audioBlock?.dialogue ?? []).map((d, i) => {
+              const characterId = d.voiceRef && charIds.includes(d.voiceRef) ? d.voiceRef : charIds[Math.min(i, charIds.length - 1)];
+              return {
+                ...(characterId ? { character_id: characterId } : {}),
+                line: d.line,
+                ...(characterId && voiceLocks[characterId] ? { voice_lock_id: voiceLocks[characterId] } : {}),
+              };
+            }),
+            voice_locks: voiceLocks,
+            ...(a.exclusions ? { exclusions: a.exclusions } : {}),
+            ...(a.negative_prompt ? { negative_prompt: a.negative_prompt } : {}),
+            ...(a.lighting_contract ? { lighting_contract: a.lighting_contract } : {}),
+            ...(a.supports_exclusions !== undefined ? { supports_exclusions: a.supports_exclusions } : {}),
+          };
+        } else if (a.contract) {
+          input = {
+            ...(a.contract as unknown as ShotContractInput),
+            ...(a.exclusions ? { exclusions: a.exclusions } : {}),
+            ...(a.negative_prompt ? { negative_prompt: a.negative_prompt } : {}),
+            ...(a.lighting_contract ? { lighting_contract: a.lighting_contract } : {}),
+            ...(a.supports_exclusions !== undefined ? { supports_exclusions: a.supports_exclusions } : {}),
+          };
+        } else {
+          throw errValidation(
+            'shot_id or contract is required',
+            'pass shot_id to lint a stored shot, or contract for a raw contract object',
+          );
+        }
+
+        const result = lintShotContract(input);
+        return out({
+          shot_id: input.shot_id ?? null,
+          ok: result.ok,
+          errors: result.errors,
+          warnings: result.warnings,
+          normalized_contract: result.normalized_contract,
+        });
+      }),
+  );
+
+  // The manifest Sim MCP grades against: every locked id that exists, and an
+  // explicit capability map so absent subsystems are never mistaken for empty data.
+  server.tool(
+    'project_get_manifest',
+    'Exports the project manifest as JSON for external evaluation: film meta, assets, shots with resolved takes, clips, audio stems and capability flags for the lock subsystems.',
+    { film_id: z.string().optional() },
+    async (a) =>
+      guard(async () => {
+        await initStudio(paths);
+        const filmId = a.film_id ?? (await getActiveFilm(paths));
+        if (!filmId) throw errNotFound('no active film set', 'create one with film_create or pass film_id explicitly');
+        const meta = await filmMetaOrThrow(paths, filmId);
+        const jobs = await readJobs(paths, filmId).catch(() => []);
+
+        const shotFiles = (await readdir(paths.shotsDir(filmId)).catch(() => [])).filter((f) => f.endsWith('.json')).sort();
+        const shots: Array<Record<string, unknown>> = [];
+        const clips: Array<Record<string, unknown>> = [];
+        for (const f of shotFiles) {
+          const shot = await shotShow(paths, filmId, f.replace(/\.json$/, ''));
+          const resolved = resolveShotTakes(shot, jobs);
+          const selected = selectedTake(resolved);
+          shots.push({
+            shot_id: shot.id,
+            sequence: shot.sequence,
+            status: shot.status,
+            action: shot.action,
+            duration_s: shot.durationS,
+            refs: shot.refs.map((r) => ({ asset_id: r.assetId, role: r.role })),
+            takes: resolved.map((t) => ({
+              job_id: t.jobId,
+              verdict: t.verdict,
+              qc_score: t.qcScore ?? null,
+              qc_method: t.qcMethod ?? null,
+            })),
+            selected_take: selected?.jobId ?? null,
+          });
+          if (selected) {
+            clips.push({
+              shot_id: shot.id,
+              job_id: selected.jobId,
+              verdict: selected.verdict,
+              qc_score: selected.qcScore ?? null,
+              qc_method: selected.qcMethod ?? null,
+              uri: toFileUrl(join(paths.rendersDir(filmId), selected.jobId)),
+            });
+          }
+        }
+
+        const assets: Array<Record<string, unknown>> = [];
+        for (const [dirName, kind] of [
+          ['characters', 'character'],
+          ['locations', 'location'],
+          ['props', 'prop'],
+          ['styles', 'style'],
+        ] as const) {
+          const names = await readdir(join(paths.assetsDir(filmId), dirName)).catch(() => [] as string[]);
+          for (const assetId of names.sort()) {
+            const dir = paths.assetDir(filmId, dirName, assetId);
+            if (!(await isNonEmptyFile(join(dir, 'descriptor.md')))) continue;
+            assets.push({
+              asset_id: assetId,
+              kind,
+              has_sheet: await isNonEmptyFile(join(dir, 'sheet.png')),
+              has_plate: await isNonEmptyFile(join(dir, 'plate.png')),
+              has_voice_sample: await isNonEmptyFile(join(dir, 'voice_sample.wav')),
+              has_voice_profile: await isNonEmptyFile(join(dir, 'voice_profile.json')),
+            });
+          }
+        }
+
+        const audioStems = (await readdir(paths.audioDir(filmId)).catch(() => [] as string[]))
+          .filter((f) => f.endsWith('.wav'))
+          .sort()
+          .map((f) => ({ name: f, uri: toFileUrl(paths.audioPath(filmId, f)) }));
+        const timelines = (await readdir(join(paths.filmDir(filmId), 'timelines')).catch(() => [] as string[])).sort();
+        const roughCut = await probeMedia(join(paths.rendersDir(filmId), 'rough_cut.mp4'));
+
+        return out({
+          schema_version: 1,
+          project_id: filmId,
+          film: {
+            title: meta.title,
+            logline: meta.logline,
+            budget_usd: meta.budgetUsd ?? null,
+            spent_usd: meta.spentUsd ?? 0,
+            sequences: meta.sequences,
+            created_at: meta.createdAt,
+          },
+          // false = the subsystem does not exist yet; it is not an empty list.
+          capabilities: {
+            voice_lock: false,
+            lighting_contract: false,
+            keyframe_gate: false,
+            stem_package: false,
+            idempotency: false,
+            exclusions_allowlist: true,
+            qc_lint: true,
+            structured_takes: true,
+          },
+          voice_lock_ids: [],
+          lighting_contracts: [],
+          keyframes: [],
+          clips,
+          audio_stems: audioStems,
+          timelines,
+          rough_cut: roughCut.exists ? { uri: toFileUrl(join(paths.rendersDir(filmId), 'rough_cut.mp4')), duration_s: roughCut.durationS } : null,
+          assets,
+          shots,
         });
       }),
   );

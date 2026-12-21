@@ -40,7 +40,7 @@ const isError = (res: unknown) => (res as { isError?: boolean }).isError === tru
 const codeOf = (e: unknown) => (e as { code?: number }).code;
 
 describe('MCP registry tools', () => {
-  it('exposes all 61 production tools across all studio lanes', async () => {
+  it('exposes all 63 production tools across all studio lanes', async () => {
     const res = await client.listTools();
     expect(res.tools.map((t) => t.name).sort()).toEqual([
       'acoustic_match', 'asset_image', 'asset_list', 'asset_register', 'bridge_job_result',
@@ -50,7 +50,7 @@ describe('MCP registry tools', () => {
       'film_caption', 'film_create', 'film_export_xml',
       'film_grade', 'film_publish', 'film_set_active', 'film_show', 'flow_prompt_plate',
       'flow_prompt_sheet', 'flow_prompt_video', 'image_generate', 'job_download', 'job_status', 'keyframe_build',
-      'music_bridge_dispatch', 'previz_fetch', 'previz_submit', 'qc_vision_audit', 'render_shot', 'repair_shot',
+      'music_bridge_dispatch', 'previz_fetch', 'previz_submit', 'project_get_manifest', 'qc_lint_shot', 'qc_vision_audit', 'render_shot', 'repair_shot',
       'score_arrange_dynamic', 'sequence_lock_geo', 'sequence_state_plan',
       'sequence_take_record', 'sfx_fetch_api', 'sfx_search', 'sfx_spot_video',
       'shot_continuity_plan', 'shot_create', 'shot_lipsync', 'shot_list',
