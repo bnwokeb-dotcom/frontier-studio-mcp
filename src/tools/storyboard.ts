@@ -90,7 +90,7 @@ export function registerStoryboardTools(server: McpServer, studioRoot: string): 
       film_id: z.string().optional(),
       sequence: z.string(),
       dramatic_question: z.string(),
-      beats: z.record(z.string()).optional(),
+      beats: z.record(z.string(), z.string()).optional(),
     },
     async (a) =>
       guard(async () => {

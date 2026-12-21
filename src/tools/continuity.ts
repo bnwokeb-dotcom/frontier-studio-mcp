@@ -159,7 +159,7 @@ export function registerContinuityTools(server: McpServer, studioRoot: string): 
       sequence_id: z.string(),
       clip_id: z.string(),
       verdict: z.enum(['accept', 'accept_with_deviation', 'repair', 'reject']),
-      observed_end_state: z.record(z.unknown()).optional(),
+      observed_end_state: z.record(z.string(), z.unknown()).optional(),
       next_clip_id: z.string().optional(),
       notes: z.string().optional(),
     },

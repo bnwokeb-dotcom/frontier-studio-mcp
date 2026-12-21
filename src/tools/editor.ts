@@ -1202,7 +1202,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
     {
       film_id: z.string().optional(),
       shot_id: z.string().optional(),
-      contract: z.record(z.unknown()).optional().describe('Raw contract when no shot_id is given: { action, camera, refs[], dialogue[], voice_locks, exclusions[], negative_prompt, lighting_contract }'),
+      contract: z.record(z.string(), z.unknown()).optional().describe('Raw contract when no shot_id is given: { action, camera, refs[], dialogue[], voice_locks, exclusions[], negative_prompt, lighting_contract }'),
       exclusions: z.array(z.string()).optional(),
       negative_prompt: z.string().optional(),
       lighting_contract: z

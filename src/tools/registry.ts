@@ -482,7 +482,7 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
   server.tool('shot_update', 'Patch a shot; patch keys are snake_case: action, status, sequence, geo_block, refs, camera, cinematics, audio_block, duration_s (id is immutable; unknown keys are refused).', {
     film_id: z.string().optional(),
     shot_id: z.string(),
-    patch: z.record(z.unknown()),
+    patch: z.record(z.string(), z.unknown()),
   }, async (a) => guard(async () => {
     const filmId = await filmIdOf(a.film_id);
     const current = await shotShow(paths, filmId, a.shot_id); // NOT_FOUND surfaces before any merge
