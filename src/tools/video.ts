@@ -51,6 +51,7 @@ import { initStudio, getActiveFilm } from '../store/studio.js';
 import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow } from '../store/shot.js';
 import { resolveShotTakes, selectedTake, takeVerdictFor, upsertTake } from '../store/takes.js';
+import { withIdempotency } from '../store/idempotency.js';
 import type { ShotRecord, ShotRef } from '../store/shot.js';
 import { sequenceGeo } from '../store/sequence.js';
 import { findAssetKindDir } from '../store/asset.js';
@@ -679,6 +680,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     reference_video_path: z.string().optional(),
     reference_images: z.boolean().optional(),
     chain_to_shot_id: z.string().optional(),
+    idempotency_key: z.string().optional(),
   }, async (a) => guard(async () => {
     // 1. args
     if (!a.shot_id.trim()) {
@@ -756,32 +758,37 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       referenceImages = await loadReferenceImages(paths, filmId, shot.refs);
     }
 
-    // 4–8. the shared ladder (ONE copy — repair_shot reuses it verbatim)
-    const sub = await submitShotRender({
-      studioRoot,
-      paths,
-      filmId,
-      shot,
-      quality: a.quality ?? ('standard' as const),
-      tool: 'render_shot',
-      ...(firstFrame ? { firstFrame } : {}),
-      ...(lastFrame ? { lastFrame } : {}),
-      ...(referenceVideos ? { referenceVideos } : {}),
-      ...(referenceImages ? { referenceImages } : {}),
-      ...(a.lane ? { laneName: a.lane } : {}),
-      ...(a.strict_staging ? { strictStaging: true } : {}),
-      chainFromShotId: a.chain_from_shot_id,
-      aspectRatio: a.aspect_ratio,
+    // 4–8. the shared ladder (ONE copy — repair_shot reuses it verbatim).
+    // The submit is the paid unit: one idempotency key, one submission. A
+    // retried call replays the recorded handle instead of spending again.
+    const { result: wire, replayed } = await withIdempotency(studioRoot, 'render_shot', a.idempotency_key, async () => {
+      const sub = await submitShotRender({
+        studioRoot,
+        paths,
+        filmId,
+        shot,
+        quality: a.quality ?? ('standard' as const),
+        tool: 'render_shot',
+        ...(firstFrame ? { firstFrame } : {}),
+        ...(lastFrame ? { lastFrame } : {}),
+        ...(referenceVideos ? { referenceVideos } : {}),
+        ...(referenceImages ? { referenceImages } : {}),
+        ...(a.lane ? { laneName: a.lane } : {}),
+        ...(a.strict_staging ? { strictStaging: true } : {}),
+        chainFromShotId: a.chain_from_shot_id,
+        aspectRatio: a.aspect_ratio,
+      });
+      return {
+        job_id: sub.jobId,
+        status: 'pending' as const, // 202 → pending, per the submit contract
+        estimated_cost_usd: sub.estimateUsd,
+        duration_s: sub.durationS,
+        real_length_s: H3_REAL_LENGTHS[sub.durationS], // whole 24fps blocks run long
+      };
     });
 
     // 9. snake_case wire output
-    return out({
-      job_id: sub.jobId,
-      status: 'pending', // 202 → pending, per the submit contract
-      estimated_cost_usd: sub.estimateUsd,
-      duration_s: sub.durationS,
-      real_length_s: H3_REAL_LENGTHS[sub.durationS], // whole 24fps blocks run long
-    });
+    return out({ ...wire, ...(replayed ? { replayed: true } : {}) });
   }));
 
   // Lifecycle poll: lane.status → jobs.json entry updated in place. A dead

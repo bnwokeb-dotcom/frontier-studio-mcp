@@ -43,7 +43,8 @@ const VALIDATION_CLASS = new Set(['VALIDATION', 'NOT_FOUND']);
 
 export function toMcpError(e: unknown): unknown {
   if (e instanceof StudioError) {
-    return new McpError(VALIDATION_CLASS.has(e.code) ? -32602 : -32000, e.message);
+    // Human message first, then the structured payload Sim MCP grades.
+    return new McpError(VALIDATION_CLASS.has(e.code) ? -32602 : -32000, e.toWireText());
   }
   return e;
 }

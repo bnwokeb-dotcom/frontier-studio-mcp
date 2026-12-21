@@ -1055,7 +1055,30 @@ describe('job_download', () => {
     expect(jobs[0].qc_score).toBeNull();
   });
 
-  it('with GEMINI_API_KEY: VLM verdict drives qc_method=signal+vlm, take verdict kept, and a ledgered VLM spend line', async () => {
+  it('render_shot with an idempotency_key submits once and replays the handle on retry', async () => {
+    await seedShot({ durationS: 6 });
+    const first = await rpc('render_shot', { shot_id: 's1', idempotency_key: 'sim-retry-1' });
+    expect(isError(first)).toBe(false);
+    const postsAfterFirst = calls.filter((c) => c.method === 'POST' && c.url === VIDEOS_URL).length;
+
+    const second = await rpc('render_shot', { shot_id: 's1', idempotency_key: 'sim-retry-1' });
+    expect(isError(second)).toBe(false);
+    const o1 = recordOf(first);
+    const o2 = recordOf(second);
+    expect(o2.job_id).toBe(o1.job_id);
+    expect(o2.replayed).toBe(true);
+    // No second paid submission.
+    expect(calls.filter((c) => c.method === 'POST' && c.url === VIDEOS_URL).length).toBe(postsAfterFirst);
+  });
+
+  it('render_shot without a key always submits (idempotency is opt-in)', async () => {
+    await seedShot({ durationS: 6 });
+    await rpc('render_shot', { shot_id: 's1' });
+    await rpc('render_shot', { shot_id: 's1' });
+    expect(calls.filter((c) => c.method === 'POST' && c.url === VIDEOS_URL).length).toBe(2);
+  });
+
+  it('job_download > with GEMINI_API_KEY: VLM verdict drives qc_method=signal+vlm, take verdict kept, and a ledgered VLM spend line', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-vlm-key');
     await seedShot({ durationS: 6 });
     expect(isError(await rpc('render_shot', { shot_id: 's1' }))).toBe(false);
