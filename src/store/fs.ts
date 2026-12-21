@@ -57,3 +57,13 @@ export function canonicalJson(value: unknown): string {
   }
   return JSON.stringify(value);
 }
+
+// Per-key serialization of read-modify-write store operations (voice bible,
+// lighting bible): same key waits, different keys run in parallel.
+const keyChains = new Map<string, Promise<unknown>>();
+export function withKeyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = keyChains.get(key) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  keyChains.set(key, run.catch(() => undefined));
+  return run;
+}

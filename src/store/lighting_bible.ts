@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { canonicalJson, readJson, writeJsonAtomic } from './fs.js';
+import { canonicalJson, readJson, withKeyLock, writeJsonAtomic } from './fs.js';
 import { errValidation, StudioError } from '../errors.js';
 import type { StudioPaths } from './paths.js';
 import { assertId } from './film.js';
@@ -116,33 +116,35 @@ export async function writeLightingBible(
   if (errors.length > 0) throw errValidation(errors.join('; '), 'fill the lighting contract fields');
 
   const hash = lightingHash(input.contract);
-  const bible = (await readLightingBible(paths, filmId, sceneId)) ?? {
-    film_id: filmId,
-    scene_id: sceneId,
-    active_hash: null,
-    versions: [],
-    character_refs: [],
-    wardrobe_refs: [],
-    updated_at: new Date().toISOString(),
-  };
-  const existing = bible.versions.find((v) => v.lighting_hash === hash);
-  if (!existing) {
-    bible.versions.push({ lighting_hash: hash, contract: input.contract, created_at: new Date().toISOString() });
-  }
-  bible.active_hash = hash;
-  bible.character_refs = input.characterRefs ?? bible.character_refs;
-  bible.wardrobe_refs = input.wardrobeRefs ?? bible.wardrobe_refs;
-  if (input.lensSpec !== undefined) bible.lens_spec = input.lensSpec;
-  bible.updated_at = new Date().toISOString();
+  return withKeyLock(`${filmId}:${sceneId}`, async () => {
+    const bible = (await readLightingBible(paths, filmId, sceneId)) ?? {
+      film_id: filmId,
+      scene_id: sceneId,
+      active_hash: null,
+      versions: [],
+      character_refs: [],
+      wardrobe_refs: [],
+      updated_at: new Date().toISOString(),
+    };
+    const existing = bible.versions.find((v) => v.lighting_hash === hash);
+    if (!existing) {
+      bible.versions.push({ lighting_hash: hash, contract: input.contract, created_at: new Date().toISOString() });
+    }
+    bible.active_hash = hash;
+    bible.character_refs = input.characterRefs ?? bible.character_refs;
+    bible.wardrobe_refs = input.wardrobeRefs ?? bible.wardrobe_refs;
+    if (input.lensSpec !== undefined) bible.lens_spec = input.lensSpec;
+    bible.updated_at = new Date().toISOString();
 
-  const path = lightingBiblePath(paths, filmId, sceneId);
-  await writeJsonAtomic(path, bible);
-  return {
-    bible,
-    lighting_hash: hash,
-    metadata_uri: pathToFileURL(path).href,
-    reused: Boolean(existing),
-  };
+    const path = lightingBiblePath(paths, filmId, sceneId);
+    await writeJsonAtomic(path, bible);
+    return {
+      bible,
+      lighting_hash: hash,
+      metadata_uri: pathToFileURL(path).href,
+      reused: Boolean(existing),
+    };
+  });
 }
 
 /** The active contract of a scene, if declared. */

@@ -112,6 +112,17 @@ describe('lighting contract store', () => {
     expect(locked.shifts).toEqual(['exposure_shift']);
   });
 
+  it('serializes concurrent declarations: no version is lost', async () => {
+    const paths = studioPaths(root);
+    const contracts = [3200, 4000, 4800, 5600, 6400].map((k) => ({ ...contract, color_temp_k: k }));
+    await Promise.all(
+      contracts.map((c) => writeLightingBible(paths, 'film_l', { sceneId: 'seq02', contract: c })),
+    );
+    const bible = await readLightingBible(paths, 'film_l', 'seq02');
+    expect(bible?.versions).toHaveLength(contracts.length);
+    expect(bible?.versions.map((v) => v.contract.color_temp_k).sort((a, b) => a - b)).toEqual([3200, 4000, 4800, 5600, 6400]);
+  });
+
   it('refuses an unsafe scene id and a tampered bible', async () => {
     const paths = studioPaths(root);
     await expect(

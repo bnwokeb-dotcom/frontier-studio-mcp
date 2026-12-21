@@ -11,7 +11,7 @@ import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { canonicalJson, readJson, writeJsonAtomic } from './fs.js';
+import { canonicalJson, readJson, withKeyLock, writeJsonAtomic } from './fs.js';
 import { errNotFound, errValidation, StudioError } from '../errors.js';
 import type { StudioPaths } from './paths.js';
 import { probeMedia } from '../qa/critic.js';
@@ -56,15 +56,6 @@ export interface VoiceBible {
   updated_at: string;
 }
 
-// Per-character serialization of the read-modify-write in enrollVoice: two
-// concurrent enrollments must not compute the same version and overwrite.
-const enrollChains = new Map<string, Promise<unknown>>();
-function withCharacterLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const prev = enrollChains.get(key) ?? Promise.resolve();
-  const run = prev.then(fn, fn);
-  enrollChains.set(key, run.catch(() => undefined));
-  return run;
-}
 
 export function voiceBiblePath(paths: StudioPaths, filmId: string, characterId: string): string {
   return join(paths.assetDir(filmId, 'characters', characterId), 'voice_bible.json');
@@ -232,7 +223,7 @@ export async function enrollVoice(
     warnings.push(`reference_duration_outside_10_30s: ${probe.durationS.toFixed(1)}s`);
   }
 
-  return withCharacterLock(`${filmId}:${input.characterId}`, async () => {
+  return withKeyLock(`${filmId}:${input.characterId}`, async () => {
     const charDir = paths.assetDir(filmId, 'characters', input.characterId);
     await mkdir(charDir, { recursive: true });
     const bible = (await readVoiceBible(paths, filmId, input.characterId)) ?? {
