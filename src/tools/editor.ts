@@ -25,6 +25,7 @@ import {
 } from '../store/lighting_bible.js';
 import { approveKeyframe } from '../store/keyframes.js';
 import { assertAssetExists, findAssetKindDir } from '../store/asset.js';
+import { listAudioFiles, resolveShotAudioStems } from '../store/stems.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
 import { uploadToR2 } from '../storage/r2.js';
@@ -195,55 +196,6 @@ export async function resolveShotVideoPath(
     if (j.artifact_path && (await isNonEmptyFile(j.artifact_path))) return j.artifact_path;
   }
   return undefined;
-}
-
-interface ShotAudioStems {
-  dialoguePaths: string[];
-  sfxPath?: string;
-}
-
-function resolveShotAudioStems(
-  paths: StudioPaths,
-  filmId: string,
-  shotId: string,
-  audioFiles: string[],
-): ShotAudioStems {
-  const lineEscaped = shotId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const lineRe = new RegExp(`^${lineEscaped}_line_(\\d+)(_diegetic)?\\.wav$`);
-  const lineMap = new Map<number, { diegetic?: string; raw?: string }>();
-
-  for (const f of audioFiles) {
-    const m = f.match(lineRe);
-    if (!m) continue;
-    const idx = Number(m[1]);
-    const entry = lineMap.get(idx) ?? {};
-    if (m[2]) entry.diegetic = paths.audioPath(filmId, f);
-    else entry.raw = paths.audioPath(filmId, f);
-    lineMap.set(idx, entry);
-  }
-
-  const dialoguePaths: string[] = [];
-  for (const idx of [...lineMap.keys()].sort((a, b) => a - b)) {
-    const entry = lineMap.get(idx)!;
-    if (entry.diegetic) dialoguePaths.push(entry.diegetic);
-    else if (entry.raw) dialoguePaths.push(entry.raw);
-  }
-
-  if (dialoguePaths.length === 0 && audioFiles.includes(`${shotId}.wav`)) {
-    dialoguePaths.push(paths.audioPath(filmId, `${shotId}.wav`));
-  }
-
-  const sfxName = `${shotId}_soundscape.wav`;
-  const sfxPath = audioFiles.includes(sfxName) ? paths.audioPath(filmId, sfxName) : undefined;
-  return { dialoguePaths, sfxPath };
-}
-
-async function listAudioFiles(paths: StudioPaths, filmId: string): Promise<string[]> {
-  try {
-    return (await readdir(paths.audioDir(filmId))).sort();
-  } catch {
-    return [];
-  }
 }
 
 async function loadFilmShots(

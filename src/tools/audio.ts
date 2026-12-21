@@ -37,6 +37,7 @@ import { enrollVoice, lockForSynthesis, readVoiceBible, verifyVoiceAsset } from 
 import { registerArtifact } from '../store/artifacts.js';
 import { assertAssetExists } from '../store/asset.js';
 import { assertId } from '../store/film.js';
+import { listAudioFiles, resolveShotAudioStems } from '../store/stems.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1252,6 +1253,88 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
             lane: lane.kind,
             ...(emotion ? { delivery_emotion: emotion } : {}),
           });
+        });
+      }),
+  );
+
+  server.tool(
+    'audio_package_scene_stems',
+    'Bundles a scene audio package with exact timeline offsets (ms): per-shot dialogue stems, soundscapes, and the score master, plus duck windows for music under dialogue. EDL-style table for downstream crossfade/assembly. Zero spend.',
+    {
+      film_id: z.string().optional(),
+      sequence: z.string(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const files = (await readdir(paths.shotsDir(filmId)).catch(() => [] as string[]))
+          .filter((f) => f.endsWith('.json'))
+          .sort();
+        const shots = [];
+        for (const f of files) {
+          const s = await shotShow(paths, filmId, f.replace(/\.json$/, ''));
+          if (s.sequence === a.sequence) shots.push(s);
+        }
+        if (shots.length === 0) {
+          throw errNotFound(`no shots in sequence "${a.sequence}"`, 'create them with shot_create');
+        }
+
+        const audioFiles = await listAudioFiles(paths, filmId);
+        const entries: Array<{ role: string; shot_id?: string; path: string; offset_ms: number; duration_ms: number }> = [];
+        let cursorMs = 0;
+        for (const shot of shots) {
+          const stems = resolveShotAudioStems(paths, filmId, shot.id, audioFiles);
+          for (const p of stems.dialoguePaths) {
+            const pr = await probeMedia(p);
+            if (pr.exists && pr.hasAudio) {
+              entries.push({ role: 'dialogue', shot_id: shot.id, path: p, offset_ms: cursorMs, duration_ms: Math.round(pr.durationS * 1000) });
+            }
+          }
+          if (stems.sfxPath) {
+            const pr = await probeMedia(stems.sfxPath);
+            if (pr.exists && pr.hasAudio) {
+              entries.push({ role: 'ambience', shot_id: shot.id, path: stems.sfxPath, offset_ms: cursorMs, duration_ms: Math.round(pr.durationS * 1000) });
+            }
+          }
+          cursorMs += Math.round(shot.durationS * 1000);
+        }
+
+        if (audioFiles.includes('score_master.wav')) {
+          const scorePath = paths.audioPath(filmId, 'score_master.wav');
+          const pr = await probeMedia(scorePath);
+          if (pr.exists && pr.hasAudio) {
+            entries.push({ role: 'music', path: scorePath, offset_ms: 0, duration_ms: Math.round(pr.durationS * 1000) });
+          }
+        }
+
+        const duckWindows = entries
+          .filter((e) => e.role === 'dialogue')
+          .map((e) => ({ start_ms: e.offset_ms, end_ms: e.offset_ms + e.duration_ms }));
+
+        const packagePath = join(paths.audioDir(filmId), `stem_package_${a.sequence}.json`);
+        await mkdir(paths.audioDir(filmId), { recursive: true });
+        await writeFile(
+          packagePath,
+          JSON.stringify(
+            { film_id: filmId, sequence: a.sequence, total_duration_ms: cursorMs, entries, duck_windows: duckWindows },
+            null,
+            2,
+          ),
+          'utf8',
+        );
+        const registered = await registerArtifact(paths, filmId, packagePath, {
+          kind: 'manifest',
+          metadata: { sequence: a.sequence, roles: [...new Set(entries.map((e) => e.role))] },
+        });
+
+        return out({
+          film_id: filmId,
+          sequence: a.sequence,
+          total_duration_ms: cursorMs,
+          entries,
+          duck_windows: duckWindows,
+          package_path: packagePath,
+          artifact_id: registered.asset_id,
         });
       }),
   );

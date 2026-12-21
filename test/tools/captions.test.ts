@@ -138,6 +138,33 @@ describe('Caption Tools (transcribe / build / verify / caption)', () => {
     expect(res.text).toContain('invalid word');
   });
 
+  it('audio_package_scene_stems lays the scene on one timeline with duck windows', async () => {
+    const paths = studioPaths(root);
+    await rpc('shot_create', {
+      film_id: 'film_cap', id: 'seq01-shot02', sequence: 'seq01', action: 'Answer.', geo_block: 'hearth left',
+      refs: [{ asset_id: 'loc_hearth', role: 'location' }],
+      camera: { lens: '50mm', move: 'static', reason: 'hold' }, duration_s: 2,
+      audio_block: { dialogue: [{ line: 'It answers to me.' }] },
+    });
+    for (const [name, dur] of [['seq01-shot01_line_1.wav', 1.5], ['seq01-shot02_line_1.wav', 1.0], ['seq01-shot01_soundscape.wav', 4.0]] as const) {
+      await execFile('ffmpeg', [
+        '-y', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${dur}`,
+        '-ar', '48000', '-ac', '1', paths.audioPath('film_cap', name),
+      ]);
+    }
+
+    const res = await rpc('audio_package_scene_stems', { film_id: 'film_cap', sequence: 'seq01' });
+    expect(res.isErr, res.text).toBe(false);
+    // shot01 is 4s, shot02 is 2s -> the second line starts at 4000 ms.
+    expect(res.data.total_duration_ms).toBe(6000);
+    const dialogue = res.data.entries.filter((e: { role: string }) => e.role === 'dialogue');
+    expect(dialogue.map((e: { offset_ms: number }) => e.offset_ms)).toEqual([0, 4000]);
+    expect(res.data.entries.some((e: { role: string; offset_ms: number }) => e.role === 'ambience' && e.offset_ms === 0)).toBe(true);
+    expect(res.data.duck_windows[1]).toEqual({ start_ms: 4000, end_ms: 5000 });
+    const pkg = JSON.parse(await readFile(res.data.package_path, 'utf8'));
+    expect(pkg.entries).toHaveLength(res.data.entries.length);
+  });
+
   it('captions_build writes word-timed SRT and kinetic ASS from a transcript', async () => {
     const t = await rpc('dialogue_transcribe', { film_id: 'film_cap', shot_id: 'seq01-shot01' });
     expect(t.isErr, t.text).toBe(false);

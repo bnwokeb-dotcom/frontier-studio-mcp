@@ -40,10 +40,10 @@ const isError = (res: unknown) => (res as { isError?: boolean }).isError === tru
 const codeOf = (e: unknown) => (e as { code?: number }).code;
 
 describe('MCP registry tools', () => {
-  it('exposes all 70 production tools across all studio lanes', async () => {
+  it('exposes all 71 production tools across all studio lanes', async () => {
     const res = await client.listTools();
     expect(res.tools.map((t) => t.name).sort()).toEqual([
-      'acoustic_match', 'asset_image', 'asset_list', 'asset_register', 'bridge_job_result',
+      'acoustic_match', 'asset_image', 'asset_list', 'asset_register', 'audio_package_scene_stems', 'bridge_job_result',
       'bridge_status', 'budget_set', 'captions_build', 'captions_verify', 'character_sheet_build',
       'character_voice_enroll', 'clip_plan_viral', 'clip_render_viral', 'dialogue_import', 'dialogue_render',
       'dialogue_table_read', 'dialogue_transcribe', 'director_desk_stage', 'film_assemble',
