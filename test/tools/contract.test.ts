@@ -2,6 +2,8 @@
 // deterministic contract layer Sim MCP grades against (no model calls).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { execFile as execFileCb } from 'node:child_process';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -9,6 +11,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../../src/server.js';
 import { studioPaths } from '../../src/store/paths.js';
 import { writeJsonAtomic } from '../../src/store/fs.js';
+
+const execFile = promisify(execFileCb);
 
 describe('Contract tools (qc_lint_shot, project_get_manifest)', () => {
   let root: string;
@@ -115,5 +119,62 @@ describe('Contract tools (qc_lint_shot, project_get_manifest)', () => {
     expect(res.data.audio_stems.map((s: { name: string }) => s.name)).toEqual(['seq01-shot01_line_1.wav']);
     expect(res.data.shots[0].selected_take).toBe('job_c1');
     expect(res.data.assets.map((a2: { asset_id: string }) => a2.asset_id)).toEqual(['char_e', 'loc_h']);
+  });
+
+  it('locks a lighting contract and measures drift against a baseline', async () => {
+    const paths = studioPaths(root);
+    const renders = join(paths.filmDir('film_c'), 'renders');
+    await mkdir(renders, { recursive: true });
+    const makeClip = async (dest: string, color: string) => {
+      await execFile('ffmpeg', [
+        '-y', '-f', 'lavfi', '-i', `color=c=${color}:size=160x90:rate=24:duration=0.5`,
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', dest,
+      ]);
+    };
+    const base = join(renders, 'base.mp4');
+    const same = join(renders, 'same.mp4');
+    const dark = join(renders, 'dark.mp4');
+    await makeClip(base, '#808080');
+    await makeClip(same, '#808080');
+    await makeClip(dark, '#101010');
+
+    const lock = await rpc('visual_lock_bible', {
+      film_id: 'film_c',
+      scene_id: 'seq01',
+      lighting_contract: {
+        key_direction: 'camera_left', color_temp_k: 5600, shadow_hardness: 'soft',
+        exposure_lock: true, forbidden_shifts: ['day_for_night', 'exposure_shift', 'mixed_color_temp'],
+      },
+    });
+    expect(lock.isErr, lock.text).toBe(false);
+    expect(lock.data.lighting_hash).toMatch(/^lh_[0-9a-f]{16}$/);
+
+    const manifest = await rpc('project_get_manifest', { film_id: 'film_c' });
+    expect(manifest.data.capabilities.lighting_contract).toBe(true);
+    expect(manifest.data.lighting_contracts).toEqual([
+      expect.objectContaining({ scene_id: 'seq01', lighting_hash: lock.data.lighting_hash, color_temp_k: 5600 }),
+    ]);
+
+    const ok = await rpc('visual_check_lighting', {
+      film_id: 'film_c', scene_id: 'seq01', baseline_video_path: base, candidate_video_path: same,
+    });
+    expect(ok.isErr, ok.text).toBe(false);
+    expect(ok.data.passed).toBe(true);
+    expect(ok.data.shifts).toEqual([]);
+
+    const drift = await rpc('visual_check_lighting', {
+      film_id: 'film_c', scene_id: 'seq01', baseline_video_path: base, candidate_video_path: dark,
+    });
+    expect(drift.data.passed).toBe(false);
+    expect(drift.data.shifts).toContain('day_for_night');
+    expect(drift.data.deltas.luma).toBeLessThan(-40);
+  }, 20_000);
+
+  it('refuses a lighting check before any contract is declared', async () => {
+    const res = await rpc('visual_check_lighting', {
+      film_id: 'film_c', scene_id: 'seq99', baseline_video_path: 'a.mp4', candidate_video_path: 'b.mp4',
+    });
+    expect(res.isErr).toBe(true);
+    expect(res.text).toContain('visual_lock_bible');
   });
 });

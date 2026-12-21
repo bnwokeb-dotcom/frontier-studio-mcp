@@ -47,3 +47,13 @@ export async function appendLine(path: string, line: string): Promise<void> {
   await ensureDir(dirname(path));
   await appendFile(path, line.endsWith('\n') ? line : `${line}\n`, 'utf8');
 }
+
+/** JSON with sorted keys at every level (stable identity for config objects). */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value as Record<string, unknown>).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}

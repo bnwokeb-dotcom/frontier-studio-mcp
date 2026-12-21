@@ -16,6 +16,14 @@ import { readJobs, type VideoJobEntry } from '../store/jobs.js';
 import { resolveShotTakes, selectedTake } from '../store/takes.js';
 import { listArtifacts } from '../store/artifacts.js';
 import { activeVoiceLock, readVoiceBible } from '../store/voice_bible.js';
+import {
+  activeLightingContract,
+  checkLightingDrift,
+  measureFrameStats,
+  readLightingBible,
+  writeLightingBible,
+} from '../store/lighting_bible.js';
+import { assertAssetExists, findAssetKindDir } from '../store/asset.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
 import { uploadToR2 } from '../storage/r2.js';
@@ -1419,6 +1427,22 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           if (bible?.active_lock_id) voiceLockIds.push(bible.active_lock_id);
         }
 
+        const lightingContracts: Array<Record<string, unknown>> = [];
+        const lightingFiles = (await readdir(join(paths.filmDir(filmId), 'lighting')).catch(() => [] as string[]))
+          .filter((f) => f.endsWith('.json'))
+          .sort();
+        for (const f of lightingFiles) {
+          const bible = await readLightingBible(paths, filmId, f.replace(/\.json$/, ''));
+          if (!bible?.active_hash) continue;
+          const active = bible.versions.find((v) => v.lighting_hash === bible.active_hash);
+          lightingContracts.push({
+            scene_id: bible.scene_id,
+            lighting_hash: bible.active_hash,
+            key_direction: active?.contract.key_direction ?? null,
+            color_temp_k: active?.contract.color_temp_k ?? null,
+          });
+        }
+
         return out({
           schema_version: 1,
           project_id: filmId,
@@ -1434,7 +1458,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           capabilities: {
             voice_lock: true,
             voice_synthesis_lock: true,
-            lighting_contract: false,
+            lighting_contract: true,
             keyframe_gate: false,
             stem_package: false,
             idempotency: true,
@@ -1444,7 +1468,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
             artifact_registry: true,
           },
           voice_lock_ids: voiceLockIds,
-          lighting_contracts: [],
+          lighting_contracts: lightingContracts,
           keyframes: [],
           clips,
           artifacts: await listArtifacts(paths, filmId),
@@ -1453,6 +1477,108 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           rough_cut: roughCut.exists ? { uri: toFileUrl(join(paths.rendersDir(filmId), 'rough_cut.mp4')), duration_s: roughCut.durationS } : null,
           assets,
           shots,
+        });
+      }),
+  );
+
+  // Lighting Contract: one declared look per scene, hashed and versioned.
+  server.tool(
+    'visual_lock_bible',
+    'Declares (or re-declares) a scene lighting contract as an immutable version: key direction, color temperature, shadow hardness, exposure lock and forbidden shifts. Returns the stable lighting_hash.',
+    {
+      film_id: z.string().optional(),
+      scene_id: z.string(),
+      lighting_contract: z.object({
+        key_direction: z.string(),
+        color_temp_k: z.number(),
+        shadow_hardness: z.string(),
+        exposure_lock: z.boolean(),
+        forbidden_shifts: z.array(z.string()),
+      }),
+      character_refs: z.array(z.string()).optional(),
+      wardrobe_refs: z.array(z.string()).optional(),
+      lens_spec: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        await initStudio(paths);
+        const filmId = a.film_id ?? (await getActiveFilm(paths));
+        await filmMetaOrThrow(paths, filmId);
+        for (const id of a.character_refs ?? []) {
+          await assertAssetExists(paths, filmId, 'characters', id);
+        }
+        for (const id of a.wardrobe_refs ?? []) {
+          const kind = await findAssetKindDir(paths, filmId, id);
+          if (!kind) {
+            throw errNotFound(`wardrobe asset "${id}" is not registered`, 'register it with asset_register');
+          }
+        }
+        const res = await writeLightingBible(paths, filmId, {
+          sceneId: a.scene_id,
+          contract: a.lighting_contract,
+          characterRefs: a.character_refs,
+          wardrobeRefs: a.wardrobe_refs,
+          lensSpec: a.lens_spec,
+        });
+        return out({
+          film_id: filmId,
+          scene_id: res.bible.scene_id,
+          lighting_hash: res.lighting_hash,
+          versions: res.bible.versions.length,
+          reused: res.reused,
+          metadata_uri: res.metadata_uri,
+        });
+      }),
+  );
+
+  // Measured drift: baseline (approved still/plate) vs candidate (rendered take).
+  server.tool(
+    'visual_check_lighting',
+    'Measures a candidate render against a baseline frame (approved keyframe or plate) with FFmpeg signalstats and names only the lighting shifts the scene contract forbids. Returns passed, shifts[] and the measured deltas.',
+    {
+      film_id: z.string().optional(),
+      scene_id: z.string(),
+      baseline_video_path: z.string(),
+      candidate_video_path: z.string(),
+    },
+    async (a) =>
+      guard(async () => {
+        await initStudio(paths);
+        const filmId = a.film_id ?? (await getActiveFilm(paths));
+        await filmMetaOrThrow(paths, filmId);
+        const active = await activeLightingContract(paths, filmId, a.scene_id);
+        if (!active) {
+          throw errNotFound(
+            `no lighting contract for scene "${a.scene_id}"`,
+            'declare it first with visual_lock_bible',
+          );
+        }
+        const filmDir = paths.filmDir(filmId);
+        const resolveInput = async (raw: string): Promise<string> => {
+          if (/^[A-Za-z]:[\\/]/.test(raw) || raw.startsWith('/')) return raw;
+          for (const c of [join(studioRoot, raw), join(filmDir, raw)]) {
+            try {
+              if ((await stat(c)).isFile()) return c;
+            } catch (e) {
+              if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+            }
+          }
+          throw errNotFound(`video not found: ${raw}`, 'use an absolute, STUDIO_ROOT-relative or film-relative path');
+        };
+        const baselinePath = await resolveInput(a.baseline_video_path);
+        const candidatePath = await resolveInput(a.candidate_video_path);
+        const base = await measureFrameStats(baselinePath);
+        const cand = await measureFrameStats(candidatePath);
+        const drift = checkLightingDrift(active.contract, base, cand);
+        return out({
+          film_id: filmId,
+          scene_id: a.scene_id,
+          lighting_hash: active.lighting_hash,
+          passed: drift.passed,
+          shifts: drift.shifts,
+          deltas: drift.deltas,
+          baseline: base,
+          candidate: cand,
         });
       }),
   );

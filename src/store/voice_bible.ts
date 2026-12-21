@@ -11,7 +11,7 @@ import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { readJson, writeJsonAtomic } from './fs.js';
+import { canonicalJson, readJson, writeJsonAtomic } from './fs.js';
 import { errNotFound, errValidation, StudioError } from '../errors.js';
 import type { StudioPaths } from './paths.js';
 import { probeMedia } from '../qa/critic.js';
@@ -54,16 +54,6 @@ export interface VoiceBible {
   active_lock_id: string | null;
   locks: VoiceLock[];
   updated_at: string;
-}
-
-/** JSON with sorted keys at every level: config identity is key-order blind. */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const keys = Object.keys(value as Record<string, unknown>).sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
 }
 
 // Per-character serialization of the read-modify-write in enrollVoice: two
