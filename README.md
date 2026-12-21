@@ -30,6 +30,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `ELEVENLABS_API_KEY` | no | Optional ElevenLabs vocal synthesis lane |
 | `STUDIO_LIVE` | no | `1` = live generation lanes enabled; `0` = registry/bridge/FFmpeg post only |
 | `MCP_TRANSPORT` | no | `stdio` (default) or `sse` for remote HTTP/SSE daemon |
+| `MCP_HTTP_TOKEN` | yes, for non-loopback `sse` | Bearer token for HTTP routes (minimum 16 characters whenever set); server refuses to start without it off-loopback. Generate: `openssl rand -hex 32` |
 | `BRIDGE_PORT` | no | Local Chrome bridge port in `stdio` mode (default `8081`; `disabled` to omit) |
 
 ## Tools (57)
@@ -119,16 +120,38 @@ node dist/server.js
 
 ### Remote (`sse` / HTTP Headless Daemon & Docker)
 
-The HTTP service has no built-in authentication. Docker Compose publishes it on
-the host loopback interface only. Use an authenticated access layer and
-appropriate origin controls before allowing remote access; do not expose the
-service directly to the internet. Local browser access also requires care
-because the service currently permits cross-origin requests.
+Bearer-token authentication is built in (`MCP_HTTP_TOKEN`, sent as
+`Authorization: Bearer <token>` or `X-Mcp-Token`) and is **fail-closed**: the SSE
+server refuses to start on a non-loopback host without a token, unless
+`MCP_ALLOW_UNAUTHENTICATED=1` is set explicitly behind a trusted authenticating
+proxy. Docker Compose requires `MCP_HTTP_TOKEN` and publishes the service on the
+host loopback interface only. CORS is off unless `MCP_CORS_ORIGINS` lists an
+origin. Health, discovery, and static pages stay open; the Chrome bridge is
+open to loopback callers only and requires the token from remote callers. Do
+not expose the service directly to the internet without TLS in front of it.
+Behind a same-host reverse proxy, the proxy itself is the loopback caller, so
+deny `/bridge/*` at the proxy for public deployments.
 
 ```bash
 # Set MCP_TRANSPORT=sse in .env (or run container):
+export MCP_HTTP_TOKEN="$(openssl rand -hex 32)"
 docker compose up -d
 ```
+
+Without Compose:
+
+```bash
+docker run -d --name frontier-studio-mcp \
+  -e MCP_TRANSPORT=sse -e HOST=0.0.0.0 -e STUDIO_ROOT=/data/studio \
+  -e MCP_HTTP_TOKEN="$(openssl rand -hex 32)" \
+  -p 127.0.0.1:3000:3000 -v studio_data:/data/studio \
+  frontier-studio-mcp
+```
+
+> **Upgrading existing containers:** images default to `HOST=0.0.0.0`, which now
+> refuses to start without `MCP_HTTP_TOKEN` — even when the host publish is
+> loopback-only. Existing deployments will exit on startup until a token is
+> injected. This is deliberate fail-closed behavior, not a crash bug.
 
 Headless HTTP endpoints:
 - `GET /`: JSON service discovery (`service: "frontier-studio-mcp"`, `mode: "headless-mcp"`, endpoint catalog)

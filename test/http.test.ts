@@ -10,6 +10,8 @@ import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { startHttpServer, type StudioHttpServer } from '../src/http.js';
 import { studioPaths } from '../src/store/paths.js';
 import { filmCreate, filmShow } from '../src/store/film.js';
+import { assetRegister } from '../src/store/asset.js';
+import { shotShow } from '../src/store/shot.js';
 import { appendLine } from '../src/store/fs.js';
 import { recordSpend } from '../src/budget.js';
 import { appendJob, readJobs } from '../src/store/jobs.js';
@@ -51,11 +53,19 @@ describe('StudioHttpServer', () => {
     expect(data.studioRoot).toBeUndefined();
   });
 
-  it('serves CORS headers on OPTIONS', async () => {
+  it('serves no wildcard CORS by default on OPTIONS', async () => {
     const res = await fetch(`${baseUrl}/health`, { method: 'OPTIONS' });
     expect(res.status).toBe(204);
-    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
     expect(res.headers.get('Access-Control-Allow-Methods')).toContain('GET');
+  });
+
+  it('refuses to start a non-loopback HTTP server without a token', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', '');
+    vi.stubEnv('MCP_ALLOW_UNAUTHENTICATED', '');
+    const srv = await startHttpServer({ studioRoot: root, port: 0, host: '0.0.0.0' }).catch(() => null);
+    expect(srv).toBeNull();
+    if (srv) await srv.close();
   });
 
   const startGuarded = async (): Promise<{ base: string; close: () => Promise<void> }> => {
@@ -66,7 +76,7 @@ describe('StudioHttpServer', () => {
   };
 
   it('requires a bearer token on data routes when MCP_HTTP_TOKEN is set', async () => {
-    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token');
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token-1234567890');
     const guarded = await startGuarded();
     try {
       expect((await fetch(`${guarded.base}/health`)).status).toBe(200);
@@ -75,10 +85,10 @@ describe('StudioHttpServer', () => {
         (await fetch(`${guarded.base}/api/films`, { headers: { Authorization: 'Bearer wrong' } })).status,
       ).toBe(401);
       expect(
-        (await fetch(`${guarded.base}/api/films`, { headers: { Authorization: 'Bearer test-token' } })).status,
+        (await fetch(`${guarded.base}/api/films`, { headers: { Authorization: 'Bearer test-token-1234567890' } })).status,
       ).toBe(200);
       expect(
-        (await fetch(`${guarded.base}/api/films`, { headers: { 'X-Mcp-Token': 'test-token' } })).status,
+        (await fetch(`${guarded.base}/api/films`, { headers: { 'X-Mcp-Token': 'test-token-1234567890' } })).status,
       ).toBe(200);
     } finally {
       await guarded.close();
@@ -127,6 +137,167 @@ describe('StudioHttpServer', () => {
       expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe('https://toolzhub.cc');
       const denied = await fetch(`${guarded.base}/health`, { headers: { Origin: 'https://evil.example' } });
       expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  describe('POST /api/shots validation', () => {
+    const validShot = {
+      id: 'shot1', sequence: 'seq01', action: 'hero enters the nave', geoBlock: 'locked geo text',
+      refs: [{ assetId: 'loc1', role: 'location' }],
+      camera: { lens: '35mm', move: 'push in', reason: 'reveal' },
+      audioBlock: {}, durationS: 6,
+    };
+
+    const seedFilm = async () => {
+      const paths = studioPaths(root);
+      await filmCreate(paths, 'film_http_shot', { title: 'T', logline: 'L', budgetUsd: 100 });
+      await assetRegister(paths, 'film_http_shot', { kind: 'location', assetId: 'loc1', descriptor: 'stone nave', geoBlock: 'locked geo text' });
+      return paths;
+    };
+
+    const postShot = (body: unknown) =>
+      fetch(`${baseUrl}/api/shots`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('creates a valid shot through the store validator', async () => {
+      const paths = await seedFilm();
+      const res = await postShot({ film_id: 'film_http_shot', shot: validShot });
+      expect(res.status).toBe(201);
+      const stored = await shotShow(paths, 'film_http_shot', 'shot1');
+      expect(stored.action).toBe('hero enters the nave');
+    });
+
+    it('updates an existing shot through the store validator on repost', async () => {
+      const paths = await seedFilm();
+      expect((await postShot({ film_id: 'film_http_shot', shot: validShot })).status).toBe(201);
+      const res = await postShot({ film_id: 'film_http_shot', shot: { ...validShot, action: 'hero kneels' } });
+      expect(res.status).toBe(200);
+      expect((await shotShow(paths, 'film_http_shot', 'shot1')).action).toBe('hero kneels');
+    });
+
+    it('rejects a traversal shot id and writes nothing', async () => {
+      const paths = await seedFilm();
+      const res = await postShot({ film_id: 'film_http_shot', shot: { ...validShot, id: '../escape' } });
+      expect(res.status).toBe(400);
+      await expect(shotShow(paths, 'film_http_shot', 'shot1')).rejects.toThrow();
+    });
+
+    it('rejects an unknown film with 404', async () => {
+      const res = await postShot({ film_id: 'film_missing', shot: validShot });
+      expect(res.status).toBe(404);
+    });
+
+    it('rejects an incomplete shot (no refs) and writes nothing', async () => {
+      const paths = await seedFilm();
+      const res = await postShot({ film_id: 'film_http_shot', shot: { ...validShot, refs: [] } });
+      expect(res.status).toBe(400);
+      await expect(shotShow(paths, 'film_http_shot', 'shot1')).rejects.toThrow();
+    });
+
+    it('strips forged status/takes/unknown keys on update', async () => {
+      const paths = await seedFilm();
+      expect((await postShot({ film_id: 'film_http_shot', shot: validShot })).status).toBe(201);
+      const res = await postShot({
+        film_id: 'film_http_shot',
+        shot: { ...validShot, action: 'patched action', status: 'kept', takes: [{ jobId: 'forged', verdict: 'kept' }], adminOverride: true },
+      });
+      expect(res.status).toBe(200);
+      const stored = await shotShow(paths, 'film_http_shot', 'shot1');
+      expect(stored.action).toBe('patched action');
+      expect(stored.status).toBe('draft');
+      expect(stored.takes).toEqual([]);
+      expect((stored as unknown as Record<string, unknown>).adminOverride).toBeUndefined();
+    });
+
+    it('preserves stored audioBlock dialogue on a repost with empty audioBlock', async () => {
+      const paths = await seedFilm();
+      const withAudio = { ...validShot, audioBlock: { dialogue: [{ line: 'hold the gate' }], sfx: 'rain on stone' } };
+      expect((await postShot({ film_id: 'film_http_shot', shot: withAudio })).status).toBe(201);
+      const res = await postShot({ film_id: 'film_http_shot', shot: { ...validShot, action: 'repost', audioBlock: {} } });
+      expect(res.status).toBe(200);
+      const stored = await shotShow(paths, 'film_http_shot', 'shot1');
+      expect(stored.audioBlock.dialogue?.[0]?.line).toBe('hold the gate');
+      expect(stored.audioBlock.sfx).toBe('rain on stone');
+    });
+
+    it('rejects malformed JSON and null bodies with 400, not 500', async () => {
+      const malformed = await fetch(`${baseUrl}/api/shots`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad json',
+      });
+      expect(malformed.status).toBe(400);
+      const nullBody = await fetch(`${baseUrl}/api/shots`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'null',
+      });
+      expect(nullBody.status).toBe(400);
+    });
+
+    it('rejects wrong-typed sequence/audioBlock instead of persisting corruption', async () => {
+      const paths = await seedFilm();
+      expect((await postShot({ film_id: 'film_http_shot', shot: { ...validShot, sequence: ['seq01'] } })).status).toBe(400);
+      expect((await postShot({ film_id: 'film_http_shot', shot: validShot })).status).toBe(201);
+      expect((await postShot({ film_id: 'film_http_shot', shot: { ...validShot, audioBlock: 'abc' } })).status).toBe(400);
+      expect((await shotShow(paths, 'film_http_shot', 'shot1')).audioBlock).toEqual({});
+    });
+
+    it('never overwrites a corrupt shot file on repost', async () => {
+      const paths = await seedFilm();
+      const shotPath = paths.shotPath('film_http_shot', 'shot1');
+      const { mkdir: mkd, writeFile: wf } = await import('node:fs/promises');
+      await mkd(paths.shotsDir('film_http_shot'), { recursive: true });
+      await wf(shotPath, '{corrupt json', 'utf8');
+      const res = await postShot({ film_id: 'film_http_shot', shot: validShot });
+      expect(res.status).not.toBe(200);
+      expect(res.status).not.toBe(201);
+      const { readFile: rf } = await import('node:fs/promises');
+      expect(await rf(shotPath, 'utf8')).toBe('{corrupt json');
+    });
+
+    it('rejects non-string ids and non-numeric durationS with 400', async () => {
+      await seedFilm();
+      expect((await postShot({ film_id: 'film_http_shot', shot: { ...validShot, id: 12345 } })).status).toBe(400);
+      expect((await postShot({ film_id: 'film_http_shot', shot: { ...validShot, durationS: '6' } })).status).toBe(400);
+      expect((await postShot({ film_id: 'film_http_shot', shot: { ...validShot, refs: [{ assetId: '../escape', role: 'location' }] } })).status).toBe(400);
+    });
+  });
+
+  it('rejects bridge POSTs without a JSON content type when a token is configured', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token-1234567890');
+    const guarded = await startGuarded();
+    try {
+      const forged = await fetch(`${guarded.base}/bridge/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ target: 'flow_plate', film_id: 'f1', prompt: 'x' }),
+      });
+      expect(forged.status).toBe(415);
+      const legit = await fetch(`${guarded.base}/bridge/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token-1234567890' },
+        body: JSON.stringify({ target: 'flow_plate', film_id: 'f1', prompt: 'x' }),
+      });
+      expect(legit.status).not.toBe(415);
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('gates the state-changing bridge claim behind the X-Bridge-Client header', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token-1234567890');
+    const guarded = await startGuarded();
+    try {
+      const forged = await fetch(`${guarded.base}/bridge/jobs/next?client_id=evil-img`, {
+        headers: { Origin: 'https://evil.example' },
+      });
+      expect(forged.status).toBe(403);
+      const legit = await fetch(`${guarded.base}/bridge/jobs/next?client_id=ext-1`, {
+        headers: { 'X-Bridge-Client': 'ext-1' },
+      });
+      expect(legit.status).toBe(200);
     } finally {
       await guarded.close();
     }

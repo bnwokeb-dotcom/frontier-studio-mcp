@@ -226,6 +226,7 @@ export async function attachImage(
 }
 
 export async function assetRefCheck(paths: StudioPaths, filmId: string, ref: { assetId: string; role: string }): Promise<void> {
+  assertId(ref.assetId, 'asset');
   const kindDir = roleToKindDir(ref.role);
   const dir = await assertAssetExists(paths, filmId, kindDir, ref.assetId);
   if (ref.role === 'character') {

@@ -9,4 +9,11 @@ describe('production container packaging', () => {
     await expect(readFile('data/sfx_kit_catalog.json', 'utf8')).resolves.toContain('sounds');
     await expect(readFile('data/direction_traps.json', 'utf8')).resolves.toBeTruthy();
   });
+
+  it('requires MCP_HTTP_TOKEN in compose with a quoted env entry that YAML parses as one string', async () => {
+    const compose = await readFile('docker-compose.yml', 'utf8');
+    // Unquoted `: ` inside the ${:?} message would parse the entry as a mapping.
+    expect(compose).toContain('"MCP_HTTP_TOKEN=${MCP_HTTP_TOKEN:?MCP_HTTP_TOKEN is required (openssl rand -hex 32)}"');
+    expect(compose).not.toMatch(/^\s+-\s+MCP_HTTP_TOKEN=\$\{[^"]*:\s/m);
+  });
 });

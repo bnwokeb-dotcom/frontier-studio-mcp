@@ -10,14 +10,14 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { buildServer } from './server.js';
 import { studioPaths } from './store/paths.js';
-import { filmShow, filmCreate, filmMetaOrThrow, type FilmMeta } from './store/film.js';
+import { filmShow, filmCreate, filmMetaOrThrow, assertId, type FilmMeta } from './store/film.js';
 import { shotShow, shotCreate, shotUpdate, type ShotRecord } from './store/shot.js';
-import { readJson, writeJsonAtomic } from './store/fs.js';
+import { readJson } from './store/fs.js';
 import { readJobs, updateJob, type VideoJobEntry } from './store/jobs.js';
 import { generateFcpxmlString } from './tools/editor.js';
 import { submitShotRender, jobEntryOrThrow, reconcileJobDownload, refundDeadJob } from './tools/video.js';
 import { VultrLane } from './lanes/vultr.js';
-import { loadConfig } from './config.js';
+import { loadConfig, assertSseTransportSecured, isLoopbackHost } from './config.js';
 import type { VideoQuality } from './lanes/video.js';
 import { probeMedia } from './qa/critic.js';
 import { StudioError } from './errors.js';
@@ -50,6 +50,8 @@ export interface HttpServerOptions {
   port?: number;
   host?: string;
   version?: string;
+  /** Defaults to 'sse'; the fail-closed token guard keys off this transport. */
+  transport?: 'stdio' | 'sse';
 }
 
 export interface StudioHttpServer {
@@ -98,13 +100,15 @@ function tokenMatches(provided: string, expected: string): boolean {
 }
 
 export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
+  assertSseTransportSecured({ mcpTransport: opts.transport ?? 'sse', host: opts.host ?? '127.0.0.1' });
   const root = resolve(opts.studioRoot);
   const version = opts.version || '0.1.0';
   const sessions = new Map<string, { transport: SSEServerTransport; mcpServer: McpServer }>();
-  const bridgeServer = new WebBridgeServer({ studioRoot: root, queue: getSharedBridgeQueue(root) });
-
   const httpToken = (process.env.MCP_HTTP_TOKEN ?? '').trim();
-  const corsOrigins = (process.env.MCP_CORS_ORIGINS ?? '*')
+  // Bridge browser-forgery guards engage whenever a token is configured.
+  const bridgeServer = new WebBridgeServer({ studioRoot: root, queue: getSharedBridgeQueue(root), strictBrowserGuards: Boolean(httpToken) });
+  // Secure default: no cross-origin browser access unless an origin (or '*') is explicitly configured.
+  const corsOrigins = (process.env.MCP_CORS_ORIGINS ?? '')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
@@ -134,7 +138,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   };
 
   const dispatchRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    // CORS: '*' by default; set MCP_CORS_ORIGINS to an explicit allowlist for deployment.
+    // CORS: no cross-origin header unless MCP_CORS_ORIGINS lists the origin (or '*', explicitly).
     const requestOrigin = req.headers.origin;
     if (corsOrigins.includes('*')) {
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -192,17 +196,19 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     }
     const pathname = parsedUrl.pathname;
 
-    // Bearer-token gate (MCP_HTTP_TOKEN). Static pages, discovery, health and the
-    // Chrome bridge stay open; every data, media and MCP route requires the token.
+    // Bearer-token gate (MCP_HTTP_TOKEN). Static pages, discovery and health stay
+    // open; every data, media and MCP route requires the token. The Chrome bridge
+    // is exempt only for loopback callers (the local extension); a remote caller
+    // must present the token like every other route.
     if (httpToken) {
+      const callerIsLoopback = isLoopbackHost(req.socket.remoteAddress);
       const exempt =
         pathname === '/health'
         || pathname === '/'
         || pathname === '/api/info'
         || pathname === '/studio'
         || pathname === '/landing'
-        || pathname === '/bridge'
-        || pathname.startsWith('/bridge/');
+        || ((pathname === '/bridge' || pathname.startsWith('/bridge/')) && callerIsLoopback);
       if (!exempt) {
         const authHeader = String(req.headers.authorization ?? '');
         const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
@@ -219,6 +225,8 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     }
 
     // Google AI Pro Browser Extension Bridge API (/bridge/*)
+    // (JSON-POST + claim-header forgery guards live in the bridge handler itself,
+    // so the standalone stdio bridge mount is covered too.)
     if (pathname === '/bridge' || pathname.startsWith('/bridge/')) {
       await bridgeServer.handleRequest(req, res);
       return;
@@ -410,26 +418,100 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     }
 
     // ── 4. Create / Update Shot API ──────────────────────────────────────────
+    // Routed through the store validators — never a raw file write. A payload that
+    // the MCP shot_create/shot_update tools would refuse is refused here too, and
+    // ids are asserted before any path is built from them.
     if (req.method === 'POST' && pathname === '/api/shots') {
       try {
         const body = await readJsonBody(req);
         const paths = studioPaths(root);
-        const filmId = body.film_id;
-        const shotData = body.shot;
-        if (!filmId || !shotData || !shotData.id) {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'film_id and shot.id are required' }));
+          res.end(JSON.stringify({ error: 'JSON object body is required' }));
           return;
         }
+        const filmId = body.film_id;
+        const shotData = body.shot;
+        if (typeof filmId !== 'string' || !filmId.trim() || !shotData || typeof shotData !== 'object' || Array.isArray(shotData) || typeof shotData.id !== 'string' || !shotData.id.trim()) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'film_id and shot.id (strings) are required' }));
+          return;
+        }
+        if (shotData.durationS !== undefined && (typeof shotData.durationS !== 'number' || !Number.isFinite(shotData.durationS))) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'shot.durationS must be a number' }));
+          return;
+        }
+        if (shotData.refs !== undefined && !Array.isArray(shotData.refs)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'shot.refs must be an array' }));
+          return;
+        }
+        if (shotData.audioBlock !== undefined && (typeof shotData.audioBlock !== 'object' || shotData.audioBlock === null || Array.isArray(shotData.audioBlock))) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'shot.audioBlock must be an object' }));
+          return;
+        }
+        assertId(filmId, 'film');
+        assertId(shotData.id, 'shot');
+        await filmMetaOrThrow(paths, filmId);
 
-        const shotPath = paths.shotPath(filmId, shotData.id);
-        await writeJsonAtomic(shotPath, shotData);
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ shot: shotData }));
+        let record: ShotRecord;
+        let status = 201;
+        try {
+          const current = await shotShow(paths, filmId, shotData.id);
+          // Whitelist patch — status/takes/unknown keys in the body never cross.
+          // audioBlock merges per-key onto the stored block (an empty {} repost
+          // must not wipe dialogue/SFX), mirroring the MCP patch layer.
+          const patch: Partial<ShotRecord> = {};
+          if (shotData.sequence !== undefined) patch.sequence = shotData.sequence;
+          if (shotData.action !== undefined) patch.action = shotData.action;
+          if (shotData.geoBlock !== undefined) patch.geoBlock = shotData.geoBlock;
+          if (shotData.refs !== undefined) patch.refs = shotData.refs;
+          if (shotData.camera !== undefined) patch.camera = shotData.camera;
+          if (shotData.cinematics !== undefined) patch.cinematics = shotData.cinematics;
+          if (shotData.aspectRatio !== undefined) patch.aspectRatio = shotData.aspectRatio;
+          if (shotData.continuity !== undefined) patch.continuity = shotData.continuity;
+          if (shotData.chainFromShotId !== undefined) patch.chainFromShotId = shotData.chainFromShotId;
+          if (shotData.durationS !== undefined) patch.durationS = shotData.durationS;
+          if (shotData.audioBlock !== undefined) patch.audioBlock = { ...current.audioBlock, ...shotData.audioBlock };
+          record = await shotUpdate(paths, filmId, shotData.id, patch);
+          status = 200;
+        } catch (e) {
+          if (!(e instanceof StudioError && e.code === 'NOT_FOUND')) throw e;
+          record = await shotCreate(paths, filmId, {
+            id: shotData.id,
+            sequence: shotData.sequence,
+            action: shotData.action,
+            geoBlock: shotData.geoBlock,
+            refs: shotData.refs,
+            camera: shotData.camera,
+            cinematics: shotData.cinematics,
+            aspectRatio: shotData.aspectRatio,
+            continuity: shotData.continuity,
+            chainFromShotId: shotData.chainFromShotId,
+            audioBlock: shotData.audioBlock ?? {},
+            durationS: shotData.durationS,
+          });
+        }
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ shot: record }));
         return;
       } catch (err: any) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err.message }));
+        let statusCode = 500;
+        let message = 'Internal error';
+        if (err instanceof SyntaxError) {
+          statusCode = 400;
+          message = 'request body is not valid JSON';
+        } else if (err instanceof StudioError && err.code === 'VALIDATION') {
+          statusCode = 400;
+          message = err.message;
+        } else if (err instanceof StudioError && err.code === 'NOT_FOUND') {
+          statusCode = 404;
+          message = err.message;
+        }
+        res.writeHead(statusCode, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: message }));
         return;
       }
     }

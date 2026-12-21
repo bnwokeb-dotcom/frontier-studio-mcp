@@ -17,6 +17,9 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - VULTR_INFERENCE_API_KEY=${VULTR_INFERENCE_API_KEY}
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
+      - "MCP_HTTP_TOKEN=${MCP_HTTP_TOKEN:?MCP_HTTP_TOKEN is required (openssl rand -hex 32)}"
+      - MCP_CORS_ORIGINS=${MCP_CORS_ORIGINS:-}
+      - MCP_ALLOW_UNAUTHENTICATED=${MCP_ALLOW_UNAUTHENTICATED:-}
     volumes:
       - studio_data:/data/studio
 

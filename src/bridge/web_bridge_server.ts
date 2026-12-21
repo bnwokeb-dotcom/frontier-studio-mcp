@@ -626,12 +626,20 @@ export interface WebBridgeServerOptions {
   host?: string;
   studioRoot?: string;
   queue?: BridgeQueue;
+  /**
+   * Browser-forgery guards for production mounts: POSTs must be application/json
+   * (kills no-preflight text/plain CSRF) and the state-changing claim
+   * GET /bridge/jobs/next must carry the X-Bridge-Client header (a custom
+   * header forces preflight, which cross-origin pages cannot pass).
+   */
+  strictBrowserGuards?: boolean;
 }
 
 export class WebBridgeServer {
   private readonly host: string;
   private port: number;
   private readonly queue: BridgeQueue;
+  private readonly strictBrowserGuards: boolean;
   private server: http.Server | null = null;
   private running = false;
   private startPromise: Promise<{ port: number; host: string }> | null = null;
@@ -641,6 +649,7 @@ export class WebBridgeServer {
     this.port = opts.port ?? 8081;
     const root = opts.studioRoot || process.env.STUDIO_ROOT || process.cwd();
     this.queue = opts.queue ?? getSharedBridgeQueue(root);
+    this.strictBrowserGuards = opts.strictBrowserGuards ?? false;
   }
 
   getQueue(): BridgeQueue {
@@ -657,11 +666,9 @@ export class WebBridgeServer {
 
   async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     try {
-      if (!res.headersSent && !res.hasHeader('Access-Control-Allow-Origin')) {
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', '*');
-      }
+      // No CORS headers minted here. Cross-origin browser reads of bridge data must
+      // not be granted by default; the extension reaches the bridge with
+      // host_permissions (not CORS). http.ts owns the single CORS decision.
       if (req.method === 'OPTIONS') {
         if (!res.headersSent) res.writeHead(204);
         if (!res.writableEnded) res.end();
@@ -685,6 +692,17 @@ export class WebBridgeServer {
 
       if (pathname !== '/bridge' && !pathname.startsWith('/bridge/')) {
         return false;
+      }
+
+      if (this.strictBrowserGuards && pathname.startsWith('/bridge/')) {
+        if (req.method === 'POST' && !(req.headers['content-type'] ?? '').toLowerCase().includes('application/json')) {
+          sendJson(res, 415, { error: 'bridge POSTs require Content-Type: application/json' });
+          return true;
+        }
+        if (req.method === 'GET' && pathname === '/bridge/jobs/next' && !req.headers['x-bridge-client']) {
+          sendJson(res, 403, { error: 'bridge job claim requires the X-Bridge-Client header' });
+          return true;
+        }
       }
 
       // GET /bridge/status

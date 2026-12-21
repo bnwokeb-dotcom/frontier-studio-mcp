@@ -112,13 +112,25 @@ export function attachStdioShutdown(opts: StdioShutdownOptions): () => Promise<v
 // breaks on win32; compare through pathToFileURL so vitest/tsx imports never
 // double-connect the stdio transport.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const cfg = loadConfig();
+  let cfg: ReturnType<typeof loadConfig>;
+  try {
+    cfg = loadConfig();
+  } catch (err) {
+    console.error(`[frontier-studio-mcp] ${(err as Error).message}`);
+    process.exit(1);
+  }
   if (cfg.mcpTransport === 'sse') {
-    const http = await startHttpServer({
-      studioRoot: cfg.studioRoot,
-      port: cfg.port,
-      host: cfg.host,
-    });
+    let http: Awaited<ReturnType<typeof startHttpServer>>;
+    try {
+      http = await startHttpServer({
+        studioRoot: cfg.studioRoot,
+        port: cfg.port,
+        host: cfg.host,
+      });
+    } catch (err) {
+      console.error(`[frontier-studio-mcp] ${(err as Error).message}`);
+      process.exit(1);
+    }
     console.log(
       `[frontier-studio-mcp] Remote SSE server running on http://${http.host}:${http.port} (SSE: /sse, Artifacts: /artifacts, Bridge: /bridge/status)`,
     );
@@ -129,6 +141,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       port: bridgePort ?? 8081,
       host: '127.0.0.1',
       queue: getSharedBridgeQueue(cfg.studioRoot),
+      strictBrowserGuards: true,
     });
     const bridgeStart =
       bridgePort === null

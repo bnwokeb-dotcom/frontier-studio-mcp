@@ -226,7 +226,9 @@ async function pollOnce() {
 
   try {
     const { bridgeBaseUrl, clientId } = await getConfig();
-    const res = await fetch(`${bridgeBaseUrl}/bridge/jobs/next?client_id=${encodeURIComponent(clientId)}`);
+    const res = await fetch(`${bridgeBaseUrl}/bridge/jobs/next?client_id=${encodeURIComponent(clientId)}`, {
+      headers: { 'X-Bridge-Client': clientId },
+    });
     if (!res.ok) {
       throw new Error(`Bridge poll returned HTTP ${res.status}`);
     }

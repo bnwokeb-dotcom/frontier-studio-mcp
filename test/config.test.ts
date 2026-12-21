@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { loadConfig, isLoopbackHost, assertSseTransportSecured } from '../src/config.js';
 import { StudioError } from '../src/errors.js';
 import { createHttpServer } from '../src/http.js';
 
@@ -43,9 +43,95 @@ describe('loadConfig', () => {
   });
 });
 
+describe('loopback detection', () => {
+  it('treats loopback hosts as local', () => {
+    expect(isLoopbackHost('127.0.0.1')).toBe(true);
+    expect(isLoopbackHost('127.5.0.1')).toBe(true);
+    expect(isLoopbackHost('localhost')).toBe(true);
+    expect(isLoopbackHost('::1')).toBe(true);
+    expect(isLoopbackHost('[::1]')).toBe(true);
+  });
+
+  it('treats wildcard and public hosts as remote', () => {
+    expect(isLoopbackHost('0.0.0.0')).toBe(false);
+    expect(isLoopbackHost('192.168.1.10')).toBe(false);
+    expect(isLoopbackHost('studio.example.com')).toBe(false);
+    expect(isLoopbackHost('')).toBe(false);
+  });
+
+  it('rejects loopback lookalikes that are not literal loopback addresses', () => {
+    expect(isLoopbackHost('127.evil.com')).toBe(false);
+    expect(isLoopbackHost('127.0.0.1.nip.io')).toBe(false);
+    expect(isLoopbackHost('127.999.0.1')).toBe(false);
+    expect(isLoopbackHost('localhost.evil.com')).toBe(false);
+    expect(isLoopbackHost('127.')).toBe(false);
+    expect(isLoopbackHost('127.0.0.1:3000')).toBe(false);
+    expect(isLoopbackHost('0x7f000001')).toBe(false);
+  });
+
+  it('accepts canonical loopback spellings', () => {
+    expect(isLoopbackHost('localhost.')).toBe(true);
+    expect(isLoopbackHost('LOCALHOST')).toBe(true);
+    expect(isLoopbackHost('::ffff:127.0.0.1')).toBe(true);
+  });
+});
+
+describe('assertSseTransportSecured', () => {
+  const base = { mcpTransport: 'sse' as const, host: '0.0.0.0' };
+
+  it('refuses a non-loopback SSE bind with no token and no opt-out', () => {
+    expect(() => assertSseTransportSecured(base, {})).toThrow(StudioError);
+    try {
+      assertSseTransportSecured(base, {});
+    } catch (e) {
+      expect((e as StudioError).nextAction).toMatch(/MCP_HTTP_TOKEN/);
+    }
+  });
+
+  it('allows a loopback SSE bind without a token', () => {
+    expect(() => assertSseTransportSecured({ mcpTransport: 'sse', host: '127.0.0.1' }, {})).not.toThrow();
+  });
+
+  it('allows a non-loopback SSE bind when a token is set', () => {
+    expect(() => assertSseTransportSecured(base, { MCP_HTTP_TOKEN: 'test-token-1234567890' })).not.toThrow();
+  });
+
+  it('refuses a trivially short token, naming the minimum length', () => {
+    expect(() => assertSseTransportSecured(base, { MCP_HTTP_TOKEN: 'abc' })).toThrow(StudioError);
+    try {
+      assertSseTransportSecured(base, { MCP_HTTP_TOKEN: 'abc' });
+    } catch (e) {
+      expect((e as StudioError).nextAction).toMatch(/16/);
+    }
+    expect(() => assertSseTransportSecured(base, { MCP_HTTP_TOKEN: '   ' })).toThrow(StudioError);
+  });
+
+  it('enforces the token minimum whenever a token is present, loopback or opt-out notwithstanding', () => {
+    expect(() => assertSseTransportSecured({ mcpTransport: 'sse', host: '127.0.0.1' }, { MCP_HTTP_TOKEN: 'abc' })).toThrow(StudioError);
+    expect(() => assertSseTransportSecured(base, { MCP_HTTP_TOKEN: 'abc', MCP_ALLOW_UNAUTHENTICATED: '1' })).toThrow(StudioError);
+  });
+
+  it('allows a non-loopback SSE bind under the explicit unauthenticated opt-out', () => {
+    expect(() => assertSseTransportSecured(base, { MCP_ALLOW_UNAUTHENTICATED: '1' })).not.toThrow();
+  });
+
+  it('never blocks stdio transport', () => {
+    expect(() => assertSseTransportSecured({ mcpTransport: 'stdio', host: '0.0.0.0' }, {})).not.toThrow();
+  });
+});
+
 describe('HTTP listener defaults', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('binds to loopback unless a host is explicitly provided', () => {
     expect(createHttpServer({ studioRoot: '/studio' }).host).toBe('127.0.0.1');
+    vi.stubEnv('MCP_ALLOW_UNAUTHENTICATED', '1');
     expect(createHttpServer({ studioRoot: '/studio', host: '0.0.0.0' }).host).toBe('0.0.0.0');
+  });
+
+  it('refuses a non-loopback createHttpServer without token or opt-out', () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', '');
+    vi.stubEnv('MCP_ALLOW_UNAUTHENTICATED', '');
+    expect(() => createHttpServer({ studioRoot: '/studio', host: '0.0.0.0' })).toThrow(StudioError);
   });
 });

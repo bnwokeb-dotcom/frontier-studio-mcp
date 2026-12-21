@@ -480,6 +480,8 @@
       <h3>Add New Cinematic Shot</h3>
       <div class="form-group"><label>Shot ID</label><input type="text" id="newShotId" placeholder="seq01-shot09" /></div>
       <div class="form-group"><label>Action Beat</label><textarea id="newShotAction" rows="2"></textarea></div>
+      <div class="form-group"><label>Geo Block (required — paste the locked sequence block verbatim)</label><textarea id="newShotGeo" rows="2"></textarea></div>
+      <div class="form-group"><label>Location Asset ID (required — a registered location asset)</label><input type="text" id="newShotLoc" placeholder="e.g. nave_prime" /></div>
       <div class="form-grid-2">
         <div class="form-group"><label>Lens</label>
           <select id="newShotLens"><option value="24mm">24mm Wide</option><option value="35mm">35mm Prime</option><option value="50mm" selected>50mm Medium</option><option value="85mm">85mm Portrait</option></select>
@@ -512,21 +514,52 @@
     // with MCP_HTTP_TOKEN enabled. Token lives in localStorage only.
     const MCP_TOKEN_KEY = 'frontier_mcp_token';
     let mcpToken = localStorage.getItem(MCP_TOKEN_KEY);
-    if (mcpToken === null) {
+    if (!mcpToken && !sessionStorage.getItem(MCP_TOKEN_KEY + '_dismissed')) {
       const entered = prompt('MCP access token (leave empty for local open mode):');
       mcpToken = entered || '';
       localStorage.setItem(MCP_TOKEN_KEY, mcpToken);
+      if (!entered) sessionStorage.setItem(MCP_TOKEN_KEY + '_dismissed', '1');
     }
     const MCP_PREFIX = location.pathname.startsWith('/mcp/') ? '/mcp' : '';
     const nativeFetch = window.fetch.bind(window);
-    window.fetch = (input, init = {}) => {
+    window.fetch = async (input, init = {}) => {
       const url = typeof input === 'string' && input.startsWith('/') && !input.startsWith('//')
         ? MCP_PREFIX + input
         : input;
-      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
-      if (mcpToken && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + mcpToken);
-      return nativeFetch(url, { ...init, headers });
+      const withToken = (tok) => {
+        const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+        if (tok && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + tok);
+        return nativeFetch(url, { ...init, headers });
+      };
+      let res = await withToken(mcpToken);
+      if (res.status === 401) {
+        const entered = prompt('MCP access token rejected or missing. Enter access token:');
+        if (entered) {
+          mcpToken = entered;
+          localStorage.setItem(MCP_TOKEN_KEY, mcpToken);
+          sessionStorage.removeItem(MCP_TOKEN_KEY + '_dismissed');
+          res = await withToken(mcpToken);
+        } else {
+          sessionStorage.setItem(MCP_TOKEN_KEY + '_dismissed', '1');
+        }
+      }
+      return res;
     };
+
+    // Media elements cannot send the Authorization header, so artifacts load
+    // through fetch (token + prefix applied) and play from object URLs.
+    async function artifactObjectUrl(path) {
+      const r = await fetch(path);
+      if (!r.ok) throw new Error('artifact ' + r.status);
+      return URL.createObjectURL(await r.blob());
+    }
+    async function hydrateArtifacts(root) {
+      const els = (root || document).querySelectorAll('[data-artifact]');
+      for (const el of els) {
+        try { el.src = await artifactObjectUrl(el.getAttribute('data-artifact')); }
+        catch { el.style.display = 'none'; }
+      }
+    }
 
     let activeFilmId = 'film_heart_of_colossus';
     document.getElementById('hostLabel').innerText = location.host || 'localhost:8080';
@@ -594,11 +627,12 @@
         return;
       }
       (assets.characters || []).forEach(c => {
-        el.innerHTML += `<div class="asset-card"><div class="asset-thumb-wrap"><img class="asset-thumb" src="${c.sheetUrl}" onerror="this.style.display='none'"/></div><div class="asset-body"><div class="asset-name">@${c.id}</div><div class="asset-meta">4K Turnaround Sheet // Character Identity</div></div></div>`;
+        el.innerHTML += `<div class="asset-card"><div class="asset-thumb-wrap"><img class="asset-thumb" data-artifact="${c.sheetUrl}" onerror="this.style.display='none'"/></div><div class="asset-body"><div class="asset-name">@${c.id}</div><div class="asset-meta">4K Turnaround Sheet // Character Identity</div></div></div>`;
       });
       (assets.locations || []).forEach(l => {
-        el.innerHTML += `<div class="asset-card"><div class="asset-thumb-wrap"><img class="asset-thumb" src="${l.plateUrl}" onerror="this.style.display='none'"/></div><div class="asset-body"><div class="asset-name">@${l.id}</div><div class="asset-meta">2.39:1 Anchor Plate // Locked Geo</div></div></div>`;
+        el.innerHTML += `<div class="asset-card"><div class="asset-thumb-wrap"><img class="asset-thumb" data-artifact="${l.plateUrl}" onerror="this.style.display='none'"/></div><div class="asset-body"><div class="asset-name">@${l.id}</div><div class="asset-meta">2.39:1 Anchor Plate // Locked Geo</div></div></div>`;
       });
+      hydrateArtifacts(el);
     }
 
     function renderShots(shots) {
@@ -615,10 +649,11 @@
           <div class="shot-num">${s.id.toUpperCase()}<br><span style="font-size:0.68rem;color:var(--text-dim);">${s.durationS}s</span></div>
           <div class="shot-action"><h4>${(s.action||'').slice(0,52)}...</h4><p>${s.action||''}</p></div>
           <div class="shot-camera"><strong>LENS:</strong> ${s.camera?.lens||'35mm'}<br><strong>RIG:</strong> ${s.camera?.rig||'tripod'}<br><strong>CONTINUITY:</strong> ${s.continuity||'cut'}</div>
-          <div class="shot-audio"><audio controls src="${audioSrc}"></audio><div class="audio-subtext">${line ? '"'+line+'"' : 'Room Tone'}</div></div>
+          <div class="shot-audio"><audio controls data-artifact="${audioSrc}"></audio><div class="audio-subtext">${line ? '"'+line+'"' : 'Room Tone'}</div></div>
           <div><button class="btn btn-primary" id="btn-render-${s.id}" onclick="event.stopPropagation();renderShot('${s.id}')">⚡ Render GPU</button></div>
         </div>`;
       });
+      hydrateArtifacts(el);
     }
 
     async function renderShot(shotId) {
@@ -639,9 +674,11 @@
       } catch (e) { btn.disabled = false; btn.innerText = '⚡ Render GPU'; alert(e.message); }
     }
 
-    function playVideo(jobId, title) {
+    async function playVideo(jobId, title) {
       const v = document.getElementById('cinemaVideo');
-      document.getElementById('videoSource').src = `/artifacts/films/${activeFilmId}/renders/${jobId}/shot.mp4`;
+      try {
+        document.getElementById('videoSource').src = await artifactObjectUrl(`/artifacts/films/${activeFilmId}/renders/${jobId}/shot.mp4`);
+      } catch { return; }
       v.load(); v.play().catch(()=>{});
       document.getElementById('currentShotTitle').innerText = title;
       document.getElementById('jobTelemetry').innerHTML = `Job: <code>${jobId}</code>`;
@@ -705,7 +742,7 @@
       document.getElementById('clipApiOutput').innerText = JSON.stringify(data, null, 2);
       if (data.artifact_url) {
         const v = document.getElementById('clipResultVideo');
-        v.src = data.artifact_url + '?t=' + Date.now();
+        try { v.src = await artifactObjectUrl(data.artifact_url); } catch { v.style.display = 'none'; return; }
         v.style.display = 'block';
         document.getElementById('cropBoxVisual').style.display = 'none';
       }
@@ -740,8 +777,9 @@
             <span style="color:var(--accent-gold);">${s.duration}s · sync@${s.sync.at}s</span>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted);">${s.description}</div>
-          <audio controls preload="none" src="/api/sfx/wav?id=${encodeURIComponent(s.id)}"></audio>
+          <audio controls preload="none" data-artifact="/api/sfx/wav?id=${encodeURIComponent(s.id)}"></audio>
         </div>`).join('');
+      hydrateArtifacts(box);
     }
 
     async function fetchApiSfx(provider) {
@@ -763,13 +801,23 @@
     function openNewShotModal() { document.getElementById('newShotModal').style.display = 'flex'; }
     function closeNewShotModal() { document.getElementById('newShotModal').style.display = 'none'; }
     async function submitNewShot() {
-      const body = { film_id: activeFilmId, shot: { id: document.getElementById('newShotId').value.trim(), sequence: 'seq01', action: document.getElementById('newShotAction').value.trim(), durationS: Number(document.getElementById('newShotDuration').value), aspectRatio: document.getElementById('newShotAspect').value, camera: { lens: document.getElementById('newShotLens').value, rig: document.getElementById('newShotRig').value, move: 'dramatic push', reason: 'story beat' }, refs: [] } };
+      const locId = document.getElementById('newShotLoc').value.trim();
+      const body = { film_id: activeFilmId, shot: { id: document.getElementById('newShotId').value.trim(), sequence: 'seq01', action: document.getElementById('newShotAction').value.trim(), geoBlock: document.getElementById('newShotGeo').value.trim(), refs: locId ? [{ assetId: locId, role: 'location' }] : [], durationS: Number(document.getElementById('newShotDuration').value), aspectRatio: document.getElementById('newShotAspect').value, camera: { lens: document.getElementById('newShotLens').value, rig: document.getElementById('newShotRig').value, move: 'dramatic push', reason: 'story beat' }, audioBlock: {} } };
       const r = await fetch('/api/shots', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
       const d = await r.json();
       if (d.error) return alert(d.error);
       closeNewShotModal(); loadActiveFilm();
     }
-    function exportFCPXML() { location.href = '/api/export/fcpxml?film_id=' + encodeURIComponent(activeFilmId); }
+    async function exportFCPXML() {
+      const res = await fetch('/api/export/fcpxml?film_id=' + encodeURIComponent(activeFilmId));
+      if (!res.ok) return alert('FCPXML export failed: HTTP ' + res.status);
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = activeFilmId + '.fcpxml';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
 
     if (location.hash === '#clip-studio') switchTab('clipper', document.querySelectorAll('.ws-tab')[2]);
     loadFilms();

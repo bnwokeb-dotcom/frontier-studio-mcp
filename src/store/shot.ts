@@ -1,6 +1,6 @@
 // src/store/shot.ts
 import { readJson, writeJsonAtomic } from './fs.js';
-import { errValidation, errNotFound } from '../errors.js';
+import { errValidation, errNotFound, StudioError } from '../errors.js';
 import { assertId, filmMetaOrThrow, patchFilmMeta, type FilmMeta } from './film.js';
 import { assetRefCheck } from './asset.js';
 import type { StudioPaths } from './paths.js';
@@ -91,8 +91,37 @@ const MAX_TAKE_S = 30; // single-take ceiling; longer = chain via repair/extend 
 const STATUSES: readonly string[] = ['draft', 'rendering', 'kept', 'rejected'];
 
 function validate(input: {
-  status?: string; action?: string; geoBlock?: string; refs?: ShotRef[]; camera?: Partial<CameraBlock>; cinematics?: CinematicsBlock; aspectRatio?: string; continuity?: ContinuityType; chainFromShotId?: string; durationS?: number; audioBlock?: AudioBlock;
+  sequence?: string; status?: string; action?: string; geoBlock?: string; refs?: ShotRef[]; camera?: Partial<CameraBlock>; cinematics?: CinematicsBlock; aspectRatio?: string; continuity?: ContinuityType; chainFromShotId?: string; durationS?: number; audioBlock?: AudioBlock;
 }): void {
+  // Boundary types first: regex/range checks coerce (assertId stringifies,
+  // "6" <= 30 is true), so wrong-typed values must die here before any check
+  // that would happily persist them into the typed record.
+  const isPlainObj = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  for (const [field, value] of [['sequence', input.sequence], ['action', input.action], ['geoBlock', input.geoBlock]] as const) {
+    if (value !== undefined && typeof value !== 'string') {
+      throw errValidation(`${field} must be a string`, `send ${field} as a string`);
+    }
+  }
+  if (input.refs !== undefined && !Array.isArray(input.refs)) {
+    throw errValidation('refs must be an array', 'send refs as [{assetId, role}]');
+  }
+  for (const ref of input.refs ?? []) {
+    if (!isPlainObj(ref) || typeof (ref as ShotRef).assetId !== 'string' || typeof (ref as ShotRef).role !== 'string') {
+      throw errValidation('each ref needs string assetId and role', 'send refs as [{assetId, role}]');
+    }
+  }
+  if (input.camera !== undefined && !isPlainObj(input.camera)) {
+    throw errValidation('camera must be an object', 'send camera as {lens, move, reason}');
+  }
+  if (input.cinematics !== undefined && !isPlainObj(input.cinematics)) {
+    throw errValidation('cinematics must be an object', 'send cinematics as an object or omit it');
+  }
+  if (input.audioBlock !== undefined && !isPlainObj(input.audioBlock)) {
+    throw errValidation('audioBlock must be an object', 'send audioBlock as {dialogue, sfx, music} or omit it');
+  }
+  if (input.durationS !== undefined && typeof input.durationS !== 'number') {
+    throw errValidation('durationS must be a number', 'send durationS as a number of seconds');
+  }
   if (input.aspectRatio !== undefined && !['16:9', '9:16', '1:1', '21:9', '4:3', '3:4'].includes(input.aspectRatio)) {
     throw errValidation(`invalid aspect_ratio "${input.aspectRatio}"`, 'allowed aspect_ratio: 16:9, 9:16, 1:1, 21:9, 4:3, 3:4');
   }
@@ -265,14 +294,23 @@ export async function shotCreate(paths: StudioPaths, filmId: string, input: {
 }
 
 async function existsShot(paths: StudioPaths, filmId: string, shotId: string): Promise<boolean> {
-  try { await readJson(paths.shotPath(filmId, shotId)); return true; } catch { return false; }
+  try { await readJson(paths.shotPath(filmId, shotId)); return true; }
+  catch (e) {
+    // Only a genuinely missing file reads as absent. A corrupt shot file must
+    // surface loudly, never read as "missing" and get silently overwritten.
+    if (e instanceof StudioError && e.code === 'NOT_FOUND') return false;
+    throw e;
+  }
 }
 
 export async function shotShow(paths: StudioPaths, filmId: string, shotId: string): Promise<ShotRecord> {
   try {
     return await readJson<ShotRecord>(paths.shotPath(filmId, shotId));
-  } catch {
-    throw errNotFound(`shot "${shotId}" not found`, 'check the id or create it with shot_create');
+  } catch (e) {
+    if (e instanceof StudioError && e.code === 'NOT_FOUND') {
+      throw errNotFound(`shot "${shotId}" not found`, 'check the id or create it with shot_create');
+    }
+    throw e;
   }
 }
 
