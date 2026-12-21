@@ -33,7 +33,10 @@ import {
 } from '../qa/asr.js';
 import { generateKineticAssSubtitles } from '../clipping/pipeline.js';
 import type { TimedWord } from '../motion/spring_compositor.js';
-import { enrollVoice, readVoiceBible, verifyVoiceAsset } from '../store/voice_bible.js';
+import { enrollVoice, lockForSynthesis, readVoiceBible, verifyVoiceAsset } from '../store/voice_bible.js';
+import { registerArtifact } from '../store/artifacts.js';
+import { assertAssetExists } from '../store/asset.js';
+import { assertId } from '../store/film.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -426,6 +429,24 @@ function buildScoreFilterGraph(
   return { inputArgs, filterComplex: filterParts.join(';') };
 }
 
+const AUDIO_LANE_KINDS = ['google', 'gemini', 'elevenlabs'] as const;
+type AudioLaneKind = (typeof AUDIO_LANE_KINDS)[number];
+
+/** One constructor for every TTS lane (dialogue_render and voice_synthesize_line). */
+function makeAudioLane(kind: AudioLaneKind, cfg: ReturnType<typeof loadConfig>): AudioLane {
+  if (kind === 'gemini') {
+    if (!cfg.geminiApiKey) throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env');
+    return new GeminiTTSLane(cfg.geminiApiKey);
+  }
+  if (kind === 'elevenlabs') {
+    const key = process.env.ELEVENLABS_API_KEY;
+    if (!key) throw errValidation('missing ELEVENLABS_API_KEY', 'set ELEVENLABS_API_KEY in .env or use the google lane');
+    return new ElevenLabsAudioLane(key);
+  }
+  if (!cfg.geminiApiKey) throw errValidation('missing GEMINI_API_KEY for audio lane', 'set GEMINI_API_KEY in .env');
+  return new GoogleAudioLane(cfg.geminiApiKey);
+}
+
 export function registerAudioTools(server: McpServer, studioRoot: string): void {
   const paths = studioPaths(studioRoot);
 
@@ -454,26 +475,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
         if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
         const laneKind = a.lane ?? 'google';
 
-        let audioLane: AudioLane;
-        if (laneKind === 'gemini') {
-          const key = cfg.geminiApiKey;
-          if (!key) {
-            throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env or use google lane');
-          }
-          audioLane = new GeminiTTSLane(key);
-        } else if (laneKind === 'elevenlabs') {
-          const key = process.env.ELEVENLABS_API_KEY;
-          if (!key) {
-            throw errValidation('missing ELEVENLABS_API_KEY', 'set ELEVENLABS_API_KEY in .env or use google lane');
-          }
-          audioLane = new ElevenLabsAudioLane(key);
-        } else {
-          const key = cfg.geminiApiKey;
-          if (!key) {
-            throw errValidation('missing GEMINI_API_KEY for audio lane', 'set GEMINI_API_KEY in .env');
-          }
-          audioLane = new GoogleAudioLane(key);
-        }
+        const audioLane: AudioLane = makeAudioLane(laneKind, cfg);
 
         const audioDir = paths.audioDir(filmId);
         await mkdir(audioDir, { recursive: true });
@@ -513,20 +515,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           }
 
           const currentLaneKind = lineLaneKind ?? 'google';
-          let lineAudioLane = audioLane;
-          if (currentLaneKind === 'gemini' && audioLane.kind !== 'gemini') {
-            const key = cfg.geminiApiKey;
-            if (!key) throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env');
-            lineAudioLane = new GeminiTTSLane(key);
-          } else if (currentLaneKind === 'elevenlabs' && audioLane.kind !== 'elevenlabs') {
-            const key = process.env.ELEVENLABS_API_KEY;
-            if (!key) throw errValidation('missing ELEVENLABS_API_KEY', 'set ELEVENLABS_API_KEY in .env');
-            lineAudioLane = new ElevenLabsAudioLane(key);
-          } else if (currentLaneKind === 'google' && audioLane.kind !== 'google') {
-            const key = cfg.geminiApiKey;
-            if (!key) throw errValidation('missing GEMINI_API_KEY for audio lane', 'set GEMINI_API_KEY in .env');
-            lineAudioLane = new GoogleAudioLane(key);
-          }
+          const lineAudioLane = currentLaneKind === audioLane.kind ? audioLane : makeAudioLane(currentLaneKind, cfg);
 
           const estimatedCost = lineAudioLane.price({ dialogue: item.line, voiceId: lineVoiceId });
           await ensureBudget(paths, filmId, estimatedCost);
@@ -1150,6 +1139,120 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
         const audioPath = await resolveAudioSourcePath(studioRoot, paths.filmDir(filmId), a.audio_path);
         const res = await verifyVoiceAsset(paths, filmId, a.character_id, audioPath, a.voice_lock_id);
         return out(res);
+      }),
+  );
+
+  server.tool(
+    'voice_synthesize_line',
+    'Synthesizes one dialogue line with a character voice lock enforced: refuses without a valid lock, applies the lock provider/voice, bills and ledgers the call, and registers the stem as an artifact carrying the lock id. Returns voice_lock_verified.',
+    {
+      character_id: z.string(),
+      text: z.string(),
+      voice_lock_id: z.string().optional(),
+      film_id: z.string().optional(),
+      line_id: z.string().optional(),
+      emotion_override: z.string().optional(),
+      output_path: z.string().optional(),
+      lane: z.enum(['google', 'gemini', 'elevenlabs']).optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        if (!a.text.trim()) throw errValidation('text is required', 'pass the line to synthesize');
+        assertId(a.character_id, 'character');
+        await assertAssetExists(paths, filmId, 'characters', a.character_id);
+        const bible = await readVoiceBible(paths, filmId, a.character_id);
+        const { lock, verified, warnings } = lockForSynthesis(bible, a.character_id, a.voice_lock_id);
+        const lineSlug = (a.line_id ?? 'line').replace(/[^\w.-]+/g, '_');
+
+        const cfg = loadConfig();
+        if (!cfg.studioLive) {
+          throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
+        }
+
+        const rawProvider = a.lane ?? lock.provider_config.provider ?? 'google';
+        if (!(AUDIO_LANE_KINDS as readonly string[]).includes(rawProvider)) {
+          throw errValidation(
+            `unsupported voice provider "${rawProvider}"`,
+            `use one of ${AUDIO_LANE_KINDS.join(', ')}`,
+          );
+        }
+        const lane = makeAudioLane(rawProvider as AudioLaneKind, cfg);
+
+        return serializeFilmSubmission(studioRoot, filmId, async () => {
+          const voiceId = lock.provider_config.voice_id;
+          const emotion = a.emotion_override ?? lock.delivery_profile.emotion;
+          const estimatedCost = lane.price({ dialogue: a.text, voiceId });
+          await ensureBudget(paths, filmId, estimatedCost);
+          const artifact = await lane.synthesize({
+            dialogue: a.text,
+            voiceName: voiceId ?? lock.provider_config.persona,
+            voiceId,
+            ...(emotion ? { style: emotion } : {}),
+          });
+          // Spend is recorded before the file write: a failed write must never
+          // hide a provider charge.
+          await recordSpend(paths, filmId, artifact.costUsd);
+
+          const dest = a.output_path
+            ? await resolveOutPath(paths.filmDir(filmId), a.output_path)
+            : paths.audioPath(
+                filmId,
+                `${a.character_id}_${lineSlug}_${lock.voice_lock_id}_${Date.now()}.wav`,
+              );
+          const ledgerLine = (artifactPath: string, verifiedNow: boolean) =>
+            JSON.stringify({
+              ts: new Date().toISOString(),
+              tool: 'voice_synthesize_line',
+              lane: lane.kind,
+              film_id: filmId,
+              character_id: a.character_id,
+              voice_lock_id: lock.voice_lock_id,
+              voice_lock_verified: verifiedNow,
+              cost_usd: artifact.costUsd,
+              artifact_path: artifactPath,
+            });
+          try {
+            await mkdir(dirname(dest), { recursive: true });
+            await writeFile(dest, artifact.audioData);
+          } catch (e) {
+            await rm(dest, { force: true }).catch(() => {});
+            await appendLine(paths.ledgerPath(filmId), ledgerLine('', verified)).catch(() => {});
+            throw e;
+          }
+
+          // Re-read the active lock: a concurrent enrollment may have moved it
+          // while this line was being synthesized.
+          const after = await readVoiceBible(paths, filmId, a.character_id);
+          const verifiedNow = verified && after?.active_lock_id === lock.voice_lock_id;
+          const finalWarnings = verifiedNow ? warnings : [...warnings, 'lock_changed_during_synthesis'];
+          await appendLine(paths.ledgerPath(filmId), ledgerLine(dest, verifiedNow));
+
+          const registered = await registerArtifact(paths, filmId, dest, {
+            kind: 'audio',
+            metadata: {
+              character_id: a.character_id,
+              voice_lock_id: lock.voice_lock_id,
+              voice_lock_verified: verifiedNow,
+              text: a.text,
+              ...(emotion ? { emotion } : {}),
+            },
+          });
+
+          return out({
+            character_id: a.character_id,
+            voice_lock_id: lock.voice_lock_id,
+            voice_lock_verified: verifiedNow,
+            warnings: finalWarnings,
+            audio_path: dest,
+            artifact_id: registered.asset_id,
+            artifact_sha256: registered.sha256,
+            duration_s: artifact.durationEstimateS,
+            cost_usd: artifact.costUsd,
+            lane: lane.kind,
+            ...(emotion ? { delivery_emotion: emotion } : {}),
+          });
+        });
       }),
   );
 

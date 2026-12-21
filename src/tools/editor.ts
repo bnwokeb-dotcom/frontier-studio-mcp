@@ -1433,7 +1433,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           // false = the subsystem does not exist yet; it is not an empty list.
           capabilities: {
             voice_lock: true,
-            voice_synthesis_lock: false,
+            voice_synthesis_lock: true,
             lighting_contract: false,
             keyframe_gate: false,
             stem_package: false,

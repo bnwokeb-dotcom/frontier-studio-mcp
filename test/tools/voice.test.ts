@@ -1,6 +1,6 @@
 // test/tools/voice.test.ts — Voice Bible tools: enroll, list, verify, and the
 // lint gate that refuses a speaking shot with no enrolled lock.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,6 +52,8 @@ describe('Voice Bible tools', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     await Promise.all([client.close(), server.close()]);
     await rm(root, { recursive: true, force: true });
   });
@@ -181,5 +183,63 @@ describe('Voice Bible tools', () => {
     expect(res.isErr).toBe(true);
     // untouched on disk
     expect(await readFile(biblePath, 'utf8')).toBe('{ not json');
+  });
+
+  it('synthesizes a line only through a verified lock, bills it and registers the stem', async () => {
+    vi.stubEnv('STUDIO_LIVE', '1');
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    const enrolled = await rpc('voice_enroll_character', { film_id: 'film_v', character_id: 'char_e', reference_audio_path: wav });
+
+    const fetched: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      fetched.push(String(url));
+      return new Response(
+        JSON.stringify({ audioContent: Buffer.from('FAKE-WAV-BYTES').toString('base64') }),
+        { status: 200 },
+      );
+    });
+
+    const res = await rpc('voice_synthesize_line', {
+      film_id: 'film_v', character_id: 'char_e', text: 'It answers to me.', line_id: 'l1',
+    });
+    expect(res.isErr, res.text).toBe(false);
+    expect(res.data.voice_lock_verified).toBe(true);
+    expect(res.data.voice_lock_id).toBe(enrolled.data.voice_lock_id);
+    expect(fetched[0]).toContain('texttospeech.googleapis.com');
+
+    const manifest = await rpc('project_get_manifest', { film_id: 'film_v' });
+    expect(manifest.data.voice_lock_ids).toContain(enrolled.data.voice_lock_id);
+    expect(manifest.data.capabilities.voice_synthesis_lock).toBe(true);
+    expect(manifest.data.artifacts.some((a: { asset_id: string }) => a.asset_id === res.data.artifact_id)).toBe(true);
+
+    // A second synthesis of the same line never overwrites the first stem.
+    const again = await rpc('voice_synthesize_line', {
+      film_id: 'film_v', character_id: 'char_e', text: 'It answers to me.', line_id: 'l1',
+    });
+    expect(again.data.audio_path).not.toBe(res.data.audio_path);
+  });
+
+  it('creates the audio dir on a fresh film instead of failing after the billed call', async () => {
+    vi.stubEnv('STUDIO_LIVE', '1');
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    await rpc('voice_enroll_character', { film_id: 'film_v', character_id: 'char_e', reference_audio_path: wav });
+    const paths = studioPaths(root);
+    await rm(paths.audioDir('film_v'), { recursive: true, force: true });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ audioContent: Buffer.from('FAKE-WAV-BYTES').toString('base64') }), { status: 200 }),
+    );
+    const res = await rpc('voice_synthesize_line', { film_id: 'film_v', character_id: 'char_e', text: 'Hello.' });
+    expect(res.isErr, res.text).toBe(false);
+  });
+
+  it('refuses to synthesize without an enrolled lock, before any network call', async () => {
+    vi.stubEnv('STUDIO_LIVE', '1');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      throw new Error('network touched');
+    });
+    const res = await rpc('voice_synthesize_line', { film_id: 'film_v', character_id: 'char_e', text: 'x' });
+    expect(res.isErr).toBe(true);
+    expect(res.text).toMatch(/no Voice Bible/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

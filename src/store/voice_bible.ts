@@ -3,8 +3,8 @@
 // A lock is a published fact about a character's voice: the reference stem
 // (24 kHz mono LINEAR16), its sha256, the delivery profile and the provider
 // config. Every lock is immutable once enrolled; a new enrollment is a new
-// version. `qc_lint_shot` verifies against the ACTIVE lock. Synthesis still
-// reads the legacy voice_profile.json until voice_synthesize_line lands.
+// version. `qc_lint_shot` and `voice_synthesize_line` verify against the
+// ACTIVE lock; dialogue_render still reads the legacy profile.
 import { execFile as execFileCb } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
@@ -109,6 +109,69 @@ export async function activeVoiceLock(
   const bible = await readVoiceBible(paths, filmId, characterId);
   if (!bible?.active_lock_id) return null;
   return bible.locks.find((l) => l.voice_lock_id === bible.active_lock_id) ?? null;
+}
+
+export interface SynthesisLock {
+  lock: VoiceLock;
+  /** True only when the lock is the character's ACTIVE lock. */
+  verified: boolean;
+  warnings: string[];
+}
+
+/**
+ * Resolves the lock a synthesis call must use. Refuses when there is no bible,
+ * no lock, or the requested lock is not one of this character's; a valid but
+ * inactive lock is allowed with a warning (flagged, never silently verified).
+ */
+export function lockForSynthesis(
+  bible: VoiceBible | null,
+  characterId: string,
+  requestedLockId?: string,
+): SynthesisLock {
+  if (!bible) {
+    throw errValidation(
+      `no Voice Bible for character "${characterId}"`,
+      'enroll the voice first with voice_enroll_character',
+    );
+  }
+  if (bible.character_id !== characterId) {
+    throw errValidation(
+      `Voice Bible belongs to "${bible.character_id}", not "${characterId}"`,
+      'read the bible of the character you are synthesizing',
+    );
+  }
+  const id = requestedLockId ?? bible.active_lock_id;
+  if (!id) {
+    throw errValidation(
+      `character "${characterId}" has no active voice lock`,
+      'enroll the voice first with voice_enroll_character',
+    );
+  }
+  const lock = bible.locks.find((l) => l.voice_lock_id === id);
+  if (!lock) {
+    if (!requestedLockId) {
+      throw errValidation(
+        `active voice lock "${id}" is missing from the Voice Bible`,
+        're-enroll with voice_enroll_character or pass an existing voice_lock_id',
+      );
+    }
+    throw errValidation(
+      `voice_lock_unverified: "${id}" is not a lock of character "${characterId}"`,
+      'list the enrolled locks with voice_list_locks and pass one of its ids',
+    );
+  }
+  if (lock.character_id !== characterId) {
+    throw errValidation(
+      `voice_lock_unverified: "${id}" belongs to "${lock.character_id}"`,
+      'use a lock of this character (voice_list_locks)',
+    );
+  }
+  const verified = lock.voice_lock_id === bible.active_lock_id;
+  return {
+    lock,
+    verified,
+    warnings: verified ? [] : [`lock_not_active: ${id} (active: ${bible.active_lock_id})`],
+  };
 }
 
 export interface EnrollInput {

@@ -105,7 +105,7 @@ describe('Contract tools (qc_lint_shot, project_get_manifest)', () => {
     expect(res.data.project_id).toBe('film_c');
     expect(res.data.capabilities).toMatchObject({
       voice_lock: true,
-      voice_synthesis_lock: false,
+      voice_synthesis_lock: true,
       exclusions_allowlist: true,
       qc_lint: true,
     });
