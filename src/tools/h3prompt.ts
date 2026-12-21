@@ -23,6 +23,7 @@
 //   the layout's per-line identity is the (S<i+1>) index only.
 import { errValidation } from '../errors.js';
 import type { CameraBlock, CinematicsBlock } from '../store/shot.js';
+import { movementPhrase, type CameraMovement } from '../prompt/camera_vocabulary.js';
 
 export interface H3DialogueLine { voiceRef: string; voiceDescriptor: string; line: string }
 
@@ -81,6 +82,10 @@ export function composeH3Prompt(parts: H3PromptParts): string {
   const rig = parts.camera.rig ? `[${parts.camera.rig}] ` : '';
   const dof = parts.camera.depthOfField ? `, ${parts.camera.depthOfField.replace(/_/g, ' ')} depth of field` : '';
   lines.push(`Camera: The camera ${rig}${parts.camera.move}, with ${amplitude} at ${speed}${dof} — ${parts.camera.reason}.`);
+  if (parts.camera.movement) {
+    const dir = parts.camera.screenDirection ? `; screen direction ${parts.camera.screenDirection.replace(/_/g, ' ')}` : '';
+    lines.push(`Camera movement: ${movementPhrase(parts.camera.movement as CameraMovement)}${dir}.`);
+  }
   if (parts.cinematics) {
     const c = parts.cinematics;
     const details: string[] = [];

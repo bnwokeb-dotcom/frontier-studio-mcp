@@ -7,6 +7,7 @@
 import { errValidation } from '../errors.js';
 import type { CameraBlock, CinematicsBlock } from '../store/shot.js';
 import { sanitizeVideoDialogue } from '../tools/h3prompt.js';
+import { movementPhrase, type CameraMovement } from './camera_vocabulary.js';
 
 export type RenderMode = 't2v' | 'i2v' | 'refs';
 
@@ -96,6 +97,12 @@ export function compileRenderPrompt(parts: RenderCompileParts): RenderCompileRes
   const rig = c.rig ? ` [${c.rig}] ` : '';
   const dof = c.depthOfField ? `, ${human(c.depthOfField)} depth of field` : '';
   lines.push(`Camera: ${c.lens}${framing} — the camera ${rig}${c.move}${dof}. ${c.reason}`);
+  if (c.movement) {
+    const dir = c.screenDirection ? `; screen direction ${human(c.screenDirection)}` : '';
+    lines.push(`Camera movement: ${movementPhrase(c.movement as CameraMovement)}${dir}.`);
+  } else if (c.screenDirection) {
+    lines.push(`Screen direction: ${human(c.screenDirection)}.`);
+  }
 
   if (parts.cinematics) {
     const cn = parts.cinematics;

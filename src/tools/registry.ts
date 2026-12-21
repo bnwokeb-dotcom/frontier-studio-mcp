@@ -19,6 +19,7 @@ import { filmCreate, filmShow, patchFilmMeta, type FilmMeta } from '../store/fil
 import { initStudio, setActiveFilm, getActiveFilm } from '../store/studio.js';
 import { assetRegister, type BiologicalMarkers } from '../store/asset.js';
 import { shotCreate, shotUpdate, shotShow, type AudioBlock, type CameraBlock, type CinematicsBlock, type ShotRecord, type ShotRef } from '../store/shot.js';
+import { resolveCameraPreset } from '../prompt/camera_vocabulary.js';
 import { sequenceLockGeo } from '../store/sequence.js';
 import { StudioError, errValidation } from '../errors.js';
 
@@ -84,6 +85,27 @@ function toWireCamera(c: CameraBlock | undefined) {
   if (c.eyelineTarget !== undefined) w.eyeline_target = c.eyelineTarget;
   if (c.depthOfField !== undefined) w.depth_of_field = c.depthOfField;
   return w;
+}
+
+/**
+ * camera_preset is a named move (push_in, orbit_reveal, crane_reveal, …):
+ * its typed fields fill in whatever the caller did not set on camera.
+ * Explicit camera fields always win over the preset.
+ */
+function mergeCameraPreset(presetName: string | undefined, cam: CameraBlock): CameraBlock {
+  if (!presetName) return cam;
+  const p = resolveCameraPreset(presetName);
+  return {
+    lens: cam.lens || p.lens,
+    move: cam.move || p.movement.replace(/_/g, ' '),
+    reason: cam.reason || p.reason,
+    ...(cam.rig ? { rig: cam.rig } : p.rig ? { rig: p.rig } : {}),
+    ...(cam.movement ? { movement: cam.movement } : { movement: p.movement }),
+    ...(cam.framing ? { framing: cam.framing } : p.framing ? { framing: p.framing } : {}),
+    ...(cam.screenDirection ? { screenDirection: cam.screenDirection } : p.screenDirection ? { screenDirection: p.screenDirection } : {}),
+    ...(cam.eyelineTarget ? { eyelineTarget: cam.eyelineTarget } : {}),
+    ...(cam.depthOfField ? { depthOfField: cam.depthOfField } : p.depthOfField ? { depthOfField: p.depthOfField } : {}),
+  } as CameraBlock;
 }
 
 function fromWireCamera(c: Record<string, unknown>): CameraBlock {
@@ -418,6 +440,7 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
       eyeline_target: z.string().optional(),
       depth_of_field: z.enum(['deep', 'shallow', 'rack_focus']).optional(),
     }).passthrough().optional(),
+    camera_preset: z.string().optional(),
     cinematics: z.object({
       film_stock: z.string().optional(),
       lens_glass: z.string().optional(),
@@ -442,7 +465,7 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
       action: a.action ?? '',
       geoBlock: a.geo_block ?? '',
       refs: (a.refs ?? []).map(toStoreRef),
-      camera: fromWireCamera(a.camera ?? {}),
+      camera: mergeCameraPreset(a.camera_preset, fromWireCamera(a.camera ?? {})),
       ...(a.cinematics ? { cinematics: fromWireCinematics(a.cinematics) } : {}),
       ...(a.aspect_ratio ? { aspectRatio: a.aspect_ratio } : {}),
       ...(a.continuity ? { continuity: a.continuity } : {}),
