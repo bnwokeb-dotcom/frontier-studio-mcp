@@ -23,6 +23,7 @@ import {
   readLightingBible,
   writeLightingBible,
 } from '../store/lighting_bible.js';
+import { approveKeyframe } from '../store/keyframes.js';
 import { assertAssetExists, findAssetKindDir } from '../store/asset.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
@@ -1579,6 +1580,38 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           deltas: drift.deltas,
           baseline: base,
           candidate: cand,
+        });
+      }),
+  );
+
+  // Approves a still as the shot keyframe under the scene's active contract.
+  server.tool(
+    'visual_approve_keyframe',
+    'Approves a still as the shot keyframe under the scene active lighting contract: measures its frame statistics, registers it as an artifact and records lighting_hash + sha256. A contracted shot cannot render without this.',
+    {
+      film_id: z.string().optional(),
+      shot_id: z.string(),
+      still_path: z.string(),
+    },
+    async (a) =>
+      guard(async () => {
+        await initStudio(paths);
+        const filmId = a.film_id ?? (await getActiveFilm(paths));
+        await filmMetaOrThrow(paths, filmId);
+        const shot = await shotShow(paths, filmId, a.shot_id);
+        const stillPath = /^[A-Za-z]:[\\/]/.test(a.still_path) || a.still_path.startsWith('/')
+          ? a.still_path
+          : (await stat(join(studioRoot, a.still_path)).then(() => join(studioRoot, a.still_path)).catch(() => join(paths.filmDir(filmId), a.still_path)));
+        const approved = await approveKeyframe(paths, filmId, { id: shot.id, sequence: shot.sequence }, stillPath);
+        return out({
+          film_id: filmId,
+          shot_id: approved.shot_id,
+          scene_id: approved.scene_id,
+          lighting_hash: approved.lighting_hash,
+          sha256: approved.sha256,
+          uri: approved.uri,
+          metadata_uri: approved.metadata_uri,
+          stats: approved.stats,
         });
       }),
   );

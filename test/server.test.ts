@@ -40,7 +40,7 @@ const isError = (res: unknown) => (res as { isError?: boolean }).isError === tru
 const codeOf = (e: unknown) => (e as { code?: number }).code;
 
 describe('MCP registry tools', () => {
-  it('exposes all 63 production tools across all studio lanes', async () => {
+  it('exposes all 70 production tools across all studio lanes', async () => {
     const res = await client.listTools();
     expect(res.tools.map((t) => t.name).sort()).toEqual([
       'acoustic_match', 'asset_image', 'asset_list', 'asset_register', 'bridge_job_result',
@@ -56,7 +56,7 @@ describe('MCP registry tools', () => {
       'shot_continuity_plan', 'shot_create', 'shot_lipsync', 'shot_list',
       'shot_prompt_compile', 'shot_show', 'shot_table_validate', 'shot_update',
       'soundscape_build', 'staging_build', 'storyboard_build', 'storyboard_packet', 'studio_doctor',
-      'studio_prompt_dialogue', 'video_import',
+      'studio_prompt_dialogue', 'video_import', 'visual_approve_keyframe', 'visual_check_lighting', 'visual_lock_bible', 'voice_enroll_character', 'voice_list_locks', 'voice_synthesize_line', 'voice_verify_asset',
     ]);
   });
 

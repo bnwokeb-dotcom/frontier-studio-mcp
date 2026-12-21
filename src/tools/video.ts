@@ -53,6 +53,7 @@ import { shotShow } from '../store/shot.js';
 import { resolveShotTakes, selectedTake, takeVerdictFor, upsertTake } from '../store/takes.js';
 import { withIdempotency } from '../store/idempotency.js';
 import { registerArtifact } from '../store/artifacts.js';
+import { assertKeyframeAnchor } from '../store/keyframes.js';
 import type { ShotRecord, ShotRef } from '../store/shot.js';
 import { sequenceGeo } from '../store/sequence.js';
 import { findAssetKindDir } from '../store/asset.js';
@@ -682,6 +683,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     reference_images: z.boolean().optional(),
     chain_to_shot_id: z.string().optional(),
     idempotency_key: z.string().optional(),
+    allow_unanchored: z.boolean().optional(),
   }, async (a) => guard(async () => {
     // 1. args
     if (!a.shot_id.trim()) {
@@ -695,6 +697,10 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
 
     // 3. shot exists
     const shot = await shotShow(paths, filmId, a.shot_id);
+
+    // 3a. anchor-first: a contracted scene needs an approved keyframe of the
+    //     active lighting contract (allow_unanchored is the explicit override).
+    await assertKeyframeAnchor(paths, filmId, { id: shot.id, sequence: shot.sequence }, a.allow_unanchored === true);
 
     // 3b. frames-XOR-references: refuse the conflict before ANY file read
     if (a.reference_images && (a.first_frame_path?.trim() || a.last_frame_path?.trim() || a.reference_video_path?.trim() || a.chain_to_shot_id?.trim())) {
