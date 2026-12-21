@@ -605,6 +605,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     strict_staging: z.boolean().optional(),
     reference_video_path: z.string().optional(),
     reference_images: z.boolean().optional(),
+    chain_to_shot_id: z.string().optional(),
   }, async (a) => guard(async () => {
     // 1. args
     if (!a.shot_id.trim()) {
@@ -620,19 +621,46 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     const shot = await shotShow(paths, filmId, a.shot_id);
 
     // 3b. frames-XOR-references: refuse the conflict before ANY file read
-    if (a.reference_images && (a.first_frame_path?.trim() || a.last_frame_path?.trim() || a.reference_video_path?.trim())) {
+    if (a.reference_images && (a.first_frame_path?.trim() || a.last_frame_path?.trim() || a.reference_video_path?.trim() || a.chain_to_shot_id?.trim())) {
       throw errValidation(
-        'reference_images cannot be combined with first_frame_path, last_frame_path or reference_video_path',
-        'reference-to-video carries identity from the reference images alone — drop the frame/previz args',
+        'reference_images cannot be combined with first_frame_path, last_frame_path, reference_video_path or chain_to_shot_id',
+        'reference-to-video carries identity from the reference images alone — drop the frame/previz/chain args',
       );
     }
 
     const firstFrame = a.first_frame_path?.trim()
       ? await readRefImage(paths, studioRoot, filmId, a.first_frame_path)
       : undefined;
-    const lastFrame = a.last_frame_path?.trim()
+    let lastFrame = a.last_frame_path?.trim()
       ? await readRefImage(paths, studioRoot, filmId, a.last_frame_path)
       : undefined;
+    // end-state plate: chain_to_shot_id sets this shot's LAST frame to its
+    // successor's START plate (staged composite first, then the location
+    // plate) so Omni's first+last interpolation lands where the next cut begins.
+    if (!lastFrame && a.chain_to_shot_id?.trim()) {
+      if (a.last_frame_path?.trim()) {
+        throw errValidation(
+          'pass either last_frame_path or chain_to_shot_id, not both',
+          'chain_to_shot_id derives the end-state plate from the successor shot',
+        );
+      }
+      const successor = await shotShow(paths, filmId, a.chain_to_shot_id); // NOT_FOUND before spend
+      const tail = successor.id.split('-').pop() ?? successor.id;
+      const stagedPath = `${paths.filmDir(filmId)}/refs/${tail}_staged.png`;
+      try {
+        lastFrame = { data: await readFile(stagedPath), mimeType: 'image/png' };
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+        const plate = await findPlate(paths, filmId, successor.refs);
+        if (!plate) {
+          throw errValidation(
+            `successor shot "${a.chain_to_shot_id}" has no start plate (no refs/${tail}_staged.png and no location plate.png)`,
+            'stage the successor first (staging_build / storyboard_build) or pass last_frame_path explicitly',
+          );
+        }
+        lastFrame = { data: plate.data, mimeType: 'image/png' };
+      }
+    }
     let referenceVideos: Array<{ data: Buffer; mimeType: string }> | undefined;
     if (a.reference_video_path?.trim()) {
       const raw = a.reference_video_path;
