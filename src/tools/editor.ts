@@ -14,6 +14,7 @@ import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow, type ShotRecord } from '../store/shot.js';
 import { readJobs, type VideoJobEntry } from '../store/jobs.js';
 import { resolveShotTakes, selectedTake } from '../store/takes.js';
+import { listArtifacts } from '../store/artifacts.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
 import { uploadToR2 } from '../storage/r2.js';
@@ -1421,15 +1422,17 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
             lighting_contract: false,
             keyframe_gate: false,
             stem_package: false,
-            idempotency: false,
+            idempotency: true,
             exclusions_allowlist: true,
             qc_lint: true,
             structured_takes: true,
+            artifact_registry: true,
           },
           voice_lock_ids: [],
           lighting_contracts: [],
           keyframes: [],
           clips,
+          artifacts: await listArtifacts(paths, filmId),
           audio_stems: audioStems,
           timelines,
           rough_cut: roughCut.exists ? { uri: toFileUrl(join(paths.rendersDir(filmId), 'rough_cut.mp4')), duration_s: roughCut.durationS } : null,

@@ -763,7 +763,8 @@ describe('job_download', () => {
     expect(isError(res)).toBe(false);
     const o = recordOf(res);
     expect(Object.keys(o).sort()).toEqual([
-      'actual_cost_usd', 'artifact_path', 'duration_s', 'fps', 'has_audio', 'height',
+      'actual_cost_usd', 'artifact_id', 'artifact_metadata_uri', 'artifact_path', 'artifact_sha256',
+      'artifact_uri', 'duration_s', 'fps', 'has_audio', 'height',
       'job_id', 'qc_issues', 'qc_method', 'qc_score', 'qc_verdict', 'real_length_s', 'resolution', 'status', 'width',
     ]);
     expect(o.job_id).toBe('vid-fixture-0001');

@@ -52,6 +52,7 @@ import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow } from '../store/shot.js';
 import { resolveShotTakes, selectedTake, takeVerdictFor, upsertTake } from '../store/takes.js';
 import { withIdempotency } from '../store/idempotency.js';
+import { registerArtifact } from '../store/artifacts.js';
 import type { ShotRecord, ShotRef } from '../store/shot.js';
 import { sequenceGeo } from '../store/sequence.js';
 import { findAssetKindDir } from '../store/asset.js';
@@ -1035,6 +1036,20 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       costUsd: art.costUsd,
     });
 
+    // 8c. artifact registry: canonical record (sha256, duration, metadata).
+    const artifact = await registerArtifact(paths, filmId, artifactPath, {
+      kind: 'video',
+      assetId: entry.job_id,
+      metadata: {
+        shot_id: entry.shot_id,
+        qc_verdict: qc.verdict,
+        qc_score: qc.score,
+        qc_method: qc.qcMethod,
+        qc_issues: qc.reasons,
+        duration_s: durationS,
+      },
+    });
+
     // 9. snake_case wire output; retention: Vultr keeps content 7 days —
     //    warn under 48h remaining so the take is re-downloaded, not lost
     const expiresIn = hoursUntil(st.expiresAt);
@@ -1042,6 +1057,10 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       job_id: updated.job_id,
       status: 'completed',
       artifact_path: updated.artifact_path,
+      artifact_id: artifact.asset_id,
+      artifact_uri: artifact.uri,
+      artifact_sha256: artifact.sha256,
+      artifact_metadata_uri: artifact.metadata_uri,
       actual_cost_usd: updated.actual_cost_usd,
       ...(art.realSeconds !== undefined ? { real_length_s: art.realSeconds } : {}),
       ...(reportedWidth !== undefined ? { width: reportedWidth } : {}),
@@ -1237,6 +1256,20 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
           jobId,
           verdict: takeVerdictFor(qc.verdict),
           costUsd: 0,
+        });
+
+        // The import is a real artifact too: one canonical registry record.
+        await registerArtifact(paths, filmId, destPath, {
+          kind: 'video',
+          assetId: jobId,
+          metadata: {
+            shot_id: shot.id,
+            source_platform: a.source_platform ?? 'local',
+            qc_verdict: qc.verdict,
+            qc_score: qc.score,
+            qc_method: qc.qcMethod,
+            duration_s: durationS,
+          },
         });
 
         await appendLine(
