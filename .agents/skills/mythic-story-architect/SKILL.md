@@ -1,45 +1,34 @@
 ---
 name: mythic-story-architect
-description: Use when conceiving, breaking, or outlining a Dark Mythological thriller film, cold open, or episodic arc before any scene or shot is scripted.
+description: Use when conceiving, breaking, or outlining a grand Dark Mythological feature film, cold open, or episodic saga before any scene or shot is scripted.
 ---
 
-# Mythic Story Architect
+# Mythic Story Architect (Grand Theatrical Edition)
 
 ## Overview
-Build **Primal Dark Mythological Cinema**: universal, heart-wrenching human bonds (betrayed king, condemned mother, forsaken soldier, thrown sacrifice) collided with ancient, hyper-rational nonhuman realms. **Primal emotion + terrifying creature devotion wins 20M–100M clicks; invisible world rules & shocking betrayals win 15+ minute watch time.**
+Build **Grand Dark Mythological Cinema** in the lineage of *The Last Witch Hunter*, *The Northman*, *Dune*, and *Sicario*: ancient orders, cursed immortality, blood covenants, monumental scale, and devastating personal sacrifice. **Never write fairytale pet-monster plots or dry bureaucratic legal loopholes.**
 
 ## Iron Laws — No Exceptions
-1. **Primal Myth First, Rules Invisible (NO Dry Legal/Sci-Fi Puzzles):** NEVER write courtroom clerk tricks, tax/quarantine loopholes, or medical/engineering gadget plots (`hydrophones`, `serum tubes`, `disinheritance writs`). Ground every premise in timeless primal bloodlines & archetypes: **Crown, Child, Mother, Brother, Bride, Prisoner, Beast, Dragon, Oath, Vengeance.** World rules govern consequences *underneath*, never as dry dialogue lectures.
-2. **ZERO Fairytale Slop or Black-Screen Openings (`0:00–0:25`):** Never pitch cute pet dragons, random jump-scares, extended black frames, or `0:25` title interruptions. Open frame `0:00` on an unmistakable physical act of mercy, betrayal, or dread.
-3. **`But / Therefore` Causality Only:** Never link beats with *"and then"*. Every turn wounds deeper: tenderness between human & monster contrasted against ruthless betrayal by human kin.
-4. **Prop & Cast Math Ledger Required:** Track exact headcount and key object counts per scene (`3 launched - 2 destroyed = 1 returning`). Max `1–2` hero subjects per close action beat — **NO "dozens of pale hands" AI-breaking crowds**.
-
-```dot
-digraph greenlight_gate {
-    rankdir=LR;
-    "Premise Idea" -> "Enforceable Treaty + Bio Rule?" [shape=diamond];
-    "Enforceable Treaty + Bio Rule?" -> "Reject / Redesign" [label="no"];
-    "Enforceable Treaty + Bio Rule?" -> "3-Layer Reddington Leverage?" [shape=diamond];
-    "3-Layer Reddington Leverage?" -> "Reject / Redesign" [label="no"];
-    "3-Layer Reddington Leverage?" -> "Title + 0:00-0:30 Hook Ready?" [shape=diamond];
-    "Title + 0:00-0:30 Hook Ready?" -> "Write Script (subtext-screenplay-writer)" [label="yes"];
-}
-```
+1. **Grand Mythic Stakes First (NO Fairytale Pets, NO Bureaucratic Loopholes):**
+   - **BANNED:** Cute baby monsters hidden under floorboards, tame dragon buddies, tax/quarantine/building-code tricks, or courtroom-clerk gotchas (`"Clause Four says three inches"`).
+   - **REQUIRED:** Ancient Orders & Priesthoods, Blood Oaths, Immortal Cost, Cursed Relics, Moral Corruption, Forbidden Lineage, and Irreversible Sacrifice (`Crown, Order, Relic, Curse, Bloodline, Martyr, Oath, Ruin`).
+2. **ZERO Black-Screen Openings or Narrator Lore Dumps (`0:00–0:30`):** Open frame `0:00` *in media res* inside an active ritual, arrest, execution, or breach. No `"For centuries..."` narration; no 5s fade-ins.
+3. **`But / Therefore` Causality Only:** Never link scenes with *"and then"*. Every turn deepens the moral wound: mercy triggers betrayal; duty forces treason; saving the world costs the hero's own soul or immortality.
+4. **Prop & Cast Math Ledger Required:** Track exact headcount and key object counts per scene (`3 reliquaries carried -> 1 shattered -> 2 remaining`). Cap foreground hero subjects at `1–2` per close action beat — **zero AI-morphing crowd blobs**.
 
 ## Mandatory Deliverables Before Scripting
-1. **Treaty World Operating System (`Institution · Treaty · Enforcement · Biology · Jurisdiction · Leverage · Irreversible Price`)** — see [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md).
-2. **3-Layer Objective Stack:** `Apparent Objective` | `Actual Objective` | `Hidden Objective`.
-3. **5-Beat Cold Open (`0:00–0:30`):** Impossible procedural act (`0–3s`) -> operational tools (`3–8s`) -> expectation violation (`8–14s`) -> 1–2 weaponized lines (`14–21s`) -> irreversible institutional shift (`21–30s`).
-4. **90–120s Re-Stakes Cadence & Serialized Lore (`universeLinks`):** Long-form (`10–18m`) acts MUST escalate stakes every `90–120s` via physical/legal reversals (Midpoint Objective Flip at `~50%`, False Compliance Trap at `~75%`), recording surviving witnesses and unpaid debts in `film.json` (`universeLinks`) for sequel binge hooks.
-5. **18-Min Narrative Pressure Map + Continuity Math Table**, registered via `film_create` and `sequence_state_plan`.
+1. **Mythic World Operating System (`Order/Institution · Ancient Pact · Relic/Curse · Biological Cost · Sacred Threshold · Moral Leverage · Irreversible Price`)** — see [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md).
+2. **3-Layer Character Objective Stack:** `Apparent Objective` (what they claim) | `Actual Objective` (what they want in the room) | `Irreversible Price` (what victory permanently destroys).
+3. **5-Beat Cold Open (`0:00–0:30`):** Unmistakable ritual/consequence image (`0–3s`) → physical tools/relics (`3–8s`) → expectation shattered (`8–14s`) → 1–2 weaponized lines (`14–21s`) → irreversible point-of-no-return (`21–30s`).
+4. **90–120s Re-Stakes Escalation & Serialized Lore (`universeLinks`):** Long-form (`16–25m`) acts escalate every `90–120s` via moral/physical reversals (Midpoint Truth Flip at `~50%`, False Sanctuary Trap at `~75%`), recording surviving witnesses and unpaid blood-debts in `film.json` (`universeLinks`).
+5. **Pressure Map + Continuity Math Table**, registered via `film_create` and `sequence_state_plan`.
 
 ## Red Flags — Stop & Re-Break If You Think This
 | Rationalization | Reality & Fix |
 | --- | --- |
-| *"Budget is tight; skip treaty depth and summarize in narration."* | Summarized lore kills YouTube retention. Replace dialogue lectures with one physical boundary rule violated on camera. |
-| *"A moody 5s black screen builds atmosphere before the scene."* | Viewers swipe off black screens in 2s. Open on frame 0:00 with physical procedural action. |
-| *"Dramatic monster hands/crowd swarming adds cheap scale."* | Multi-limb crowds hallucinate and morph in AI video. Cap foreground bodies at `1–2` and imply scale via architecture and sound. |
-| *"Let's pick an artistic 2-word title like 'THE ASH CLAUSE'."* | Cryptic 2-word titles fail cold browse CTR. Hand title & thumbnail to `youtube-thumbnail-packaging-director`. |
-| *"This clever sci-fi/legal loophole makes the human smart."* | Audiences don't crave legal trivia or gadget names — they click raw emotion (`Mother / King / Child / Beast / Betrayal`). Hide the mechanics underneath visceral drama. |
+| *"A cute hidden creature makes the hero relatable."* | Fairytale pet tropes shrink the film to YA slop. Ground attachment in mortal devotion, shared curse, or tragic duty. |
+| *"A clever legal/measurement loophole makes the lead smart."* | Building-code trivia kills mythic awe. Make the protagonist exploit a **sacred oath, blood cost, or enemy hypocrisy** at personal ruin. |
+| *"A moody 5s black screen + narrator sets up the 500-year lore."* | Viewers swipe off in 2s. Open on frame `0:00` with physical ritual/consequence in overcast daylight or motivated firelight. |
+| *"Let's use a cryptic 2-word title like 'THE ASH CLAUSE'."* | Fails cold browse CTR. Hand title & `16:9` still to `youtube-thumbnail-packaging-director`. |
 
 **NEXT REQUIRED SKILL:** `subtext-screenplay-writer` once outline and Continuity Math Ledger are locked.

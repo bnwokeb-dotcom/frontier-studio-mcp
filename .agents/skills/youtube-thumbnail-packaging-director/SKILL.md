@@ -1,26 +1,21 @@
 ---
 name: youtube-thumbnail-packaging-director
-description: Use when authoring YouTube titles, designing high-CTR 16:9 thumbnail plates, localizing subtitles, or carving 9:16 feeder Shorts from a long-form film.
+description: Use when authoring YouTube titles, designing high-CTR 16:9 theatrical thumbnail plates, localizing subtitles, or carving 9:16 feeder clips from a long-form film.
 ---
 
-# YouTube Thumbnail & Packaging Director
+# YouTube Thumbnail & Packaging Director (Theatrical Standard)
 
 ## Overview
-Turn dark cinema into high-CTR YouTube clicks without cheap collage clickbait or invisible black-mud frames. One package must pass the **150px Mobile Readability Test** in 0.2 seconds and funnel Shorts viewers directly into long-form watch sessions.
+Package grand Dark Mythological cinema for maximum YouTube click-through without cheap collage clickbait, YA fairytale wording, or illegible muddy black frames. Every package must pass the **150px Mobile Readability Test** in 0.2 seconds.
 
 ## Iron Laws — No Exceptions
-1. **ZERO Vague 2-Word Titles or Technical/Legal Jargon:** Every long-form title MUST use timeless primal English (`King, Queen, Mother, Child, Soldier, Prisoner, Bride, Dragon, Beast, Monster, Forest, Pit, Blood, Crown`) executing `Recognizable Human + Extraordinary Creature/Encounter + Impossible/Heartbreaking Twist` (`<= 95` chars hard cap, **front-load core hook `<= 60` chars**). Ban dry bureaucratic/sci-fi nouns (`Notary, Quarantine, Garrison, Sea-Lock, Disinheritance, Aquifer`). Zero ending-twist spoilers.
-2. **Dedicated `16:9` Thumbnail Generation:** NEVER crop a dark/motion-blurred `2.39:1` video still or leave hollow empty sky bars for overlaid clickbait text. Render a purpose-built `16:9` still (`flow_prompt_plate` / `keyframe_build`) directly depicting the core contradiction event inside the film.
-3. **50%+ Figure-Ground Luminance Delta (The `150px` Squint Rule):** Separate dark armor/creature silhouettes sharply against bright overcast limestone mist, sunlit sandstone haze, or (for subterranean scenes) a bright `5600K` stone skylight shaft + pale mist rim. **Max `2` dominant figures** (any optional 3rd subordinate figure restricted to `< 8%` recessed silhouette, never 3 equal subjects) + `1` saturated focal prop/eye highlight. Zero YouTube arrows, circles, or text collage.
-4. **Bottom-Right Safe Zone:** Never place hands, faces, or critical objects in the lower-right `22%` quadrant masked by YouTube duration badges.
-5. **1 Film → 3–4 Feeder `9:16` Shorts + `MULTISUB`:** Use `clip_plan_viral` and `clip_render_viral` (`active-speaker` / center-safe framing) on top confrontation scenes + localize ASS/SRT captions for global non-English watch time.
-
-## Red Flags — Reject Package If Caught
-| Package Failure | Exact Cure |
-| --- | --- |
-| Black/orange cave fight frame cropped to 16:9 | Separate `16:9` overcast courtyard confrontation still with pale stone rim |
-| Static dead space *"left third empty for title placement"* | Fill frame purposefully with the **1 physical contradiction** (creature snapping shackle onto king's gold cuff) |
-| Cryptic fantasy noun title (*"CONCORDAT"*, *"ASH CLAUSE"*) | Rewrite using `Human + Creature + Impossible Twist` formula |
-| Long-form launched alone with zero Shorts | Generate 3 hook-first `24–38s` vertical clips via `clip_render_viral` pointing to the feature |
+1. **Grand Primal English Titles (NO YA Fairytale or Bureaucratic Jargon):**
+   - Formula: `Recognizable Human + Extraordinary Relic/Force/Encounter + Irreversible Twist` (`<= 95` chars, **front-load core hook `<= 60` chars**).
+   - **BANNED:** Cryptic 2-word titles (`"THE ASH CLAUSE"`), bureaucratic jargon (`Notary, Quarantine, Registry, Disinheritance`), or cute pet-monster hooks.
+   - **GOOD EXAMPLE:** `"He Guarded the Plague Seal for 400 Years. His Own Order Was Bleeding It"`
+2. **Dedicated `16:9` Theatrical Key-Art Still:** Never crop a dark/blurred `2.39:1` video take. Render a bespoke `16:9` `flow_prompt_plate` / `keyframe_build` composition depicting the film's central physical contradiction.
+3. **50%+ Figure-Ground Luminance Delta (`150px` Squint Rule):** Separate dark iron/armored silhouettes sharply against pale overcast chalk mist, blown skylight shafts, or sunlit salt dust. **Max `2` dominant subjects** (optional 3rd strictly `< 8%` recessed silhouette) + `1` saturated focal accent (`<= 5%` frame). Zero YouTube arrows, circles, or reaction-face collages.
+4. **Bottom-Right Safe Zone:** Keep all faces, hands, and focal relics out of the lower-right `22%` masked by YouTube duration badges.
+5. **1 Feature → 3–4 Feeder `9:16` Shorts + `MULTISUB`:** Carve center-safe `24–38s` vertical confrontation scenes via `clip_plan_viral` + `clip_render_viral`, paired with aligned localized `.srt`/`.ass` packs.
 
 **PACKAGING EXAMPLES & TITLE MATRIX:** See [packaging-and-feeder-funnel.md](references/packaging-and-feeder-funnel.md).

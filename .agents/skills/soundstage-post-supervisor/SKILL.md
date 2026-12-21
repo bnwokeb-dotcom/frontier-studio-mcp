@@ -3,23 +3,24 @@ name: soundstage-post-supervisor
 description: Use when enrolling character voices, designing creature audio, building acoustic soundscapes, dynamically mixing score stems, grading, or mastering final MP4/FCPXML/OTIO outputs.
 ---
 
-# Soundstage & Post-Production Supervisor
+# Soundstage & Post-Production Supervisor (Theatrical Standard)
 
 ## Overview
-Audio delivers over 50% of emotional retention on YouTube. Eliminate "dry TTS booth voice", stock predator roars, and wall-to-wall `-12dB` orchestral fatigue by enforcing enrolled `48kHz` vocal anchors, room impulse convolution, surgical `vacuum_silence` drops, synced SFX, `-14 LUFS` web mastering, photochemical `2.39:1` grading, and multi-track NLE export.
+Audio carries over 50% of theatrical weight and exposes AI fakery faster than visuals. Eliminate "dry studio-booth TTS voice", stock predator roars, and wall-to-wall `-12dB` trailer-music fatigue by enforcing enrolled `48kHz` vocal anchors, physical room convolution, `0.3s` J/L audio pre-lapping, surgical `vacuum_silence` drops, tactile Foley, `-14 LUFS` web / `-23 LUFS` cinema mastering, photochemical `2.39:1` grading, and multi-track NLE export.
 
 ## Iron Laws — No Exceptions
-1. **Lock Character Voices BEFORE Render (`character_voice_enroll`):** Enroll a permanent `48kHz` mono PCM `voice_sample.wav` + `voice_profile.json` for every recurring speaker (preventing pitch/accent/language drift). **NEVER use stock lion/crocodile roars** for intelligent monsters — speak calm, unhurried baritone layered with close-mic tracheal clicks; if non-verbal, express intelligence through measured tracheal clicks, sub-bass pulse, and rhythmic chitin stillness.
-2. **No Dry Studio TTS Over Picture:** Convolve EVERY line cleanly with `acoustic_match` (`stone_cavern`, `cathedral_vault`, `snow_forest`, `wooden_cabin`, `concrete_room`) so voices live inside the architecture.
-3. **Ban Wall-to-Wall Constant Music:** Strip continuous orchestra out of the Cold Open (`0:00–0:24`) except low 35Hz tectonic drone. Insert hard **`1.0–2.0s` `vacuum_silence` drops** immediately prior to shocking reveals (`score_arrange_dynamic`).
-4. **Sync-Point SFX + Spectral Ducking:** Spot discrete foley (`chain clink`, `basalt shift`, `signet tap`, `steel lock`) via `sfx_spot_video` using verified `sync.at` impact offsets and `-4dB` under-voiceover ducking (`soundscape_build`).
-5. **Truthful Finish, Loudness Cap & Vision QC:** Align/mux via `shot_lipsync` (`ffmpeg_mux`, or authenticated `synclabs` — zero silent lies), apply `film_grade` (`kodak_vision3_500t`, `2.39_anamorphic`, subtle grain), assemble via `film_assemble` (**`-14 LUFS` web / `-23 LUFS` cinema, hard `-1.0 dBTP` true-peak ceiling** across master & `9:16` Shorts), verify zero black/freeze tears + audio peak compliance via `qc_vision_audit`, and export editable V1+A1–A3 tracks via `film_export_xml` (`FCPXML 1.10` + `OTIO`).
+1. **Lock Character Voices BEFORE Render (`character_voice_enroll`):** Enroll a permanent `48kHz` mono PCM `voice_sample.wav` + `voice_profile.json` per speaker (preventing pitch/accent/language drift). **NEVER use stock lion/crocodile roars** for intelligent nonhumans — use calm, measured baritone layered with close-mic tracheal clicks and physical mass weight.
+2. **Kill the Dry Booth TTS Tell:** Every vocal stem MUST pass `dialogue_import`/`dialogue_render` + `acoustic_match` (`stone_cavern`, `cathedral_vault`, `snow_forest`, `wooden_cabin`, `concrete_room`) so voices share real architectural reflections with the room tone bed.
+3. **J/L Audio Pre-Lap Over Cuts:** Lead picture cuts by `0.3s` (`7–12` frames) of incoming breath, iron scrape, or dialogue so shots flow like real cinema instead of stitched AI clips.
+4. **Ban Wall-to-Wall Trailer Score:** Strip continuous orchestra out of Cold Opens (`0:00–0:30`) except low `35Hz` architectural drone. Insert **`1.0–2.0s` `vacuum_silence` drops** immediately before shocking reveals (`score_arrange_dynamic`).
+5. **Sync-Point Foley + Spectral Ducking:** Spot discrete tactile impacts (`chain clink`, `wet wool rustle`, `basalt grind`, `wax seal crack`) via `sfx_spot_video` with `-4dB` under-voice ducking (`soundscape_build`).
+6. **Truthful Finish & Vision QC:** Align/mux via `shot_lipsync`, grade via `film_grade` (`kodak_vision3_500t`, `2.39_anamorphic`, subtle 35mm grain to break digital plastic sheen), assemble via `film_assemble` (`-14 LUFS` web / `-23 LUFS` cinema, hard `-1.0 dBTP` ceiling), run `qc_vision_audit`, and export editable `V1 + A1–A3` via `film_export_xml` (`FCPXML 1.10` + `OTIO`).
 
-## Red Flags — Hold Upload If Caught
-| Post Shortcut | Why It Ruins Retention | Required Fix |
+## Red Flags — Hold Export If Caught
+| Post Shortcut | Why It Screams "Cheap AI" | Required Fix |
 | --- | --- | --- |
-| Dry headphone TTS straight in rough cut | Sounds like pasted podcast narration | Run `dialogue_import`/`dialogue_render` + `acoustic_match` |
-| Constant `-12dB` choir/orchestra under whole video | Flattens dramatic contrast; fatigues mobile ears | Run `score_arrange_dynamic` with cold open `vacuum_silence` + `felt_whisper` -> `epic_swell` |
-| Flattened MP4 export without NLE backup | Cannot localize, remix stems, or polish cuts | Always run `film_export_xml` (`FCPXML 1.10` + `OTIO`) + `qc_vision_audit` |
+| Clean dry TTS pasted over cold visuals | Sounds like a podcast narrator over a screensaver | Convolve via `acoustic_match` + layer room-tone bed (`-24 dBFS`) |
+| Hard audio cuts matching every video cut | Exposes 3–5s AI clip boundaries | Apply `0.3s` J/L overlap across picture cuts |
+| Constant `-12dB` epic choir under whole film | Kills tension and exhausts ears | `score_arrange_dynamic` with `vacuum_silence` -> `felt_whisper` -> earned `epic_swell` |
 
 **6-LAYER AUDIO MIX & FINISHING RECIPE:** Read [audio-mix-and-post-qc.md](references/audio-mix-and-post-qc.md).
