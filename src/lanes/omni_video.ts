@@ -98,6 +98,18 @@ export class OmniVideoLane implements VideoLane {
         'render at 16:9 and crop to 2.39:1 in the grade, or use the vultr lane for 21:9',
       );
     }
+    if (req.referenceImages && req.referenceImages.length > 6) {
+      throw errValidation(
+        `Omni accepts at most 6 reference images (got ${req.referenceImages.length})`,
+        'keep the strongest 6: character identity sheets first, then location/prop',
+      );
+    }
+    if (req.referenceImages?.length && (req.firstFrame || req.lastFrame)) {
+      throw errValidation(
+        'reference images and first/last frame are different Omni modes — pass one or the other',
+        'use reference images for identity consistency, or first/last frame for keyframe bridging',
+      );
+    }
   }
 
   async submit(req: VideoLaneRequest): Promise<VideoJobRef> {
@@ -109,6 +121,9 @@ export class OmniVideoLane implements VideoLane {
     const input: Array<Record<string, unknown>> = [];
     if (req.firstFrame) input.push({ type: 'image', data: req.firstFrame.data.toString('base64'), mime_type: req.firstFrame.mimeType });
     if (req.lastFrame) input.push({ type: 'image', data: req.lastFrame.data.toString('base64'), mime_type: req.lastFrame.mimeType });
+    for (const ri of req.referenceImages ?? []) {
+      input.push({ type: 'image', data: ri.data.toString('base64'), mime_type: ri.mimeType });
+    }
     for (const rv of req.referenceVideos ?? []) {
       input.push({ type: 'video', data: rv.data.toString('base64'), mime_type: rv.mimeType });
     }
@@ -126,7 +141,14 @@ export class OmniVideoLane implements VideoLane {
         resolution: resolutionForQuality(req.quality),
         duration: `${req.durationS}s`,
       },
-      ...(req.seed !== undefined ? { generation_config: { seed: req.seed } } : {}),
+      ...(req.seed !== undefined || req.referenceImages?.length
+        ? {
+            generation_config: {
+              ...(req.seed !== undefined ? { seed: req.seed } : {}),
+              ...(req.referenceImages?.length ? { video_config: { task: 'reference_to_video' } } : {}),
+            },
+          }
+        : {}),
     };
     const res = await this.fetchFn(this.interactionsUrl(), {
       method: 'POST',

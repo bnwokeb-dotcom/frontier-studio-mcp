@@ -143,3 +143,66 @@ describe('OmniVideoLane result with reference-video conditioning (regression)', 
     expect(art.data.toString()).toBe('model-output-video-bytes');
   });
 });
+
+describe('OmniVideoLane reference images (reference-to-video, official docs 2026-12-21)', () => {
+  function captureLane() {
+    const captured = { bodies: [] as any[] };
+    const fetchFn: FetchLike = async (url, init) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.endsWith('/interactions') && init?.method === 'POST') {
+        captured.bodies.push(JSON.parse(String(init.body)));
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_ref', status: 'in_progress', object: 'interaction' }) };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    return { lane: new OmniVideoLane('proj', CREDS, fetchFn), captured };
+  }
+
+  const refImg = (label: string) => ({ data: Buffer.from(label), mimeType: 'image/png' });
+
+  it('sends reference images as image parts and sets video_config.task=reference_to_video', async () => {
+    const { lane, captured } = captureLane();
+    await lane.submit(req({ referenceImages: [refImg('sheet-a'), refImg('plate-b')] }));
+    const body = captured.bodies[0];
+    const images = body.input.filter((p: any) => p.type === 'image');
+    expect(images).toHaveLength(2);
+    expect(Buffer.from(images[0].data, 'base64').toString()).toBe('sheet-a');
+    expect(images[0].mime_type).toBe('image/png');
+    expect(body.generation_config?.video_config?.task).toBe('reference_to_video');
+  });
+
+  it('refuses reference images combined with firstFrame/lastFrame (frames-XOR-references)', async () => {
+    const { lane } = captureLane();
+    await expect(
+      lane.submit(req({ referenceImages: [refImg('a')], firstFrame: { data: Buffer.from('f'), mimeType: 'image/png' } })),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      lane.submit(req({ referenceImages: [refImg('a')], lastFrame: { data: Buffer.from('l'), mimeType: 'image/png' } })),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('enforces the 6-image limit (official: up to 6 reference images)', async () => {
+    const { lane } = captureLane();
+    await expect(
+      lane.submit(req({ referenceImages: Array.from({ length: 7 }, (_, i) => refImg('r' + i)) })),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('keeps the seed alongside the reference task (no seed loss)', async () => {
+    const { lane, captured } = captureLane();
+    await lane.submit(req({ referenceImages: [refImg('a')], seed: 4242 }));
+    const body = captured.bodies[0];
+    expect(body.generation_config).toMatchObject({ seed: 4242 });
+    expect(body.generation_config.video_config.task).toBe('reference_to_video');
+  });
+
+  it('leaves the body unchanged when no reference images are given', async () => {
+    const { lane, captured } = captureLane();
+    await lane.submit(req());
+    const body = captured.bodies[0];
+    expect(body.generation_config?.video_config).toBeUndefined();
+  });
+});

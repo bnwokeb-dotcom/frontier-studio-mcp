@@ -25,6 +25,9 @@ export interface VideoLaneRequest {
   lastFrame?: { data: Buffer; mimeType: string };
   seed?: number; // per-sequence consistency seed (Omni generation_config.seed)
   referenceVideos?: Array<{ data: Buffer; mimeType: string }>; // previz/motion conditioning (Omni ≤3)
+  /** Reference images for reference-to-video (Omni ≤6, max 3/character, ≤2 characters).
+   *  Mutually exclusive with firstFrame/lastFrame — the frames-XOR-references law. */
+  referenceImages?: Array<{ data: Buffer; mimeType: string }>;
 }
 
 export interface VideoJobRef {

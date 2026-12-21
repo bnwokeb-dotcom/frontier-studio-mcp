@@ -66,6 +66,7 @@ import { VultrLane } from '../lanes/vultr.js';
 import { VertexVideoLane } from '../lanes/vertex_video.js';
 import { OmniVideoLane } from '../lanes/omni_video.js';
 import { compileRenderPrompt } from '../prompt/render_compile.js';
+import { buildReferenceSet } from '../lanes/reference_set.js';
 import { H3_REAL_LENGTHS } from '../lanes/video.js';
 import type { VideoLane, VideoQuality } from '../lanes/video.js';
 import { guard, out } from './registry.js';
@@ -117,6 +118,50 @@ async function findPlate(
     }
   }
   return undefined;
+}
+
+/**
+ * Reference-to-video: load the character sheet.png / location plate.png for
+ * every shot ref (identity conditioning — Omni reference images). Enforces the
+ * official reference-set law (max 6 images, 3 per character, 2 characters)
+ * via buildReferenceSet before any bytes are read.
+ */
+async function loadReferenceImages(
+  paths: StudioPaths,
+  filmId: string,
+  refs: ShotRef[],
+): Promise<{ data: Buffer; mimeType: string }[]> {
+  const KIND_DIR: Record<string, AssetKindDir> = {
+    character: 'characters', location: 'locations', prop: 'props', style: 'styles', size_ref: 'props',
+  };
+  const candidates: Array<{ assetId: string; role: 'character' | 'location' | 'prop' | 'style'; path: string }> = [];
+  for (const ref of refs) {
+    const role = ref.role === 'size_ref' ? 'prop' : ref.role;
+    const kindDir = KIND_DIR[ref.role] ?? 'props';
+    const file = ref.role === 'character' ? 'sheet.png' : 'plate.png';
+    candidates.push({
+      assetId: ref.assetId,
+      role,
+      path: `${paths.assetDir(filmId, kindDir, ref.assetId)}/${file}`,
+    });
+  }
+  // legality law first (throws VALIDATION on >6 / >3 per character / >2 characters)
+  buildReferenceSet(candidates);
+  const images: { data: Buffer; mimeType: string }[] = [];
+  for (const c of candidates) {
+    try {
+      images.push({ data: await readFile(c.path), mimeType: 'image/png' });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+  }
+  if (images.length === 0) {
+    throw errValidation(
+      'reference_images requested but no sheet.png/plate.png found for the shot refs',
+      'build the character sheets (character_sheet_build) and location plate (keyframe_build) first',
+    );
+  }
+  return images;
 }
 
 async function firstExistingFile(candidates: string[]): Promise<string | undefined> {
@@ -329,6 +374,7 @@ export async function submitShotRender(opts: {
   firstFrame?: { data: Buffer; mimeType: string }; // repair extend OR staged plate override
   lastFrame?: { data: Buffer; mimeType: string }; // first+last bridge (Vertex lane)
   referenceVideos?: Array<{ data: Buffer; mimeType: string }>; // Blender previz conditioning (omni)
+  referenceImages?: Array<{ data: Buffer; mimeType: string }>; // identity refs (omni reference-to-video)
   strictStaging?: boolean;
   laneName?: 'vultr' | 'vertex' | 'omni';
   tool: string; // ledger tool name: 'render_shot' | 'repair_shot'
@@ -366,7 +412,9 @@ export async function submitShotRender(opts: {
 
   // 3. the identity carrier: the caller's firstFrame (repair extend),
   //    or auto-chain from parent shot's tail frame, else the keyframe plate.
-  let firstFrame = opts.firstFrame;
+  //    Reference-to-video mode (referenceImages) is frames-XOR-references:
+  //    no first/last frame is resolved — the reference images carry identity.
+  let firstFrame = opts.referenceImages ? undefined : opts.firstFrame;
   const chainId = opts.chainFromShotId || shot.chainFromShotId;
   if (!firstFrame && (chainId || shot.continuity === 'continuous')) {
     let resolvedParentId = chainId;
@@ -408,7 +456,7 @@ export async function submitShotRender(opts: {
     }
   }
 
-  if (!firstFrame) {
+  if (!firstFrame && !opts.referenceImages) {
     if (opts.strictStaging && (shot.refs ?? []).some((r) => r.role === 'character')) {
       throw errValidation(
         `shot "${shot.id}" references character assets without a staged composite first_frame_path or tail_frame chain (strict_staging refused raw empty location plate.png)`,
@@ -520,6 +568,7 @@ export async function submitShotRender(opts: {
     firstFrame,
     ...(opts.lastFrame ? { lastFrame: opts.lastFrame } : {}),
     ...(opts.referenceVideos ? { referenceVideos: opts.referenceVideos } : {}),
+    ...(opts.referenceImages ? { referenceImages: opts.referenceImages } : {}),
     ...(laneName === 'omni' ? { seed: sequenceSeed(filmId, shot.sequence) } : {}),
   };
 
@@ -555,6 +604,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     lane: z.enum(['vultr', 'vertex', 'omni']).optional(),
     strict_staging: z.boolean().optional(),
     reference_video_path: z.string().optional(),
+    reference_images: z.boolean().optional(),
   }, async (a) => guard(async () => {
     // 1. args
     if (!a.shot_id.trim()) {
@@ -568,6 +618,14 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
 
     // 3. shot exists
     const shot = await shotShow(paths, filmId, a.shot_id);
+
+    // 3b. frames-XOR-references: refuse the conflict before ANY file read
+    if (a.reference_images && (a.first_frame_path?.trim() || a.last_frame_path?.trim() || a.reference_video_path?.trim())) {
+      throw errValidation(
+        'reference_images cannot be combined with first_frame_path, last_frame_path or reference_video_path',
+        'reference-to-video carries identity from the reference images alone — drop the frame/previz args',
+      );
+    }
 
     const firstFrame = a.first_frame_path?.trim()
       ? await readRefImage(paths, studioRoot, filmId, a.first_frame_path)
@@ -589,6 +647,14 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       referenceVideos = [{ data, mimeType }];
     }
 
+    // identity reference images (reference-to-video): sheet.png per character,
+    // plate.png per location, legality law enforced by loadReferenceImages.
+    // frames-XOR-references: refuse combining with first/last frame or previz.
+    let referenceImages: Array<{ data: Buffer; mimeType: string }> | undefined;
+    if (a.reference_images) {
+      referenceImages = await loadReferenceImages(paths, filmId, shot.refs);
+    }
+
     // 4–8. the shared ladder (ONE copy — repair_shot reuses it verbatim)
     const sub = await submitShotRender({
       studioRoot,
@@ -600,6 +666,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       ...(firstFrame ? { firstFrame } : {}),
       ...(lastFrame ? { lastFrame } : {}),
       ...(referenceVideos ? { referenceVideos } : {}),
+      ...(referenceImages ? { referenceImages } : {}),
       ...(a.lane ? { laneName: a.lane } : {}),
       ...(a.strict_staging ? { strictStaging: true } : {}),
       chainFromShotId: a.chain_from_shot_id,
