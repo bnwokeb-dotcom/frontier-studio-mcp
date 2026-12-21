@@ -15,6 +15,7 @@ import { shotShow, type ShotRecord } from '../store/shot.js';
 import { readJobs, type VideoJobEntry } from '../store/jobs.js';
 import { resolveShotTakes, selectedTake } from '../store/takes.js';
 import { listArtifacts } from '../store/artifacts.js';
+import { activeVoiceLock, readVoiceBible } from '../store/voice_bible.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { lintShotContract, type ShotContractInput } from '../qa/shot_contract.js';
 import { uploadToR2 } from '../storage/r2.js';
@@ -1267,6 +1268,12 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           const voiceLocks: Record<string, string> = {};
           for (const ref of shot.refs) {
             if (ref.role !== 'character') continue;
+            // The Voice Bible is authoritative; the legacy profile is a fallback.
+            const lock = await activeVoiceLock(paths, filmId, ref.assetId);
+            if (lock) {
+              voiceLocks[ref.assetId] = lock.voice_lock_id;
+              continue;
+            }
             try {
               const profile = JSON.parse(
                 await readFile(join(paths.assetDir(filmId, 'characters', ref.assetId), 'voice_profile.json'), 'utf8'),
@@ -1405,6 +1412,13 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
         const timelines = (await readdir(join(paths.filmDir(filmId), 'timelines')).catch(() => [] as string[])).sort();
         const roughCut = await probeMedia(join(paths.rendersDir(filmId), 'rough_cut.mp4'));
 
+        const voiceLockIds: string[] = [];
+        for (const asset of assets) {
+          if (asset.kind !== 'character') continue;
+          const bible = await readVoiceBible(paths, filmId, String(asset.asset_id));
+          if (bible?.active_lock_id) voiceLockIds.push(bible.active_lock_id);
+        }
+
         return out({
           schema_version: 1,
           project_id: filmId,
@@ -1418,7 +1432,8 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           },
           // false = the subsystem does not exist yet; it is not an empty list.
           capabilities: {
-            voice_lock: false,
+            voice_lock: true,
+            voice_synthesis_lock: false,
             lighting_contract: false,
             keyframe_gate: false,
             stem_package: false,
@@ -1428,7 +1443,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
             structured_takes: true,
             artifact_registry: true,
           },
-          voice_lock_ids: [],
+          voice_lock_ids: voiceLockIds,
           lighting_contracts: [],
           keyframes: [],
           clips,

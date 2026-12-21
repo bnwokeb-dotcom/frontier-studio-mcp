@@ -52,3 +52,18 @@ contract linter, idempotency and the manifest do not.
 5. **Lighting Bible + keyframe-gated render.**
 6. **Stem pipeline + scene audio package.**
 7. **`SIM_MCP_HANDOFF.md`** with tool names, required fields and failure codes.
+
+## Built since the audit (same day)
+
+| Item | Status | Where |
+|---|---|---|
+| Shot-contract linter | done | `qc_lint_shot`, `src/qa/shot_contract.ts` (exclusions allowlist, no anatomy negatives) |
+| Project manifest | done | `project_get_manifest` (capability map included) |
+| Structured errors | done | `StudioError` now carries `code, message, next_action, retryable, stage, details, correlation_id` |
+| Idempotency | done for `render_shot` | `src/store/idempotency.ts`, `.idempotency/<sha256(tool:key)>.json` |
+| Artifact registry | done | `src/store/artifacts.ts` (`asset_id, uri, sha256, bytes, duration_ms, metadata_uri`), wired into `job_download` + `video_import` |
+| Voice Bible + locks | done (enrollment/verification) | `voice_enroll_character`, `voice_list_locks`, `voice_verify_asset`, `src/store/voice_bible.ts`; `qc_lint_shot` reads the active lock |
+
+Still open: synthesis-time voice-lock enforcement (`voice_synthesize_line`),
+lighting contract storage + keyframe gate, stem packaging, and idempotency on
+the other generation tools.

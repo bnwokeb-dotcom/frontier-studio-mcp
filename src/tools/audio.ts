@@ -33,6 +33,7 @@ import {
 } from '../qa/asr.js';
 import { generateKineticAssSubtitles } from '../clipping/pipeline.js';
 import type { TimedWord } from '../motion/spring_compositor.js';
+import { enrollVoice, readVoiceBible, verifyVoiceAsset } from '../store/voice_bible.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1055,6 +1056,100 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           specs,
           next_step: `Generate or drop WAV stems in ${stemsDir}, then call score_arrange_dynamic(film_id="${filmId}", stems_dir="${stemsDir}", shots=[...]).`,
         });
+      }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Voice Bible: versioned voice locks (enroll / list / verify)
+  // -------------------------------------------------------------------------
+
+  server.tool(
+    'voice_enroll_character',
+    'Enrolls a character voice: validates a reference stem, normalizes it to 24kHz mono LINEAR16, registers it as an artifact and appends an immutable versioned voice_lock_id to the Voice Bible.',
+    {
+      character_id: z.string(),
+      reference_audio_path: z.string(),
+      delivery_profile: z
+        .object({ pace: z.string().optional(), pitch: z.string().optional(), accent: z.string().optional(), emotion: z.string().optional() })
+        .optional(),
+      provider_config: z
+        .object({ provider: z.string().optional(), model: z.string().optional(), persona: z.string().optional(), voice_id: z.string().optional() })
+        .optional(),
+      film_id: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const src = await resolveAudioSourcePath(studioRoot, paths.filmDir(filmId), a.reference_audio_path);
+        const res = await enrollVoice(paths, filmId, {
+          characterId: a.character_id,
+          referenceAudioPath: src,
+          deliveryProfile: a.delivery_profile,
+          providerConfig: a.provider_config,
+        });
+        return out({
+          character_id: a.character_id,
+          voice_lock_id: res.voice_lock_id,
+          version: res.version,
+          reused: res.reused,
+          reference_audio_path: res.lock.reference_audio_path,
+          reference_audio_uri: res.lock.reference_audio_uri,
+          reference_sha256: res.lock.reference_sha256,
+          sample_duration_s: res.lock.sample_duration_s,
+          metadata_uri: res.lock.metadata_uri,
+          bible_path: res.bible_path,
+          warnings: res.warnings,
+        });
+      }),
+  );
+
+  server.tool(
+    'voice_list_locks',
+    'Lists the Voice Bible locks of one character (or every enrolled character in the film), marking the active lock.',
+    { character_id: z.string().optional(), film_id: z.string().optional() },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const charIds = a.character_id
+          ? [a.character_id]
+          : (await readdir(join(paths.assetsDir(filmId), 'characters')).catch(() => [] as string[])).sort();
+
+        const entries: Array<Record<string, unknown>> = [];
+        for (const charId of charIds) {
+          const bible = await readVoiceBible(paths, filmId, charId);
+          if (!bible) continue;
+          for (const lock of bible.locks) {
+            entries.push({
+              character_id: charId,
+              voice_lock_id: lock.voice_lock_id,
+              version: lock.version,
+              active: bible.active_lock_id === lock.voice_lock_id,
+              sample_duration_s: lock.sample_duration_s,
+              reference_audio_uri: lock.reference_audio_uri,
+              delivery_profile: lock.delivery_profile,
+              created_at: lock.created_at,
+            });
+          }
+        }
+        return out({ film_id: filmId, count: entries.length, locks: entries });
+      }),
+  );
+
+  server.tool(
+    'voice_verify_asset',
+    'Checks that an audio file IS a character reference stem for a voice lock: compares sha256 and duration and names the mismatch. Byte identity only — it cannot prove a synthesized line sounds like the character.',
+    {
+      character_id: z.string(),
+      audio_path: z.string(),
+      voice_lock_id: z.string().optional(),
+      film_id: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const audioPath = await resolveAudioSourcePath(studioRoot, paths.filmDir(filmId), a.audio_path);
+        const res = await verifyVoiceAsset(paths, filmId, a.character_id, audioPath, a.voice_lock_id);
+        return out(res);
       }),
   );
 
