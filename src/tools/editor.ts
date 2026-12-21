@@ -1,6 +1,6 @@
 // src/tools/editor.ts — The Cutting Room: FFmpeg rough-cut assembly, multi-track FCPXML 1.10 / OTIO export, color grading, and dialogue lip-sync.
 import { z } from 'zod';
-import { readdir, writeFile, mkdir, stat, rename, rm } from 'node:fs/promises';
+import { readdir, writeFile, appendFile, mkdir, stat, rename, rm } from 'node:fs/promises';
 import { join, resolve, dirname, basename } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +13,7 @@ import { initStudio, getActiveFilm } from '../store/studio.js';
 import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow, type ShotRecord } from '../store/shot.js';
 import { readJobs, type VideoJobEntry } from '../store/jobs.js';
+import { resolveShotTakes, selectedTake } from '../store/takes.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { uploadToR2 } from '../storage/r2.js';
 import { errAuth, errNotFound, errValidation } from '../errors.js';
@@ -108,12 +109,8 @@ function resolveShotRenderDir(
   resolvedInput?: string,
 ): string {
   if (resolvedInput) return dirname(resolvedInput);
-  const kept = shot.takes?.find((t) => t.verdict === 'kept') ?? shot.takes?.[shot.takes.length - 1];
-  if (kept) return join(paths.rendersDir(filmId), kept.jobId);
-  const completedJob = [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'kept')
-    ?? [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict !== 'rejected')
-    ?? [...jobs].reverse().find((j) => j.shot_id === shot.id && j.status === 'completed');
-  if (completedJob) return join(paths.rendersDir(filmId), completedJob.job_id);
+  const selected = selectedTake(resolveShotTakes(shot, jobs));
+  if (selected) return join(paths.rendersDir(filmId), selected.jobId);
   return paths.rendersDir(filmId);
 }
 
@@ -139,7 +136,10 @@ async function findRenderInJobDir(jobDir: string, preferUngraded = false): Promi
 }
 
 /**
- * Resolves the real rendered MP4 path on disk for a shot (kept take, latest non-rejected take, or completed job artifact).
+ * Resolves the real rendered MP4 path on disk for a shot through the single
+ * takes resolver (kept → latest non-rejected → latest, jobs.json verdicts
+ * authoritative), so the cut uses exactly the take the seal approved.
+ * Falls back to raw jobs.json ordering only for legacy renders with no take row.
  * Returns undefined if no non-empty MP4 exists on disk.
  */
 export async function resolveShotVideoPath(
@@ -149,37 +149,38 @@ export async function resolveShotVideoPath(
   jobs?: VideoJobEntry[],
   preferUngraded = false,
 ): Promise<string | undefined> {
-  const takes = shot.takes ?? [];
-  const kept = takes.find((t) => t.verdict === 'kept');
-  const latestValid = [...takes].reverse().find((t) => t.verdict !== 'rejected');
-  const candidateTake = kept ?? latestValid;
-
-  if (candidateTake) {
-    const found = await findRenderInJobDir(join(paths.rendersDir(filmId), candidateTake.jobId), preferUngraded);
-    if (found) return found;
+  const filmJobs = jobs ?? (await readJobs(paths, filmId).catch(() => []));
+  const resolvedTakes = resolveShotTakes(shot, filmJobs);
+  const selected = selectedTake(resolvedTakes);
+  if (selected) {
+    // The selected take is authoritative: if its render is gone, the shot is
+    // missing, never silently substituted by another take's file.
+    const job = filmJobs.find((j) => j.job_id === selected.jobId);
+    const fromId = await findRenderInJobDir(join(paths.rendersDir(filmId), selected.jobId), preferUngraded);
+    if (fromId) return fromId;
+    if (job?.artifact_path && (await isNonEmptyFile(job.artifact_path))) {
+      if (!preferUngraded) {
+        const fromArtifactDir = await findRenderInJobDir(dirname(job.artifact_path), false);
+        if (fromArtifactDir) return fromArtifactDir;
+      }
+      return job.artifact_path;
+    }
+    return undefined;
   }
 
-  const filmJobs = jobs ?? (await readJobs(paths, filmId).catch(() => []));
-  // Verdict preference (regression): a newer REJECTED retake must never
-  // displace an older KEPT take in the cut. Order: kept → non-rejected → any.
-  const reversed = [...filmJobs].reverse();
-  const ordered = [
-    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'kept'),
-    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict !== 'rejected' && j.qc_verdict !== 'kept'),
-    ...reversed.filter((j) => j.shot_id === shot.id && j.status === 'completed' && j.qc_verdict === 'rejected'),
-  ];
-  for (const j of ordered) {
-    if (j.shot_id === shot.id && j.status === 'completed') {
-      if (!preferUngraded) {
-        if (j.artifact_path && (await isNonEmptyFile(j.artifact_path))) {
-          const fromJobDir = await findRenderInJobDir(dirname(j.artifact_path), false);
-          return fromJobDir ?? j.artifact_path;
-        }
-      }
-      const fromId = await findRenderInJobDir(join(paths.rendersDir(filmId), j.job_id), preferUngraded);
-      if (fromId) return fromId;
-      if (j.artifact_path && (await isNonEmptyFile(j.artifact_path))) return j.artifact_path;
+  // Legacy fallback: only reached when no take row exists at all, i.e. a
+  // completed job whose render predates takes[]. A plain reverse scan is
+  // enough here: any job carrying a verdict or an artifact is already a
+  // resolved take, so the verdict preference lives in selectedTake.
+  for (const j of [...filmJobs].reverse()) {
+    if (j.shot_id !== shot.id || j.status !== 'completed') continue;
+    if (!preferUngraded && j.artifact_path && (await isNonEmptyFile(j.artifact_path))) {
+      const fromJobDir = await findRenderInJobDir(dirname(j.artifact_path), false);
+      return fromJobDir ?? j.artifact_path;
     }
+    const fromId = await findRenderInJobDir(join(paths.rendersDir(filmId), j.job_id), preferUngraded);
+    if (fromId) return fromId;
+    if (j.artifact_path && (await isNonEmptyFile(j.artifact_path))) return j.artifact_path;
   }
   return undefined;
 }
@@ -620,6 +621,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
       prefer_ungraded: z.boolean().optional(),
       apply: z.boolean().optional(),
       allow_dry_run_manifest: z.boolean().optional(),
+      allow_unkept: z.boolean().optional(),
     },
     async (a) =>
       guard(async () => {
@@ -665,9 +667,45 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           );
         }
 
+        // Seal check (Phase 3): a shot enters the cut only on a kept take.
+        // Resolution goes through the single takes resolver so kept/rejected
+        // verdicts in jobs.json and takes[] can never disagree.
+        const unkeptShots = shots
+          .map((shot) => {
+            const selected = selectedTake(resolveShotTakes(shot, jobs));
+            if (selected?.verdict === 'kept') return null;
+            return {
+              shot_id: shot.id,
+              take_job_id: selected?.jobId ?? null,
+              verdict: selected?.verdict ?? 'none',
+            };
+          })
+          .filter((s): s is { shot_id: string; take_job_id: string | null; verdict: string } => s !== null);
+
+        if (apply && !allowDryRun && unkeptShots.length > 0 && a.allow_unkept !== true) {
+          throw errValidation(
+            `cannot assemble rough cut — shot(s) without a kept take: ${unkeptShots.map((s) => `${s.shot_id} (${s.verdict})`).join(', ')}`,
+            'audit each take (job_download / qc_vision_audit) and re-render until the verdict is kept, or pass allow_unkept: true to override explicitly (recorded)',
+          );
+        }
+
         const timelinesDir = join(paths.filmDir(filmId), 'timelines');
         await mkdir(timelinesDir, { recursive: true });
         await mkdir(paths.rendersDir(filmId), { recursive: true });
+
+        const overrideRecorded = apply && !allowDryRun && unkeptShots.length > 0 && a.allow_unkept === true;
+        if (overrideRecorded) {
+          await appendFile(
+            join(timelinesDir, 'assemble_overrides.jsonl'),
+            JSON.stringify({
+              ts: new Date().toISOString(),
+              film_id: filmId,
+              reason: 'allow_unkept',
+              shots: unkeptShots,
+            }) + '\n',
+            'utf8',
+          );
+        }
 
         const manifestPath = join(timelinesDir, 'concat_manifest.txt');
         const concatLines = resolvedClips.map((c) => {
@@ -689,6 +727,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
             executed: false,
             dry_run: true,
             missing_shots: missingOrInvalid,
+            unkept_shots: unkeptShots,
           });
         }
 
@@ -837,6 +876,8 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           file_bytes: roughProbe.fileBytes,
           has_audio: roughProbe.hasAudio,
           audio_stems_mixed: externalStems.map((s) => s.path),
+          override_recorded: overrideRecorded,
+          unkept_shots: unkeptShots,
         });
       }),
   );

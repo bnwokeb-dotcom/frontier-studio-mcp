@@ -21,6 +21,8 @@ import { assetRegister, type BiologicalMarkers } from '../store/asset.js';
 import { shotCreate, shotUpdate, shotShow, type AudioBlock, type CameraBlock, type CinematicsBlock, type ShotRecord, type ShotRef } from '../store/shot.js';
 import { resolveCameraPreset } from '../prompt/camera_vocabulary.js';
 import { sequenceLockGeo } from '../store/sequence.js';
+import { readJobs } from '../store/jobs.js';
+import { latestTake, resolveShotTakes } from '../store/takes.js';
 import { StudioError, errValidation } from '../errors.js';
 
 const execFileAsync = promisify(execFileCb);
@@ -594,13 +596,15 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
           return out({ film_id: filmId, count: 0, shots: [] });
         }
 
+        const jobs = await readJobs(paths, filmId).catch(() => []);
         const shots: Array<Record<string, unknown>> = [];
         for (const f of files) {
           const s = await shotShow(paths, filmId, f.replace(/\.json$/, ''));
           if (a.sequence && s.sequence !== a.sequence) continue;
           if (a.status && s.status !== a.status) continue;
-          const takes = s.takes ?? [];
-          const latestTake = takes.length > 0 ? takes[takes.length - 1] : undefined;
+          // One resolver: the list reports the same verdicts the cut seal sees.
+          const resolved = resolveShotTakes(s, jobs);
+          const latest = latestTake(resolved);
           shots.push({
             id: s.id,
             sequence: s.sequence,
@@ -609,8 +613,8 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
             aspect_ratio: s.aspectRatio ?? '16:9',
             continuity: s.continuity ?? 'cut',
             chain_from_shot_id: s.chainFromShotId ?? null,
-            takes_count: takes.length,
-            latest_qc_verdict: latestTake?.verdict ?? null,
+            takes_count: resolved.length,
+            latest_qc_verdict: latest?.verdict ?? null,
           });
         }
         return out({ film_id: filmId, count: shots.length, shots });

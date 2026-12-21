@@ -1,36 +1,114 @@
-// src/qa/critic.ts — Automated VLM & Signal Critic Gate (Universal Quality Gauntlet)
-// Probes media via ffprobe, extracts representative keyframes, analyzes temporal/luminance
-// signal stats via ffmpeg, and optionally dispatches Gemini Vision VLM evaluation.
+// src/qa/critic.ts — Honest Signal Gate + Structured VLM Critic v2.
+//
+// Phase 0 contract (2026-12-21):
+// - The signal gate measures what FFmpeg actually measures (black, freeze,
+//   flat, flicker, exposure, decode). It NEVER returns `kept` and never emits
+//   a pseudo quality score. Clean signals without a VLM verdict → `needs_review`.
+// - Only a VLM judgement (structured JSON schema, 11 dimensions, reference
+//   images + keyframes + motion strip) can return `kept` or `rejected`.
+// - Fail-closed: VLM errors / malformed output → `needs_review` (never `kept`).
+// - `qcMethod` records which gates produced the verdict: 'signal' | 'signal+vlm'.
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { callGeminiJson, estimateGeminiCostUsd, type GeminiVertexAuth } from './gemini.js';
 
 const execFile = promisify(execFileCb);
+
+export const QC_DIMENSIONS = [
+  'subject_present',
+  'identity_match',
+  'wardrobe_match',
+  'hands_anomaly',
+  'invented_props',
+  'framing_match',
+  'screen_direction',
+  'action_match',
+  'lighting_match',
+  'motion_naturalness',
+  'end_state_match',
+] as const;
+
+export type CriticDimension = (typeof QC_DIMENSIONS)[number];
+export type CriticDimensions = Record<CriticDimension, number>;
+
+/**
+ * The judge classifies each dimension; the code derives the 0–10 score
+ * deterministically. Free-form LLM 0–10 numbers compressed to ~7.2 even on
+ * clean takes (measured live on the Snow Wyrm corpus, 2026-12-21), so the
+ * model is never asked for numbers.
+ */
+export const QC_DIMENSION_STATUSES = ['pass', 'minor', 'fail', 'absent', 'na'] as const;
+export type QcDimensionStatus = (typeof QC_DIMENSION_STATUSES)[number];
+export const QC_STATUS_SCORE: Record<QcDimensionStatus, number> = {
+  pass: 10,
+  na: 9,
+  minor: 7,
+  fail: 3,
+  absent: 0.5,
+};
+
+export type QcVerdict = 'kept' | 'rejected' | 'needs_review';
+export type QcMethod = 'signal' | 'signal+vlm';
+
+/** Default multimodal critic model. Override per call (`criticModel`) or via QC_VLM_MODEL. */
+export const DEFAULT_QC_VLM_MODEL = 'gemini-3.8-flash';
 
 export interface CriticAuditRequest {
   mp4Path: string;
   shotId: string;
   expectedAction: string;
   referenceSheetPath?: string;
+  /** Additional character sheets when the shot holds more than one character. */
+  referenceSheetPaths?: string[];
   referencePlatePath?: string;
+  stagedPlatePath?: string;
+  successorPlatePath?: string;
+  dialogueLines?: string[];
   durationS: number;
   criticApiKey?: string;
+  /**
+   * Vertex AI fallback (ADC OAuth token). Used when no API key is set, or when
+   * the API-key path fails with an auth/quota status (401/402/403/404/429).
+   */
+  criticVertex?: CriticVertexAuth;
+  criticModel?: string;
   threshold?: number; // defaults to 8.5
 }
 
+export type CriticVertexAuth = GeminiVertexAuth;
+
+/** Honest measurements from the FFmpeg signal gate — no quality-score semantics. */
+export interface SignalMetrics {
+  blackRatio: number;
+  freezeRatio: number;
+  lumaRangeAvg: number;
+  lumaInnerRangeAvg: number;
+  meanLuma: number;
+  lumaMotionAvg: number;
+  maxLumaJump: number;
+  lumaSamples: number;
+}
+
+export interface CriticVlmUsage {
+  model: string;
+  promptTokens: number;
+  candidateTokens: number;
+  totalTokens: number;
+  estimatedUsd: number;
+}
+
 export interface CriticAuditResult {
-  score: number; // 0.0 to 10.0
-  verdict: 'kept' | 'rejected';
+  score: number | null; // 0.0–10.0 from the VLM only; null when no VLM verdict exists
+  verdict: QcVerdict;
+  qcMethod: QcMethod;
   reasons: string[];
-  metrics: {
-    identityScore: number;
-    temporalStabilityScore: number;
-    lightingComplianceScore: number;
-    kinematicsScore: number;
-  };
+  metrics: SignalMetrics;
+  dimensions?: CriticDimensions;
   sampleFramePaths: string[];
   remediation?: string;
+  vlm?: CriticVlmUsage;
 }
 
 export interface MediaProbeResult {
@@ -62,12 +140,43 @@ interface SignalDiagnostics {
   frameMotionCount: number;
 }
 
+interface ExtractedFrame {
+  path: string;
+  timeS: number;
+}
+
+interface ExtractedFrames {
+  keyFrames: ExtractedFrame[];
+  stripFrames: ExtractedFrame[];
+}
+
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
 function round1(val: number): number {
   return Number(val.toFixed(1));
+}
+
+function round2(val: number): number {
+  return Number(val.toFixed(2));
+}
+
+function round4(val: number): number {
+  return Math.round(val * 10000) / 10000;
+}
+
+function emptySignalMetrics(): SignalMetrics {
+  return {
+    blackRatio: 0,
+    freezeRatio: 0,
+    lumaRangeAvg: 0,
+    lumaInnerRangeAvg: 0,
+    meanLuma: 0,
+    lumaMotionAvg: 0,
+    maxLumaJump: 0,
+    lumaSamples: 0,
+  };
 }
 
 function parseFrameRate(raw: string | undefined): number {
@@ -199,30 +308,63 @@ export async function probeMedia(filePath: string): Promise<MediaProbeResult> {
   }
 }
 
-/**
- * Extracts 3 representative frames (15%, 50%, 85%) from an MP4 file.
- */
-async function extractAuditFrames(mp4Path: string, outDir: string, durationS: number): Promise<string[]> {
-  await mkdir(outDir, { recursive: true });
-  const points = [
-    { name: 'frame_15.png', time: (durationS * 0.15).toFixed(3) },
-    { name: 'frame_50.png', time: (durationS * 0.50).toFixed(3) },
-    { name: 'frame_85.png', time: (durationS * 0.85).toFixed(3) },
-  ];
+async function extractSingleFrame(
+  mp4Path: string,
+  dest: string,
+  timeS: number,
+  fromEnd = false,
+): Promise<ExtractedFrame | undefined> {
+  try {
+    // Frames are scaled to <= 768 px long edge before they reach the VLM —
+    // enough detail for identity/hands, bounded token cost per audit.
+    const scale = "scale='min(768,iw)':'min(768,ih)':force_original_aspect_ratio=decrease";
+    const args = fromEnd
+      ? ['-y', '-sseof', '-0.1', '-i', mp4Path, '-frames:v', '1', '-vf', scale, '-q:v', '3', dest]
+      : ['-y', '-ss', Math.max(0, timeS).toFixed(3), '-i', mp4Path, '-frames:v', '1', '-vf', scale, '-q:v', '3', dest];
+    await execFile('ffmpeg', args);
+    const st = await stat(dest);
+    return st.size > 0 ? { path: dest, timeS: Number(Math.max(0, timeS).toFixed(3)) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
-  const results = await Promise.all(
-    points.map(async (pt) => {
-      const dest = join(outDir, pt.name);
-      try {
-        await execFile('ffmpeg', ['-y', '-ss', pt.time, '-i', mp4Path, '-frames:v', '1', '-q:v', '2', dest]);
-        const st = await stat(dest);
-        return st.size > 0 ? dest : undefined;
-      } catch {
-        return undefined;
+/**
+ * Extracts 5 keyframes (2%, 25%, 50%, 75%, 98%) plus a 3-frame consecutive
+ * strip around 45% for temporal/anatomical checks. 8 frames total.
+ */
+async function extractAuditFrames(mp4Path: string, outDir: string, durationS: number): Promise<ExtractedFrames> {
+  await mkdir(outDir, { recursive: true });
+  const safeDur = Math.max(durationS, 0.1);
+  const keySpecs = [
+    { name: 'frame_02.jpg', frac: 0.02 },
+    { name: 'frame_25.jpg', frac: 0.25 },
+    { name: 'frame_50.jpg', frac: 0.50 },
+    { name: 'frame_75.jpg', frac: 0.75 },
+    { name: 'frame_98.jpg', frac: 0.98 },
+  ];
+  const stripBase = Math.min(safeDur * 0.45, Math.max(0, safeDur - 0.12));
+  const stripStep = 1 / 24; // consecutive-ish at 24 fps
+
+  const keyResults = await Promise.all(
+    keySpecs.map((k) => {
+      if (k.frac === 0.98) {
+        // true last frame: seek from EOF (exact -ss near duration can land past the final frame)
+        return extractSingleFrame(mp4Path, join(outDir, k.name), safeDur, true);
       }
+      return extractSingleFrame(mp4Path, join(outDir, k.name), safeDur * k.frac);
     }),
   );
-  return results.filter((p): p is string => p !== undefined);
+  const stripResults = await Promise.all(
+    [0, 1, 2].map((i) =>
+      extractSingleFrame(mp4Path, join(outDir, `strip_${i + 1}.jpg`), stripBase + i * stripStep),
+    ),
+  );
+
+  return {
+    keyFrames: keyResults.filter((f): f is ExtractedFrame => f !== undefined),
+    stripFrames: stripResults.filter((f): f is ExtractedFrame => f !== undefined),
+  };
 }
 
 function parseSignalNumbers(stderr: string, key: string): number[] {
@@ -314,99 +456,262 @@ async function analyzeVideoSignals(mp4Path: string, durationS: number): Promise<
   };
 }
 
-function buildLocalAuditResult(
-  diag: SignalDiagnostics,
-  framePaths: string[],
-  frameSizes: number[],
-  threshold: number,
-): CriticAuditResult {
-  const minSize = Math.min(...frameSizes);
-  const maxSize = Math.max(...frameSizes);
-  const sizeRatio = maxSize / Math.max(minSize, 1);
+function toSignalMetrics(diag: SignalDiagnostics): SignalMetrics {
+  return {
+    blackRatio: round4(diag.blackRatio),
+    freezeRatio: round4(diag.freezeRatio),
+    lumaRangeAvg: round1(diag.yRangeAvg),
+    lumaInnerRangeAvg: round1(diag.yInnerRangeAvg),
+    meanLuma: round1(diag.meanYAvg),
+    lumaMotionAvg: round2(diag.meanYdif),
+    maxLumaJump: round1(diag.maxYAvgJump),
+    lumaSamples: diag.frameMotionCount,
+  };
+}
 
+/**
+ * Deterministic technical defect detector. Returns defect tags only — never a score.
+ */
+function detectSignalDefects(diag: SignalDiagnostics): string[] {
   const reasons: string[] = [];
   const isFlatFrame = diag.yRangeAvg < 12 || (diag.yInnerRangeAvg < 4 && diag.yRangeAvg < 20);
   const hasBlackFrames = diag.blackRatio > 0.05 || (diag.meanYAvg < 20 && diag.yRangeAvg < 20);
   const isFrozen = diag.freezeRatio >= 0.4 || (diag.frameMotionCount > 0 && diag.meanYdif < 0.02);
   const hasFlickerSpike = diag.maxYAvgJump > 35 || diag.maxYdif > 35;
-  const hasGeometryMorph = sizeRatio > 8.0;
   const isOverexposed = !hasBlackFrames && diag.meanYAvg > 242;
+  const hasExcessiveMotion = diag.meanYdif > 35 || diag.maxYdif > 45;
 
   if (isFlatFrame) reasons.push('uniform_blank_frames');
   if (hasBlackFrames) reasons.push('black_frames_detected');
   if (isFrozen) reasons.push('frozen_video_detected');
   if (hasFlickerSpike) reasons.push('flicker_spike_detected');
-  if (hasGeometryMorph) reasons.push('severe_temporal_geometry_morph');
   if (isOverexposed) reasons.push('overexposed_or_washed_frames');
+  if (hasExcessiveMotion && !reasons.includes('flicker_spike_detected')) reasons.push('excessive_motion_flicker');
+  return reasons;
+}
 
-  // 1. Identity & structural detail
-  const identityScore = isFlatFrame
-    ? 2.0
-    : round1(
-        clamp(
-          7.8 + 1.6 * Math.min(1, diag.yRangeAvg / 180) - (hasGeometryMorph ? 4.0 : Math.min(0.8, (sizeRatio - 1) * 0.2)),
-          0,
-          9.8,
-        ),
-      );
+const DIMENSION_STATUS_SCHEMA = { type: 'STRING', enum: [...QC_DIMENSION_STATUSES] } as const;
 
-  // 2. Lighting compliance (dynamic contrast + balanced exposure without penalizing B&W/noir)
-  let lightingComplianceScore: number;
-  if (diag.blackRatio > 0.25 || (diag.meanYAvg < 20 && diag.yRangeAvg < 20)) {
-    lightingComplianceScore = round1(clamp(2.5 - diag.blackRatio * 2.0, 0, 3.0));
-  } else if (isFlatFrame || isOverexposed) {
-    lightingComplianceScore = 3.0;
-  } else {
-    const effectiveContrast = Math.max(diag.yInnerRangeAvg, diag.yRangeAvg * 0.65);
-    const contrastNorm = Math.min(1, effectiveContrast / 160);
-    const exposureNorm = 1 - Math.min(1, Math.abs(diag.meanYAvg - 128) / 140);
-    lightingComplianceScore = round1(clamp(7.5 + 1.3 * contrastNorm + 0.7 * exposureNorm - diag.blackRatio * 5.0, 0, 9.6));
+const VLM_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    ...Object.fromEntries(QC_DIMENSIONS.map((d) => [d, DIMENSION_STATUS_SCHEMA])),
+    reasons: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: [...QC_DIMENSIONS, 'reasons'],
+} as const;
+
+const DIMENSION_GUIDE: Array<[CriticDimension, string]> = [
+  ['subject_present', 'Is the named subject actually in frame (not an empty set or wrong subject)?'],
+  ['identity_match', 'Do faces, bodies and silhouette match the reference character sheet?'],
+  ['wardrobe_match', 'Do costume, colors, materials and carried props match the sheet and action?'],
+  ['hands_anomaly', 'Are hands/limbs anatomically clean (extra fingers, fused hands, melting limbs score low)?'],
+  ['invented_props', 'Are objects consistent with the plate/action (no hallucinated modern or wrong props)?'],
+  ['framing_match', 'Does the shot size/angle match the camera framing intent?'],
+  ['screen_direction', 'Is the subject staged on the correct side and looking the correct way?'],
+  ['action_match', 'Does the take perform the stated action beat?'],
+  ['lighting_match', 'Is the lighting motivated and faithful to the plate/lighting setup (chiaroscuro, time of day)?'],
+  ['motion_naturalness', 'Is the motion grounded and temporally coherent across the consecutive strip (no warp/morph)?'],
+  ['end_state_match', 'Does the final frame end in a state compatible with the successor shot start plate?'],
+];
+
+function imageMime(filePath: string): string {
+  const ext = extname(filePath).toLowerCase();
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.webp') return 'image/webp';
+  return 'image/png';
+}
+
+type VlmPart = { text?: string; inlineData?: { mimeType: string; data: string } };
+
+async function pushReference(parts: VlmPart[], filePath: string | undefined, label: string): Promise<void> {
+  if (!filePath) return;
+  try {
+    const data = await readFile(filePath);
+    parts.push({ text: label });
+    parts.push({ inlineData: { mimeType: imageMime(filePath), data: data.toString('base64') } });
+  } catch {
+    // missing reference is simply absent — the VLM judges without it
+  }
+}
+
+function parseVlmDimensions(rawText: string): {
+  dimensions: CriticDimensions;
+  reasons: string[];
+  defectCount: number;
+} {
+  const clean = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(clean) as Record<string, unknown>;
+  } catch {
+    throw new Error('VLM response was not valid JSON');
+  }
+  const dimensions = {} as CriticDimensions;
+  const missing: string[] = [];
+  let defectCount = 0;
+  for (const dim of QC_DIMENSIONS) {
+    const v = parsed[dim];
+    if (typeof v !== 'string' || !(QC_DIMENSION_STATUSES as readonly string[]).includes(v)) {
+      missing.push(dim);
+      continue;
+    }
+    const status = v as QcDimensionStatus;
+    dimensions[dim] = QC_STATUS_SCORE[status];
+    if (status !== 'pass' && status !== 'na') defectCount += 1;
+  }
+  if (missing.length > 0) {
+    throw new Error(`VLM response missing or invalid dimensions: ${missing.join(', ')}`);
+  }
+  const rawReasons = Array.isArray(parsed.reasons) ? parsed.reasons : [];
+  const reasons = rawReasons
+    .filter((r): r is string => typeof r === 'string')
+    .map((r) => r.trim())
+    .filter((r) => r.length > 0)
+    .slice(0, 20);
+  return { dimensions, reasons, defectCount };
+}
+
+/**
+ * Online VLM Critic evaluation — structured JSON schema, 11 dimensions,
+ * reference images, 5 keyframes + 3-frame motion strip.
+ */
+async function evaluateWithVLM(
+  frames: ExtractedFrames,
+  metrics: SignalMetrics,
+  req: CriticAuditRequest,
+  threshold: number,
+): Promise<CriticAuditResult> {
+  const model = req.criticModel?.trim() || process.env.QC_VLM_MODEL?.trim() || DEFAULT_QC_VLM_MODEL;
+  const parts: VlmPart[] = [];
+
+  const sheetPaths = [req.referenceSheetPath, ...(req.referenceSheetPaths ?? [])]
+    .filter((p): p is string => Boolean(p))
+    .filter((p, i, arr) => arr.indexOf(p) === i);
+  for (let i = 0; i < sheetPaths.length; i++) {
+    const label =
+      sheetPaths.length > 1
+        ? `REFERENCE CHARACTER 3-PANEL SHEET ${i + 1} (Ground Truth Identity & Wardrobe):`
+        : 'REFERENCE CHARACTER 3-PANEL SHEET (Ground Truth Identity & Wardrobe):';
+    await pushReference(parts, sheetPaths[i], label);
+  }
+  await pushReference(parts, req.referencePlatePath, 'REFERENCE LOCATION / STAGING KEYFRAME PLATE (Ground Truth Environment & Lighting):');
+  await pushReference(parts, req.stagedPlatePath, 'STAGED COMPOSITE PLATE (Ground Truth Blocking & Framing):');
+  await pushReference(parts, req.successorPlatePath, 'SUCCESSOR SHOT START PLATE (Ground Truth End State):');
+
+  const dialogueBlock =
+    req.dialogueLines && req.dialogueLines.length > 0
+      ? `Dialogue lines in this shot (judge lip/performance where visible): ${req.dialogueLines.map((l) => `"${l}"`).join(' | ')}\n`
+      : '';
+
+  const guide = DIMENSION_GUIDE.map(([key, desc], i) => `${i + 1}. ${key}: ${desc}`).join('\n');
+
+  parts.push({
+    text: `You are the Lead Quality Critic on an A-list feature film set.
+Judge the rendered take below against its references. Do not describe the frames — classify them.
+Shot: "${req.shotId}"
+Expected Scene Action: "${req.expectedAction}"
+${dialogueBlock}
+For each of the 11 dimensions choose exactly one status: pass, minor, fail, absent or na.
+- pass: matches the reference/action cleanly — no visible defect in this dimension.
+- minor: a small visible deviation a viewer would notice on close inspection.
+- fail: a clear failure in this dimension (wrong subject/prop/identity, missed action beat, broken motion).
+- absent: the dimension's evidence is missing or unusable (blank frame, wrong subject, frozen motion).
+- na: the dimension is genuinely not applicable to this framing (e.g. hands_anomaly in a creature-eye macro with no limbs in frame; wardrobe_match when no costume is visible).
+
+SCORING SCALE (derived from the status; do not output numbers):
+pass=10, na=9, minor=7, fail=3, absent=0.5.
+A take is KEPT only if every dimension is pass or na. Any minor, fail or absent status rejects the take, regardless of the mean.
+
+Dimensions:
+${guide}
+
+Rules:
+- Classify each dimension independently from the evidence for that dimension in the frames — do not copy one status across dimensions.
+- Choose pass when you cannot point to a concrete visible defect in the frames for that dimension. Do not invent defects, and do not lower a dimension for something that is not visible.
+- Use na only when the dimension does not apply to this framing; never use na to dodge a visible defect.
+- Judge the take against THIS shot's action and references, not against generic film beauty.
+- If the first frame is empty and the subject only appears later, tag subject_pop_in or late_entry and mark subject_present fail.
+- If the frame is blank, a solid color card, or the wrong subject, subject_present MUST be absent.
+- Identity/wardrobe must be judged against the reference character sheet when provided, not generic plausibility.
+- hands_anomaly is pass when hands/limbs are anatomically clean; use fail for extra, fused or melting digits.
+- motion_naturalness must be judged across the CONSECUTIVE MOTION STRIP (temporal coherence).
+- end_state_match is judged against the successor start plate when provided; otherwise against action closure.
+- reasons: concise snake_case defect tags, one per dimension whose status is minor, fail or absent; empty array ONLY when every dimension is pass or na.
+
+Return JSON matching the provided schema.`,
+  });
+
+  for (let i = 0; i < frames.keyFrames.length; i++) {
+    const frame = frames.keyFrames[i];
+    try {
+      const buf = await readFile(frame.path);
+      parts.push({ text: `RENDERED SHOT KEYFRAME ${i + 1} (t=${frame.timeS.toFixed(2)}s):` });
+      parts.push({ inlineData: { mimeType: imageMime(frame.path), data: buf.toString('base64') } });
+    } catch {
+      // unreadable frame — skip
+    }
+  }
+  for (let i = 0; i < frames.stripFrames.length; i++) {
+    const frame = frames.stripFrames[i];
+    try {
+      const buf = await readFile(frame.path);
+      parts.push({ text: `CONSECUTIVE MOTION STRIP FRAME ${i + 1} (t=${frame.timeS.toFixed(2)}s):` });
+      parts.push({ inlineData: { mimeType: imageMime(frame.path), data: buf.toString('base64') } });
+    } catch {
+      // unreadable frame — skip
+    }
   }
 
-  // 3. Temporal stability
-  let rawTemporal =
-    9.5 -
-    diag.blackRatio * 7.0 -
-    diag.freezeRatio * 6.5 -
-    (hasFlickerSpike ? 4.5 : Math.min(0.8, diag.maxYAvgJump / 40)) -
-    (hasGeometryMorph ? 4.0 : 0);
-  if (isFrozen) rawTemporal = Math.min(rawTemporal, 3.2);
-  const temporalStabilityScore = round1(clamp(rawTemporal, 0, 9.8));
+  // One transport for every Gemini call: API key first (header), Vertex ADC
+  // fallback on auth/quota statuses, JSON output.
+  const { text: rawText, usage } = await callGeminiJson({
+    auth: {
+      ...(req.criticApiKey ? { apiKey: req.criticApiKey } : {}),
+      ...(req.criticVertex ? { vertex: req.criticVertex } : {}),
+    },
+    model,
+    parts,
+    schema: VLM_RESPONSE_SCHEMA,
+    label: 'VLM critic',
+  });
+  const { dimensions, reasons, defectCount } = parseVlmDimensions(rawText);
 
-  // 4. Kinematics (real inter-frame motion without chaotic tearing)
-  let kinematicsScore: number;
-  if (isFrozen || diag.frameMotionCount === 0) {
-    kinematicsScore = 2.5;
-  } else if (diag.meanYdif > 35 || diag.maxYdif > 45) {
-    if (!reasons.includes('excessive_motion_flicker')) reasons.push('excessive_motion_flicker');
-    kinematicsScore = 3.5;
-  } else {
-    kinematicsScore = round1(clamp(8.3 + Math.min(1.1, Math.log10(1 + diag.meanYdif * 10) * 0.9), 0, 9.5));
-  }
+  // A named defect rejects. Live calibration (2026-12-21) showed the judge
+  // naming defects as "minor" while the 10s elsewhere dragged the mean past
+  // the threshold; 3 known-bad takes came back kept. `kept` therefore needs
+  // every dimension pass or na, not a high mean.
+  const dimValues = QC_DIMENSIONS.map((d) => dimensions[d]);
+  const overallScore = round1(mean(dimValues));
+  const verdict: QcVerdict = defectCount === 0 && overallScore >= threshold ? 'kept' : 'rejected';
+  if (defectCount > 0 && reasons.length === 0) reasons.push('dimension_not_pass');
 
-  let overallScore = round1((identityScore + temporalStabilityScore + lightingComplianceScore + kinematicsScore) / 4);
-  if (reasons.length > 0 && overallScore >= threshold) {
-    overallScore = round1(threshold - 0.5);
-  }
-  const verdict: 'kept' | 'rejected' = overallScore >= threshold && reasons.length === 0 ? 'kept' : 'rejected';
+  const promptTokens = usage.promptTokens;
+  const candidateTokens = usage.candidateTokens;
+  const totalTokens = usage.totalTokens;
+  const estimatedUsd = estimateGeminiCostUsd(promptTokens, candidateTokens);
+
+  const sampleFramePaths = [...frames.keyFrames, ...frames.stripFrames].map((f) => f.path);
 
   return {
     score: overallScore,
     verdict,
+    qcMethod: 'signal+vlm',
     reasons,
-    metrics: {
-      identityScore,
-      temporalStabilityScore,
-      lightingComplianceScore,
-      kinematicsScore,
-    },
-    sampleFramePaths: framePaths,
-    remediation: verdict === 'rejected' ? 'perturb noise seed by +1 and re-render with valid motion and exposure' : undefined,
+    metrics,
+    dimensions,
+    sampleFramePaths,
+    remediation:
+      verdict === 'rejected'
+        ? 'VLM flagged visual defects; address the failing dimensions, perturb the seed by +1 and re-render'
+        : undefined,
+    vlm: { model, promptTokens, candidateTokens, totalTokens, estimatedUsd },
   };
 }
 
 /**
- * Executes the Automated Signal + VLM Critic audit on a rendered MP4 take.
+ * Executes the honest signal gate, then (when a critic key is present and the
+ * signal gate is clean) the structured VLM critic. Signal-only never returns kept.
  */
 export async function auditTake(req: CriticAuditRequest): Promise<CriticAuditResult> {
   const threshold = req.threshold ?? 8.5;
@@ -414,10 +719,11 @@ export async function auditTake(req: CriticAuditRequest): Promise<CriticAuditRes
 
   if (!probe.exists || !probe.hasVideo || probe.durationS <= 0.05) {
     return {
-      score: 0.0,
+      score: null,
       verdict: 'rejected',
+      qcMethod: 'signal',
       reasons: ['failed_frame_extraction', probe.error ?? (!probe.hasVideo ? 'no_valid_video_stream' : 'zero_duration')],
-      metrics: { identityScore: 0.0, temporalStabilityScore: 0.0, lightingComplianceScore: 0.0, kinematicsScore: 0.0 },
+      metrics: emptySignalMetrics(),
       sampleFramePaths: [],
       remediation: 'verify mp4 integrity and re-render with valid h264 video stream',
     };
@@ -425,10 +731,11 @@ export async function auditTake(req: CriticAuditRequest): Promise<CriticAuditRes
 
   if (probe.width < 64 || probe.height < 64) {
     return {
-      score: 2.0,
+      score: null,
       verdict: 'rejected',
+      qcMethod: 'signal',
       reasons: ['malformed_resolution'],
-      metrics: { identityScore: 2.0, temporalStabilityScore: 2.0, lightingComplianceScore: 2.0, kinematicsScore: 2.0 },
+      metrics: emptySignalMetrics(),
       sampleFramePaths: [],
       remediation: 'render at valid video resolution (>= 64x64)',
     };
@@ -436,10 +743,11 @@ export async function auditTake(req: CriticAuditRequest): Promise<CriticAuditRes
 
   if (probe.nbFrames > 0 && probe.nbFrames < 2) {
     return {
-      score: 2.0,
+      score: null,
       verdict: 'rejected',
+      qcMethod: 'signal',
       reasons: ['insufficient_frame_count'],
-      metrics: { identityScore: 2.0, temporalStabilityScore: 2.0, lightingComplianceScore: 2.0, kinematicsScore: 2.0 },
+      metrics: emptySignalMetrics(),
       sampleFramePaths: [],
       remediation: 're-render take with full motion frame sequence',
     };
@@ -452,130 +760,61 @@ export async function auditTake(req: CriticAuditRequest): Promise<CriticAuditRes
     analyzeVideoSignals(req.mp4Path, probe.durationS),
   ]);
 
-  if (frames.length === 0) {
+  if (frames.keyFrames.length === 0) {
     return {
-      score: 0.0,
+      score: null,
       verdict: 'rejected',
+      qcMethod: 'signal',
       reasons: ['failed_frame_extraction', 'ffmpeg_decode_error'],
-      metrics: { identityScore: 0.0, temporalStabilityScore: 0.0, lightingComplianceScore: 0.0, kinematicsScore: 0.0 },
+      metrics: toSignalMetrics(diag),
       sampleFramePaths: [],
       remediation: 'verify mp4 integrity and re-render with valid codec',
     };
   }
 
-  const frameSizes = await Promise.all(frames.map(async (f) => (await readFile(f)).length));
-  const localResult = buildLocalAuditResult(diag, frames, frameSizes, threshold);
+  const metrics = toSignalMetrics(diag);
+  const sampleFramePaths = [...frames.keyFrames, ...frames.stripFrames].map((f) => f.path);
+  const defects = detectSignalDefects(diag);
 
-  // If local signal/FFmpeg checks already detected technical video defects, reject immediately
-  if (localResult.reasons.length > 0) {
-    return localResult;
+  // Deterministic technical defects reject immediately — no VLM needed.
+  if (defects.length > 0) {
+    return {
+      score: null,
+      verdict: 'rejected',
+      qcMethod: 'signal',
+      reasons: defects,
+      metrics,
+      sampleFramePaths,
+      remediation: 'technical signal defect (black/freeze/flat/flicker/exposure); re-render with valid motion and exposure',
+    };
   }
 
-  // Dispatch to Gemini Vision VLM when criticApiKey is configured; fail closed on VLM error
-  if (req.criticApiKey) {
-    try {
-      const vlmResult = await evaluateWithVLM(req.criticApiKey, frames, req);
-      return vlmResult;
-    } catch (err) {
-      const message = (err as Error).message;
-      return {
-        score: Math.min(localResult.score, 6.0),
-        verdict: 'rejected',
-        reasons: [...localResult.reasons, 'vlm_audit_failed'],
-        metrics: localResult.metrics,
-        sampleFramePaths: frames,
-        remediation: `VLM audit failed (${message}); verify GEMINI_API_KEY/network connectivity and re-run auditTake`,
-      };
-    }
+  // No VLM credentials: signal-only audit can only defer to human/VLM review.
+  if (!req.criticApiKey && !req.criticVertex) {
+    return {
+      score: null,
+      verdict: 'needs_review',
+      qcMethod: 'signal',
+      reasons: [],
+      metrics,
+      sampleFramePaths,
+      remediation:
+        'signal gate clean but no VLM judgement was run — set GEMINI_API_KEY or pass criticApiKey/criticVertex to obtain a kept/rejected verdict',
+    };
   }
 
-  return localResult;
-}
-
-/**
- * Online VLM Critic evaluation using Gemini Vision multimodal endpoint.
- */
-async function evaluateWithVLM(apiKey: string, frames: string[], req: CriticAuditRequest): Promise<CriticAuditResult> {
-  const frameBuffers = await Promise.all(frames.map((f) => readFile(f)));
-  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
-
-  if (req.referenceSheetPath) {
-    try {
-      const refData = await readFile(req.referenceSheetPath);
-      parts.push({ text: 'REFERENCE CHARACTER 3-PANEL SHEET (Ground Truth Identity & Wardrobe):' });
-      parts.push({ inlineData: { mimeType: 'image/png', data: refData.toString('base64') } });
-    } catch {}
+  try {
+    return await evaluateWithVLM(frames, metrics, req, threshold);
+  } catch (err) {
+    const message = (err as Error).message;
+    return {
+      score: null,
+      verdict: 'needs_review',
+      qcMethod: 'signal+vlm',
+      reasons: ['vlm_audit_failed'],
+      metrics,
+      sampleFramePaths,
+      remediation: `VLM audit failed (${message}); verify GEMINI_API_KEY/network connectivity and re-run auditTake`,
+    };
   }
-
-  if (req.referencePlatePath) {
-    try {
-      const plateData = await readFile(req.referencePlatePath);
-      parts.push({ text: 'REFERENCE LOCATION / STAGING KEYFRAME PLATE (Ground Truth Environment & Lighting):' });
-      parts.push({ inlineData: { mimeType: 'image/png', data: plateData.toString('base64') } });
-    } catch {}
-  }
-
-  parts.push({
-    text: `You are the Lead Visual Effects Quality Critic on an A-list feature film set.
-Inspect the 3 rendered video frames (15%, 50%, 85% into the shot) for Shot "${req.shotId}".
-Expected Scene Action: "${req.expectedAction}"
-
-Audit criteria (Score each 1-10):
-1. Identity & Wardrobe: Do the character features, clothing, and silhouette match the reference sheet without drifting or face-swapping?
-2. Temporal & Anatomical Coherence: Are there extra fingers, melting limbs, warping swords/props, or plastic AI distortion?
-3. Lighting Compliance: Is lighting dramatic chiaroscuro with motivated contrast rather than flat digital lighting?
-4. Kinematic Motion: Is the motion grounded and natural?
-
-Output JSON ONLY in this exact format:
-{
-  "identity_score": 9.0,
-  "temporal_stability_score": 8.8,
-  "lighting_compliance_score": 9.2,
-  "kinematics_score": 9.0,
-  "overall_score": 9.0,
-  "reasons": ["minor_cloth_drift_frame_3"],
-  "verdict": "kept"
-}
-Note: If overall_score is below 8.5, verdict MUST be "rejected".`,
-  });
-
-  for (let i = 0; i < frameBuffers.length; i++) {
-    parts.push({ text: `RENDERED SHOT FRAME ${i + 1}:` });
-    parts.push({ inlineData: { mimeType: 'image/png', data: frameBuffers[i].toString('base64') } });
-  }
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
-    },
-  );
-
-  if (!res.ok) {
-    throw new Error(`VLM critic API error: HTTP ${res.status}`);
-  }
-
-  const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-  const cleanJson = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-  const parsed = JSON.parse(cleanJson);
-
-  const overallScore = Number(parsed.overall_score ?? 0);
-  const verdict = overallScore >= (req.threshold ?? 8.5) ? 'kept' : 'rejected';
-
-  return {
-    score: overallScore,
-    verdict,
-    reasons: parsed.reasons ?? [],
-    metrics: {
-      identityScore: Number(parsed.identity_score ?? 0),
-      temporalStabilityScore: Number(parsed.temporal_stability_score ?? 0),
-      lightingComplianceScore: Number(parsed.lighting_compliance_score ?? 0),
-      kinematicsScore: Number(parsed.kinematics_score ?? 0),
-    },
-    sampleFramePaths: frames,
-    remediation: verdict === 'rejected' ? 'VLM flagged severe visual defects; perturb seed and re-render' : undefined,
-  };
 }

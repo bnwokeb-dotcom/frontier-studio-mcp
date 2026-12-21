@@ -396,8 +396,10 @@ describe('Frontier Studio MCP — Full End-to-End 7-Tier Pipeline', () => {
 
     const dl1 = await rpcJson('job_download', { job_id: 'vid-e2e-0001' });
     expect(dl1.isErr).toBe(false);
-    expect(dl1.data.qc_verdict).toBe('kept');
-    expect(dl1.data.qc_score).toBeGreaterThanOrEqual(8.5);
+    // honest signal gate (no GEMINI_API_KEY in this test): clean signals defer to review, never auto-keep
+    expect(dl1.data.qc_verdict).toBe('needs_review');
+    expect(dl1.data.qc_score).toBeNull();
+    expect(dl1.data.qc_method).toBe('signal');
     expect(dl1.data.width).toBe(640);
     expect(dl1.data.height).toBe(360);
     expect(dl1.data.resolution).toBe('640x360');
@@ -433,8 +435,9 @@ describe('Frontier Studio MCP — Full End-to-End 7-Tier Pipeline', () => {
 
     const dl2 = await rpcJson('job_download', { job_id: 'vid-e2e-0002' });
     expect(dl2.isErr).toBe(false);
-    expect(dl2.data.qc_verdict).toBe('kept');
-    expect(dl2.data.qc_score).toBeGreaterThanOrEqual(8.5);
+    expect(dl2.data.qc_verdict).toBe('needs_review');
+    expect(dl2.data.qc_score).toBeNull();
+    expect(dl2.data.qc_method).toBe('signal');
 
     const filmMetaAfter = JSON.parse(await readFile(join(root, 'films', filmId, 'film.json'), 'utf8'));
     expect(Number(filmMetaAfter.spentUsd.toFixed(4))).toBe(0.93);
@@ -497,9 +500,20 @@ describe('Frontier Studio MCP — Full End-to-End 7-Tier Pipeline', () => {
     expect(gradeRes.data.executed).toBe(true);
     expect((await stat(gradeRes.data.graded_video)).size).toBeGreaterThan(1000);
 
-    const assembleRes = await rpcJson('film_assemble', { apply: true });
+    // Seal check (Phase 3): both downloaded takes are needs_review (no VLM key
+    // in this test), so the cut refuses them by default...
+    const assembleRefused = await rpcJson('film_assemble', { apply: true });
+    expect(assembleRefused.isErr).toBe(true);
+    expect(assembleRefused.text).toContain('shot01');
+    expect(assembleRefused.text).toContain('allow_unkept');
+
+    // ...and an explicit override is the only way through, recorded on disk.
+    const assembleRes = await rpcJson('film_assemble', { apply: true, allow_unkept: true });
     expect(assembleRes.isErr).toBe(false);
     expect(assembleRes.data.executed).toBe(true);
+    expect(assembleRes.data.override_recorded).toBe(true);
+    expect(assembleRes.data.unkept_shots.map((s: { shot_id: string }) => s.shot_id)).toEqual(['shot01', 'shot02']);
+    expect(assembleRes.data.unkept_shots[0].verdict).toBe('needs_review');
     expect(assembleRes.data.total_clips).toBe(2);
     expect(assembleRes.data.width).toBe(640);
     expect(assembleRes.data.height).toBe(360);

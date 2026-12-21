@@ -31,8 +31,9 @@ export interface VideoJobEntry {
   fps?: number;
   resolution?: string;
   duration_s?: number;
-  qc_verdict?: 'kept' | 'rejected';
-  qc_score?: number;
+  qc_verdict?: 'kept' | 'rejected' | 'needs_review';
+  qc_score?: number | null; // VLM overall score; null when no VLM verdict exists
+  qc_method?: 'signal' | 'signal+vlm';
   qc_issues?: string[];
 }
 

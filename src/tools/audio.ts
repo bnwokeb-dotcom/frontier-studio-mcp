@@ -21,6 +21,18 @@ import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { guard, out } from './registry.js';
 import { buildTableReadPlan } from '../dialogue/table_read.js';
 import type { DialogueDNA } from '../store/dialogue_dna.js';
+import { resolveCriticAuth } from '../qa/auth.js';
+import {
+  alignScriptToAudio,
+  buildSrt,
+  computeWer,
+  detectSpeechSegments,
+  tokenizeScript,
+  transcribeAudioWithGemini,
+  wordsToText,
+} from '../qa/asr.js';
+import { generateKineticAssSubtitles } from '../clipping/pipeline.js';
+import type { TimedWord } from '../motion/spring_compositor.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -118,6 +130,33 @@ async function resolveAudioSourcePath(studioRoot: string, filmDir: string, rawPa
     );
   }
   return foundPath;
+}
+
+/**
+ * Resolves an output path (absolute or film-relative) and creates its parent.
+ */
+async function resolveOutPath(filmDir: string, rawPath: string): Promise<string> {
+  const resolved = isAbsolute(rawPath) ? rawPath : join(filmDir, rawPath);
+  await mkdir(dirname(resolved), { recursive: true });
+  return resolved;
+}
+
+/**
+ * Resolves any studio file (absolute, STUDIO_ROOT-relative, or film-relative).
+ */
+async function resolveStudioFile(studioRoot: string, filmDir: string, rawPath: string): Promise<string> {
+  const candidates = isAbsolute(rawPath) ? [rawPath] : [join(studioRoot, rawPath), join(filmDir, rawPath)];
+  for (const candidate of candidates) {
+    try {
+      if ((await stat(candidate)).isFile()) return candidate;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+  }
+  throw errNotFound(
+    `file not found: ${rawPath}`,
+    'use an absolute path, a STUDIO_ROOT-relative path, or a film-relative path that exists',
+  );
 }
 
 /**
@@ -1015,6 +1054,359 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           prompts_manifest_path: promptsManifestPath,
           specs,
           next_step: `Generate or drop WAV stems in ${stemsDir}, then call score_arrange_dynamic(film_id="${filmId}", stems_dir="${stemsDir}", shots=[...]).`,
+        });
+      }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Phase 2 — captions / transcribe (the ear)
+  // -------------------------------------------------------------------------
+
+  const TimedWordSchema = z.object({
+    word: z.string().min(1),
+    start_s: z.number().finite().nonnegative(),
+    end_s: z.number().finite().positive(),
+  });
+
+  // One validator for every source of words (inline args and transcript files):
+  // finite, 0 <= start < end, non-decreasing order. Anything else would render
+  // as "Infinity:NaN:NaN" captions.
+  const validateWords = (list: TimedWord[], label: string): TimedWord[] => {
+    let prevStart = -1;
+    return list.map((w, i) => {
+      const word = typeof w?.word === 'string' ? w.word.trim() : '';
+      const start = Number(w?.start_s);
+      const end = Number(w?.end_s);
+      if (
+        word.length === 0 ||
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        start < 0 ||
+        end <= start ||
+        start < prevStart
+      ) {
+        throw errValidation(
+          `invalid word ${i} in ${label}: ${JSON.stringify(w)}`,
+          'each entry needs word (string), finite 0 <= start_s < end_s, in non-decreasing order',
+        );
+      }
+      prevStart = start;
+      return { word, start_s: start, end_s: end };
+    });
+  };
+
+  const readTranscriptWords = async (
+    filmDir: string,
+    words: TimedWord[] | undefined,
+    transcriptPath: string | undefined,
+  ): Promise<TimedWord[]> => {
+    if (words && words.length > 0) return validateWords(words, 'words[]');
+    if (!transcriptPath) {
+      throw errValidation(
+        'words[] or transcript_path is required',
+        'pass words: [{word, start_s, end_s}] or the JSON written by dialogue_transcribe',
+      );
+    }
+    const resolved = await resolveStudioFile(studioRoot, filmDir, transcriptPath);
+    const parsed = JSON.parse(await readFile(resolved, 'utf8')) as TimedWord[] | { words?: TimedWord[] };
+    const list = Array.isArray(parsed) ? parsed : parsed.words;
+    if (!Array.isArray(list) || list.length === 0) {
+      throw errValidation(
+        `no words[] in transcript ${transcriptPath}`,
+        'the transcript must be the JSON written by dialogue_transcribe',
+      );
+    }
+    return validateWords(list, `transcript ${transcriptPath}`);
+  };
+
+  server.tool(
+    'dialogue_transcribe',
+    'Word-level transcript of a dialogue stem. With the known TTS script it forced-aligns the script onto detected speech (deterministic, offline, WER 0 by construction); without a script it transcribes with Gemini (API key, Vertex ADC fallback) and ledgers the call.',
+    {
+      film_id: z.string().optional(),
+      shot_id: z.string().optional(),
+      line_index: z.number().int().min(1).optional(),
+      audio_path: z.string().optional(),
+      script: z.string().optional(),
+      engine: z.enum(['auto', 'align', 'gemini']).default('auto'),
+      model: z.string().optional(),
+      write: z.boolean().default(true),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const filmDir = paths.filmDir(filmId);
+        const lineIdx = a.line_index ?? 1;
+
+        const shot = a.shot_id ? await shotShow(paths, filmId, a.shot_id) : undefined;
+        let audioPath: string;
+        if (a.audio_path) {
+          audioPath = await resolveAudioSourcePath(studioRoot, filmDir, a.audio_path);
+        } else if (a.shot_id) {
+          audioPath = paths.audioPath(filmId, `${a.shot_id}_line_${lineIdx}.wav`);
+          try {
+            await stat(audioPath);
+          } catch {
+            throw errValidation(
+              `dialogue stem not found for ${a.shot_id} line ${lineIdx}`,
+              'run dialogue_render or dialogue_import first, or pass audio_path explicitly',
+            );
+          }
+        } else {
+          throw errValidation('audio_path or shot_id is required', 'pass the stem path or the shot whose line should be transcribed');
+        }
+
+        const probe = await requireValidAudioFile(audioPath, basename(audioPath));
+        const script = a.script ?? shot?.audioBlock?.dialogue?.[lineIdx - 1]?.line;
+        const engine = a.engine === 'auto' ? (script ? 'align' : 'gemini') : a.engine;
+
+        let words: TimedWord[];
+        let asrMeta: Record<string, unknown> = {};
+        let speechDetected: boolean | null = null;
+        if (engine === 'align') {
+          if (!script) {
+            throw errValidation(
+              'the align engine needs the TTS script',
+              'pass script="..." or use engine="gemini" for open transcription',
+            );
+          }
+          const segments = await detectSpeechSegments(audioPath);
+          speechDetected = segments.length > 0;
+          words = alignScriptToAudio(tokenizeScript(script), segments, probe.durationS);
+          asrMeta = {
+            speech_segments: segments.length,
+            // A silent stem falls back to spreading the script over the file;
+            // that is a guess, so it must never be reported as a 0-WER match.
+            ...(speechDetected ? {} : { warning: 'no_speech_detected: timings are a uniform fallback, not alignment' }),
+          };
+        } else {
+          const auth = await resolveCriticAuth(studioRoot);
+          const asr = await transcribeAudioWithGemini(audioPath, auth, { model: a.model, durationS: probe.durationS });
+          words = asr.words;
+          if (asr.estimatedUsd > 0) {
+            await recordSpend(paths, filmId, asr.estimatedUsd);
+            await appendLine(
+              paths.ledgerPath(filmId),
+              JSON.stringify({
+                ts: new Date().toISOString(),
+                film_id: filmId,
+                tool: 'dialogue_transcribe',
+                model: asr.model,
+                prompt_tokens: asr.promptTokens,
+                candidate_tokens: asr.candidateTokens,
+                total_tokens: asr.totalTokens,
+                cost_usd: asr.estimatedUsd,
+                estimated: true,
+              }) + '\n',
+            );
+          }
+          asrMeta = {
+            model: asr.model,
+            prompt_tokens: asr.promptTokens,
+            candidate_tokens: asr.candidateTokens,
+            total_tokens: asr.totalTokens,
+            estimated_usd: asr.estimatedUsd,
+          };
+        }
+
+        const lastWordEnd = words.length > 0 ? words[words.length - 1].end_s : 0;
+        const transcriptPath = join(
+          paths.audioDir(filmId),
+          `${basename(audioPath).replace(/\.[^.]+$/, '')}_words.json`,
+        );
+        // Never persist the uniform fallback of a silent stem: a later
+        // captions_verify on that file would score it WER 0.
+        const wroteTranscript = a.write && speechDetected !== false;
+        if (wroteTranscript) {
+          await mkdir(dirname(transcriptPath), { recursive: true });
+          await writeFile(
+            transcriptPath,
+            JSON.stringify(
+              {
+                audio_path: audioPath,
+                duration_s: probe.durationS,
+                script: script ?? null,
+                engine,
+                speech_detected: speechDetected,
+                words,
+              },
+              null,
+              2,
+            ),
+            'utf8',
+          );
+        }
+
+        return out({
+          film_id: filmId,
+          shot_id: a.shot_id ?? null,
+          line_index: a.shot_id ? lineIdx : null,
+          audio_path: audioPath,
+          duration_s: probe.durationS,
+          engine,
+          script: script ?? null,
+          text: wordsToText(words),
+          words,
+          speech_detected: speechDetected,
+          wer_vs_script: script && speechDetected !== false ? computeWer(script, words) : null,
+          last_word_end_s: lastWordEnd,
+          tail_gap_s: Number(Math.max(0, probe.durationS - lastWordEnd).toFixed(3)),
+          transcript_path: wroteTranscript ? transcriptPath : null,
+          ...asrMeta,
+        });
+      }),
+  );
+
+  server.tool(
+    'captions_build',
+    'Builds word-timed captions from a transcript: standard SRT plus kinetic ASS (3-word punch phrasing, spring pop, hook card) for Shorts/Reels/TikTok.',
+    {
+      film_id: z.string().optional(),
+      words: z.array(TimedWordSchema).optional(),
+      transcript_path: z.string().optional(),
+      format: z.enum(['srt', 'ass', 'both']).default('both'),
+      words_per_cue: z.number().int().min(1).max(12).optional(),
+      words_per_chunk: z.number().int().min(1).max(5).optional(),
+      title_hook: z.string().optional(),
+      name: z.string().optional(),
+      out_dir: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const filmDir = paths.filmDir(filmId);
+        const words = await readTranscriptWords(filmDir, a.words, a.transcript_path);
+
+        const outDir = a.out_dir
+          ? await resolveOutPath(filmDir, a.out_dir)
+          : join(filmDir, 'captions');
+        await mkdir(outDir, { recursive: true });
+        const name = (a.name ?? 'captions').replace(/[^\w.-]+/g, '_');
+
+        const srtPath = join(outDir, `${name}.srt`);
+        const assPath = join(outDir, `${name}.ass`);
+        const srt = buildSrt(words, { wordsPerCue: a.words_per_cue });
+        const ass = generateKineticAssSubtitles(words, {
+          titleHook: a.title_hook,
+          wordsPerChunk: a.words_per_chunk,
+        });
+        if (a.format !== 'ass') await writeFile(srtPath, srt, 'utf8');
+        if (a.format !== 'srt') await writeFile(assPath, ass, 'utf8');
+
+        return out({
+          film_id: filmId,
+          word_count: words.length,
+          srt_path: a.format === 'ass' ? null : srtPath,
+          ass_path: a.format === 'srt' ? null : assPath,
+        });
+      }),
+  );
+
+  server.tool(
+    'captions_verify',
+    'Verifies a transcript against the known TTS text: word error rate with substitution/insertion/deletion counts. Passes only at WER 0.',
+    {
+      reference: z.string(),
+      words: z.array(TimedWordSchema).optional(),
+      transcript_path: z.string().optional(),
+      film_id: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const words = await readTranscriptWords(paths.filmDir(filmId), a.words, a.transcript_path);
+        const result = computeWer(a.reference, words);
+        return out({
+          reference: a.reference,
+          text: wordsToText(words),
+          ...result,
+          passed: result.wer === 0,
+        });
+      }),
+  );
+
+  server.tool(
+    'film_caption',
+    'Attaches captions to a cut: writes an SRT sidecar next to the video, or burns the kinetic ASS captions into a new MP4 with FFmpeg.',
+    {
+      film_id: z.string().optional(),
+      video_path: z.string(),
+      words: z.array(TimedWordSchema).optional(),
+      transcript_path: z.string().optional(),
+      srt_path: z.string().optional(),
+      mode: z.enum(['sidecar', 'burn']).default('sidecar'),
+      title_hook: z.string().optional(),
+      out_path: z.string().optional(),
+    },
+    async (a) =>
+      guard(async () => {
+        const filmId = await resolveFilmOrThrow(paths, a.film_id);
+        const filmDir = paths.filmDir(filmId);
+        const videoPath = await resolveStudioFile(studioRoot, filmDir, a.video_path);
+        const probe = await probeMedia(videoPath);
+        if (!probe.exists || !probe.hasVideo || probe.durationS <= 0.05) {
+          throw errValidation(
+            `invalid video stream in "${a.video_path}"`,
+            'pass a readable video file (mp4/mov/mkv/webm) with a video stream',
+          );
+        }
+
+        const base = basename(videoPath).replace(/\.[^.]+$/, '');
+        const captionsDir = join(filmDir, 'captions');
+        await mkdir(captionsDir, { recursive: true });
+
+        if (a.mode === 'sidecar') {
+          let srt: string;
+          if (a.srt_path) {
+            srt = await readFile(await resolveStudioFile(studioRoot, filmDir, a.srt_path), 'utf8');
+          } else {
+            const words = await readTranscriptWords(filmDir, a.words, a.transcript_path);
+            srt = buildSrt(words);
+          }
+          const srtPath = a.out_path ? await resolveOutPath(filmDir, a.out_path) : join(dirname(videoPath), `${base}.srt`);
+          await writeFile(srtPath, srt, 'utf8');
+          return out({ film_id: filmId, mode: 'sidecar', video_path: videoPath, srt_path: srtPath });
+        }
+
+        const words = await readTranscriptWords(filmDir, a.words, a.transcript_path);
+        const assPath = join(captionsDir, `${base}_burn.ass`);
+        await writeFile(
+          assPath,
+          generateKineticAssSubtitles(words, { titleHook: a.title_hook }),
+          'utf8',
+        );
+        const outputPath = a.out_path
+          ? await resolveOutPath(filmDir, a.out_path)
+          : join(captionsDir, `${base}_captioned.mp4`);
+
+        // FFmpeg filter paths: forward slashes, colon escaped, quoted.
+        const filterPath = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+        const args = [
+          '-y', '-i', videoPath,
+          '-vf', `ass=filename='${filterPath}'`,
+          '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'copy',
+          outputPath,
+        ];
+        try {
+          await execFileAsync('ffmpeg', args);
+        } catch (err: unknown) {
+          const msg = (err as { stderr?: string; message?: string }).stderr || (err as Error).message;
+          throw errValidation(
+            `caption burn-in failed: ${msg.slice(-300)}`,
+            'verify the video decodes and the ASS file is readable, then retry',
+          );
+        }
+        const outProbe = await probeMedia(outputPath);
+        if (!outProbe.exists || !outProbe.hasVideo) {
+          throw errValidation('captioned MP4 failed ffprobe verification', 're-run film_caption after checking the source video');
+        }
+        return out({
+          film_id: filmId,
+          mode: 'burn',
+          video_path: videoPath,
+          ass_path: assPath,
+          output_path: outputPath,
+          duration_s: outProbe.durationS,
         });
       }),
   );

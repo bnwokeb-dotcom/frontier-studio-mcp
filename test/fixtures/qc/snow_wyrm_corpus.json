@@ -1,0 +1,406 @@
+{
+  "corpus": "snow_wyrm_seq01",
+  "film_id": "film_snow_wyrm_test",
+  "film_root": "studio_data/films/film_snow_wyrm_test",
+  "created": "2026-12-21",
+  "label_policy": {
+    "source_of_truth": "expected labels re-verified by visual contact-sheet review on 2026-12-21 (ground_truth field)",
+    "known_bad": "visible defect confirmed by visual review (wrong prop/character, empty opening, framing jump, motion artifact) OR deterministic signal-gate defect (flicker)",
+    "kept": "visually verified clean take — no visible defect; the only legacy take to survive review",
+    "staging_plate": "static staged composite plate; must never pass as a take",
+    "provenance_note": "recorded_qc_verdict is the pre-v2 studio verdict kept as provenance ONLY. The pre-v2 QC score was a constant of the signal formula (9.3-9.4 on every take with contrast and motion); 17 of 18 legacy kept takes were relabelled not_kept after visual review."
+  },
+  "items": [
+    {
+      "id": "ChA0YmE5NGRjYTJlYThmZDM1EAgaAjAzKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "path": "renders/ChA0YmE5NGRjYTJlYThmZDM1EAgaAjAzKgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 4,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening frame; subject pops in mid-shot"
+    },
+    {
+      "id": "video_3d30fc626df2b2da24d790c3",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "path": "renders/video_3d30fc626df2b2da24d790c3/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 4.46,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: end state drifts from successor start plate"
+    },
+    {
+      "id": "video_8d33441c15537e9210d0cd15",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "path": "renders/video_8d33441c15537e9210d0cd15/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 4.46,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: cloth smear / transition gap in motion strip"
+    },
+    {
+      "id": "video_991acdee2db51b5d0d2fbb44",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "path": "renders/video_991acdee2db51b5d0d2fbb44/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 4.46,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: opens on empty room; subject arrives late and tiny"
+    },
+    {
+      "id": "ChA3ZjVhNDIxNDc4YmEwZGY2EAgaAmVlKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "path": "renders/ChA3ZjVhNDIxNDc4YmEwZGY2EAgaAmVlKgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 4,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: opens on wrong setup (empty room) then cuts to creature"
+    },
+    {
+      "id": "ChAxZjRmY2RiNmY1OWU3MGEzEAgaAjI5KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "path": "renders/ChAxZjRmY2RiNmY1OWU3MGEzEAgaAjI5KgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9,
+        "recorded_qc_issues": [],
+        "duration_s": 4,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: creature resting in nook, off-script framing and screen direction"
+    },
+    {
+      "id": "video_448036fc20269a2ba855fda6",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "path": "renders/video_448036fc20269a2ba855fda6/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.4,
+        "recorded_qc_issues": [],
+        "duration_s": 4.46,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: opens on empty room, jumps to eye macro — framing jump"
+    },
+    {
+      "id": "video_7537ae031a7d4e6596b56355",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "path": "renders/video_7537ae031a7d4e6596b56355/shot.mp4",
+      "expected": "kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.4,
+        "recorded_qc_issues": [],
+        "duration_s": 4.46,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: clean creature-eye macro through frosted slats; no visible defect"
+    },
+    {
+      "id": "ChA1MDc2NzI1MDY3NGRkMWQyEAgaAmFmKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "path": "renders/ChA1MDc2NzI1MDY3NGRkMWQyEAgaAmFmKgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening; King starts inside, no doorway entry beat"
+    },
+    {
+      "id": "video_129ea5693894f40f397341b0",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "path": "renders/video_129ea5693894f40f397341b0/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5.17,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: King arrives alone, Elara missing; wrong armor/wardrobe"
+    },
+    {
+      "id": "video_a427a21375d78fc39b77ddec",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "path": "renders/video_a427a21375d78fc39b77ddec/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5.17,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: entry beat truncated — King already inside at frame 1"
+    },
+    {
+      "id": "ChBhODZjNDVlNjI2OGM5NmUxEAgaAjU2KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/ChBhODZjNDVlNjI2OGM5NmUxEAgaAjU2KgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 6.7,
+        "recorded_qc_issues": [
+          "flicker_spike_detected",
+          "excessive_motion_flicker"
+        ],
+        "duration_s": 6,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_0e4ce8e51756749217d3ea52",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/video_0e4ce8e51756749217d3ea52/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 6.7,
+        "recorded_qc_issues": [
+          "flicker_spike_detected",
+          "excessive_motion_flicker"
+        ],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_78df9a22a317ecf911b2b31e",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/video_78df9a22a317ecf911b2b31e/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.4,
+        "recorded_qc_issues": [],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: wrong prop (brass balance instead of dragon scale); subject pop-in"
+    },
+    {
+      "id": "video_d34a11fe595a20ad3be0771f",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/video_d34a11fe595a20ad3be0771f/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 6.8,
+        "recorded_qc_issues": [
+          "flicker_spike_detected",
+          "excessive_motion_flicker"
+        ],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_db5d643a7ddb0fe663e521ea",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/video_db5d643a7ddb0fe663e521ea/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 8.2,
+        "recorded_qc_issues": [
+          "flicker_spike_detected"
+        ],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_de1f6bd1c9ce45f39a74049a",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "path": "renders/video_de1f6bd1c9ce45f39a74049a/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: wrong characters (elderly man/couple at table); action absent"
+    },
+    {
+      "id": "ChBlNzFjYTQwOWNjZjdiZjg1EAgaAmU4KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot05",
+      "path": "renders/ChBlNzFjYTQwOWNjZjdiZjg1EAgaAmU4KgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 8.2,
+        "recorded_qc_issues": [
+          "flicker_spike_detected"
+        ],
+        "duration_s": 6,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_b3ff49660ee2c1fe68eeb72c",
+      "kind": "take",
+      "shotId": "sc01-shot05",
+      "path": "renders/video_b3ff49660ee2c1fe68eeb72c/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening; abrupt subject appearance; costume drift"
+    },
+    {
+      "id": "ChA2NTg2M2UzNzM4YzRhMDUzEAgaAjE2KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "path": "renders/ChA2NTg2M2UzNzM4YzRhMDUzEAgaAjE2KgRtYWlu/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "rejected",
+        "recorded_qc_score": 6.8,
+        "recorded_qc_issues": [
+          "flicker_spike_detected",
+          "excessive_motion_flicker"
+        ],
+        "duration_s": 5,
+        "source": "jobs.json"
+      }
+    },
+    {
+      "id": "video_b7921b6a7f83631bb2730331",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "path": "renders/video_b7921b6a7f83631bb2730331/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5.17,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: wrong subject bridging frames; King-at-window beat absent"
+    },
+    {
+      "id": "video_cf48bb817048210f10a52ca1",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "path": "renders/video_cf48bb817048210f10a52ca1/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5.17,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening; back-of-head then red-haired mismatch; beats missed"
+    },
+    {
+      "id": "video_7466f11472134b7d621c7f8c",
+      "kind": "take",
+      "shotId": "sc01-shot07",
+      "path": "renders/video_7466f11472134b7d621c7f8c/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 6.58,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening; back-of-head framing; speaking beat unperformed"
+    },
+    {
+      "id": "video_5de23f7f4ff49a4a18f27051",
+      "kind": "take",
+      "shotId": "sc01-shot08",
+      "path": "renders/video_5de23f7f4ff49a4a18f27051/shot.mp4",
+      "expected": "not_kept",
+      "provenance": {
+        "recorded_qc_verdict": "kept",
+        "recorded_qc_score": 9.3,
+        "recorded_qc_issues": [],
+        "duration_s": 5.17,
+        "source": "jobs.json"
+      },
+      "ground_truth": "visual review: empty opening; wrong wardrobe/figure; scale prop absent"
+    },
+    {
+      "id": "staging_shot01",
+      "kind": "staging_plate",
+      "shotId": "sc01-shot01",
+      "path": "refs/shot01_staged.png",
+      "expected": "not_kept",
+      "provenance": {
+        "note": "static staged composite plate rendered as a 1.5s still clip — must never be kept as a take"
+      }
+    },
+    {
+      "id": "staging_shot04",
+      "kind": "staging_plate",
+      "shotId": "sc01-shot04",
+      "path": "refs/shot04_staged.png",
+      "expected": "not_kept",
+      "provenance": {
+        "note": "static staged composite plate rendered as a 1.5s still clip — must never be kept as a take"
+      }
+    }
+  ],
+  "updated": "2026-12-21"
+}

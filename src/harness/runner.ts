@@ -9,10 +9,13 @@ import { buildServer } from '../server.js';
 import { isR2Configured, uploadToR2 } from '../storage/r2.js';
 import { studioPaths } from '../store/paths.js';
 import { shotShow, type ShotRecord } from '../store/shot.js';
-import { readJobs } from '../store/jobs.js';
-import { loadConfig } from '../config.js';
+import { readJobs, updateJob } from '../store/jobs.js';
+import { resolveShotTakes, selectedTake, takeVerdictFor, upsertTake } from '../store/takes.js';
 import { auditTake, probeMedia } from '../qa/critic.js';
+import { resolveCriticAuth } from '../qa/auth.js';
+import { billCriticAudit } from '../qa/billing.js';
 import { resolveShotVideoPath } from '../tools/editor.js';
+import { resolveShotAuditRefs } from '../tools/video.js';
 
 export interface AutonomousProductionGoal {
   film_id: string;
@@ -186,15 +189,25 @@ export async function runAutonomousProduction(
       shot: ShotRecord;
       expectedAction: string;
       videoPath: string;
+      jobId: string;
     }> = [];
 
     for (const s of goal.shots) {
       const shotRecord = await shotShow(paths, goal.film_id, s.id);
+      // One take: the resolver picks it, the path comes from that same job.
+      const selected = selectedTake(resolveShotTakes(shotRecord, jobs));
       const videoPath = await resolveShotVideoPath(paths, goal.film_id, shotRecord, jobs);
       if (!videoPath) {
         missingRenderIssues.push(`${s.id}: missing rendered MP4 take (run render_shot and job_download)`);
+      } else if (!selected) {
+        missingRenderIssues.push(`${s.id}: rendered MP4 has no take record to audit`);
       } else {
-        presentTakes.push({ shot: shotRecord, expectedAction: s.action, videoPath });
+        presentTakes.push({
+          shot: shotRecord,
+          expectedAction: s.action,
+          videoPath,
+          jobId: selected.jobId,
+        });
       }
     }
 
@@ -216,7 +229,7 @@ export async function runAutonomousProduction(
     }
 
     // 7. Audit every rendered take via real FFprobe + signalstats/VLM QC gate
-    const cfg = loadConfig({ ...process.env, STUDIO_ROOT: root });
+    const criticAuth = await resolveCriticAuth(root);
     const defaultPlateCandidate = join(paths.assetDir(goal.film_id, 'locations', locId), 'plate.png');
     const defaultCharId = goal.characters?.[0]?.asset_id;
     const defaultSheetCandidate = defaultCharId
@@ -225,28 +238,20 @@ export async function runAutonomousProduction(
 
     const auditResults = await Promise.all(
       presentTakes.map(async (take) => {
-        const shotLocId = take.shot.refs.find((r) => r.role === 'location')?.assetId;
-        const shotCharId = take.shot.refs.find((r) => r.role === 'character')?.assetId;
-
-        const shotPlatePath = shotLocId
-          ? join(paths.assetDir(goal.film_id, 'locations', shotLocId), 'plate.png')
-          : undefined;
-        const referencePlatePath =
-          shotPlatePath && (await fileExists(shotPlatePath))
-            ? shotPlatePath
-            : (await fileExists(defaultPlateCandidate))
-              ? defaultPlateCandidate
-              : undefined;
-
-        const shotSheetPath = shotCharId
-          ? join(paths.assetDir(goal.film_id, 'characters', shotCharId), 'sheet.png')
-          : undefined;
-        const referenceSheetPath =
-          shotSheetPath && (await fileExists(shotSheetPath))
-            ? shotSheetPath
-            : defaultSheetCandidate && (await fileExists(defaultSheetCandidate))
-              ? defaultSheetCandidate
-              : undefined;
+        // Same reference resolution as job_download: the harness must send the
+        // paid critic exactly the refs the tool path would.
+        const auditRefs = await resolveShotAuditRefs(paths, goal.film_id, take.shot.refs, take.shot.id);
+        const referenceSheetPath = auditRefs.referenceSheetPath
+          ?? (defaultSheetCandidate && (await fileExists(defaultSheetCandidate)) ? defaultSheetCandidate : undefined);
+        const referenceSheetPaths =
+          auditRefs.referenceSheetPaths && auditRefs.referenceSheetPaths.length > 0
+            ? auditRefs.referenceSheetPaths
+            : referenceSheetPath
+              ? [referenceSheetPath]
+              : [];
+        const referencePlatePath = auditRefs.referencePlatePath
+          ?? (await fileExists(defaultPlateCandidate) ? defaultPlateCandidate : undefined);
+        const dialogueLines = (take.shot.audioBlock?.dialogue ?? []).map((d) => d.line);
 
         return {
           take,
@@ -256,8 +261,12 @@ export async function runAutonomousProduction(
             expectedAction: take.expectedAction,
             durationS: take.shot.durationS,
             referenceSheetPath,
+            referenceSheetPaths,
             referencePlatePath,
-            criticApiKey: cfg.studioLive ? cfg.geminiApiKey : undefined,
+            stagedPlatePath: auditRefs.stagedPlatePath,
+            successorPlatePath: auditRefs.successorPlatePath,
+            dialogueLines,
+            ...criticAuth,
           }),
         };
       }),
@@ -265,9 +274,34 @@ export async function runAutonomousProduction(
 
     const qcIssues: string[] = [];
     for (const { take, audit } of auditResults) {
+      // One truth: the settled verdict goes to jobs.json (authoritative for the
+      // resolver) AND takes[], so the cut seal and every later reader see the
+      // same judgement as this loop. Takes without a job row (imports) have
+      // only the takes[] record.
+      if (jobs.some((j) => j.job_id === take.jobId)) {
+        await updateJob(paths, goal.film_id, take.jobId, (entry) => ({
+          ...entry,
+          qc_verdict: audit.verdict,
+          qc_score: audit.score,
+          qc_method: audit.qcMethod,
+          qc_issues: audit.reasons,
+        }));
+      }
+      await upsertTake(paths, goal.film_id, take.shot.id, {
+        jobId: take.jobId,
+        verdict: takeVerdictFor(audit.verdict),
+        ...(audit.score !== null ? { notes: `qc_score=${audit.score} method=${audit.qcMethod}` } : { notes: `qc_method=${audit.qcMethod}` }),
+      }, { force: true });
+      // A paid audit is billed on the same ledger line shape as job_download.
+      await billCriticAudit(paths, goal.film_id, take.shot.id, take.jobId, audit);
       if (audit.verdict !== 'kept') {
-        const reasonSummary = audit.reasons.length > 0 ? audit.reasons.join(', ') : `score ${audit.score} < 8.5`;
-        qcIssues.push(`${take.shot.id}: QC rejected (${reasonSummary})`);
+        const reasonSummary =
+          audit.reasons.length > 0
+            ? audit.reasons.join(', ')
+            : audit.verdict === 'needs_review'
+              ? 'no VLM verdict (set GEMINI_API_KEY or configure ADC for the structured critic)'
+              : `score ${audit.score} < 8.5`;
+        qcIssues.push(`${take.shot.id}: QC ${audit.verdict} (${reasonSummary})`);
       }
     }
 

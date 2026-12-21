@@ -321,6 +321,132 @@ describe('Editor Tools (FCPXML, EDL & FFmpeg Assembly)', () => {
     expect(data.duration_s).toBeGreaterThanOrEqual(1.8);
   }, 20_000);
 
+  it('film_assemble refuses to cut takes that are not kept, and records an explicit override', async () => {
+    const paths = studioPaths(root);
+    for (const jobId of ['job_p1', 'job_p2']) {
+      await mkdir(join(paths.rendersDir('film_edit'), jobId), { recursive: true });
+      await makeTestMp4(join(paths.rendersDir('film_edit'), jobId, 'shot.mp4'), { withAudio: false, durationS: 1 });
+    }
+    // job_download on a clean signal without a VLM verdict leaves the take as
+    // pending / needs_review — not kept, so it must not silently enter the cut.
+    await writeJsonAtomic(paths.jobsPath('film_edit'), [
+      {
+        job_id: 'job_p1', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed',
+        submitted_ts: new Date().toISOString(), prompt_version: 'h3-v2',
+        qc_verdict: 'needs_review', qc_score: null, qc_method: 'signal', qc_issues: [],
+      },
+      {
+        job_id: 'job_p2', shot_id: 'seq01-shot02', lane: 'vultr', status: 'completed',
+        submitted_ts: new Date().toISOString(), prompt_version: 'h3-v2',
+        qc_verdict: 'needs_review', qc_score: null, qc_method: 'signal', qc_issues: [],
+      },
+    ]);
+    const s1 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot01'));
+    s1.takes = [{ jobId: 'job_p1', verdict: 'pending' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot01'), s1);
+    const s2 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot02'));
+    s2.takes = [{ jobId: 'job_p2', verdict: 'pending' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot02'), s2);
+
+    const refused = await client.callTool({ name: 'film_assemble', arguments: { film_id: 'film_edit' } });
+    expect((refused as { isError?: boolean }).isError).toBe(true);
+    const errText = (refused as { content: Array<{ text: string }> }).content[0].text;
+    expect(errText).toContain('seq01-shot01');
+    expect(errText).toContain('seq01-shot02');
+    expect(errText).toContain('allow_unkept');
+
+    const forced = await client.callTool({
+      name: 'film_assemble',
+      arguments: { film_id: 'film_edit', allow_unkept: true },
+    });
+    expect((forced as { isError?: boolean }).isError).not.toBe(true);
+    const data = JSON.parse((forced as { content: Array<{ text: string }> }).content[0].text);
+    expect(data.executed).toBe(true);
+    expect(data.override_recorded).toBe(true);
+    expect(data.unkept_shots.map((s: { shot_id: string }) => s.shot_id)).toEqual(['seq01-shot01', 'seq01-shot02']);
+    expect(data.unkept_shots[0].verdict).toBe('needs_review');
+
+    const record = await readFile(join(paths.filmDir('film_edit'), 'timelines', 'assemble_overrides.jsonl'), 'utf8');
+    const row = JSON.parse(record.trim().split('\n').pop()!);
+    expect(row.reason).toBe('allow_unkept');
+    expect(row.shots.map((s: { shot_id: string }) => s.shot_id)).toEqual(['seq01-shot01', 'seq01-shot02']);
+  }, 20_000);
+
+  it('cuts exactly the take the seal approved when takes[] is stale (drift between stores)', async () => {
+    const paths = studioPaths(root);
+    for (const jobId of ['job_stale', 'job_good', 'job_old2']) {
+      await mkdir(join(paths.rendersDir('film_edit'), jobId), { recursive: true });
+      await makeTestMp4(join(paths.rendersDir('film_edit'), jobId, 'shot.mp4'), { withAudio: false, durationS: 1 });
+    }
+    // takes[] still says the first take is pending; jobs.json holds the truth:
+    // job_stale was rejected, job_old2 was kept by the structured critic.
+    const s1 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot01'));
+    s1.takes = [{ jobId: 'job_stale', verdict: 'pending' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot01'), s1);
+    const s2 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot02'));
+    s2.takes = [{ jobId: 'job_good', verdict: 'kept' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot02'), s2);
+    await writeJsonAtomic(paths.jobsPath('film_edit'), [
+      { job_id: 'job_old2', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-19T00:00:00Z', prompt_version: 'v0', qc_verdict: 'kept', qc_method: 'signal+vlm' },
+      { job_id: 'job_stale', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T00:00:00Z', prompt_version: 'v1', qc_verdict: 'rejected' },
+      { job_id: 'job_good', shot_id: 'seq01-shot02', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T01:00:00Z', prompt_version: 'v1', qc_verdict: 'kept', qc_method: 'signal+vlm' },
+    ]);
+
+    const res = await client.callTool({ name: 'film_assemble', arguments: { film_id: 'film_edit', apply: false, allow_dry_run_manifest: true } });
+    expect((res as { isError?: boolean }).isError).not.toBe(true);
+    const data = JSON.parse((res as { content: Array<{ text: string }> }).content[0].text);
+    const manifest = await readFile(data.manifest_path, 'utf8');
+    // The seal passed on job_old2 (kept); the cut must use the same take,
+    // never the newer rejected job_stale that takes[] still lists.
+    expect(manifest).toContain('job_old2');
+    expect(manifest).toContain('job_good');
+    expect(manifest).not.toContain('job_stale');
+  }, 20_000);
+
+  it('refuses instead of substituting another take when the selected take has no render', async () => {
+    const paths = studioPaths(root);
+    // The selected (kept) take has an empty render dir; a rejected retake has a file.
+    await mkdir(join(paths.rendersDir('film_edit'), 'job_empty'), { recursive: true });
+    await mkdir(join(paths.rendersDir('film_edit'), 'job_rej_has_file'), { recursive: true });
+    await makeTestMp4(join(paths.rendersDir('film_edit'), 'job_rej_has_file', 'shot.mp4'), { withAudio: false, durationS: 1 });
+
+    const s1 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot01'));
+    s1.takes = [{ jobId: 'job_empty', verdict: 'kept' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot01'), s1);
+    const s2 = await readJson<ShotRecord>(paths.shotPath('film_edit', 'seq01-shot02'));
+    s2.takes = [{ jobId: 'job_rej_has_file', verdict: 'kept' }];
+    await writeJsonAtomic(paths.shotPath('film_edit', 'seq01-shot02'), s2);
+    await writeJsonAtomic(paths.jobsPath('film_edit'), [
+      { job_id: 'job_empty', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T00:00:00Z', prompt_version: 'v1', qc_verdict: 'kept', qc_method: 'signal+vlm' },
+      { job_id: 'job_rej_has_file', shot_id: 'seq01-shot02', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T01:00:00Z', prompt_version: 'v1', qc_verdict: 'kept', qc_method: 'signal+vlm' },
+    ]);
+
+    const res = await client.callTool({ name: 'film_assemble', arguments: { film_id: 'film_edit' } });
+    expect((res as { isError?: boolean }).isError).toBe(true);
+    const text = (res as { content: Array<{ text: string }> }).content[0].text;
+    expect(text).toContain('seq01-shot01');
+    expect(text).toContain('missing rendered MP4');
+  }, 20_000);
+
+  it('film_assemble cuts an older kept take over a newer rejected retake, and names only unkept shots', async () => {
+    const paths = studioPaths(root);
+    for (const jobId of ['job_k', 'job_r1', 'job_r2']) {
+      await mkdir(join(paths.rendersDir('film_edit'), jobId), { recursive: true });
+      await makeTestMp4(join(paths.rendersDir('film_edit'), jobId, 'shot.mp4'), { withAudio: false, durationS: 1 });
+    }
+    await writeJsonAtomic(paths.jobsPath('film_edit'), [
+      { job_id: 'job_k', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T00:00:00Z', prompt_version: 'v1', qc_verdict: 'kept', qc_method: 'signal+vlm' },
+      { job_id: 'job_r1', shot_id: 'seq01-shot01', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T01:00:00Z', prompt_version: 'v2', qc_verdict: 'rejected' },
+      { job_id: 'job_r2', shot_id: 'seq01-shot02', lane: 'vultr', status: 'completed', submitted_ts: '2026-12-20T02:00:00Z', prompt_version: 'v1', qc_verdict: 'rejected' },
+    ]);
+    // takes[] is stale here (missing the retake rows) — the resolver unions both stores.
+    const refused = await client.callTool({ name: 'film_assemble', arguments: { film_id: 'film_edit' } });
+    expect((refused as { isError?: boolean }).isError).toBe(true);
+    const errText = (refused as { content: Array<{ text: string }> }).content[0].text;
+    expect(errText).toContain('seq01-shot02');
+    expect(errText).not.toContain('seq01-shot01');
+  }, 20_000);
+
   it('film_grade refuses missing MP4 when apply is true', async () => {
     const res = await client.callTool({
       name: 'film_grade',

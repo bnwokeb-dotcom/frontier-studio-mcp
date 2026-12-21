@@ -38,7 +38,7 @@
 // submit plain POST /v1/videos child jobs with parent_job_id lineage. Wiring
 // edits requires a verified request shape first (docs or live probe).
 import { z } from 'zod';
-import { copyFile, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -50,7 +50,7 @@ import type { AssetKindDir, StudioPaths } from '../store/paths.js';
 import { initStudio, getActiveFilm } from '../store/studio.js';
 import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow } from '../store/shot.js';
-import { upsertTake } from '../store/takes.js';
+import { resolveShotTakes, selectedTake, takeVerdictFor, upsertTake } from '../store/takes.js';
 import type { ShotRecord, ShotRef } from '../store/shot.js';
 import { sequenceGeo } from '../store/sequence.js';
 import { findAssetKindDir } from '../store/asset.js';
@@ -60,6 +60,8 @@ import type { VideoJobEntry } from '../store/jobs.js';
 import { errLaneDown, errNotFound, errValidation } from '../errors.js';
 import { recordSpend } from '../budget.js';
 import { auditTake, probeMedia } from '../qa/critic.js';
+import { resolveCriticAuth } from '../qa/auth.js';
+import { billCriticAudit } from '../qa/billing.js';
 import { composeH3Prompt } from './h3prompt.js';
 import type { H3DialogueLine } from './h3prompt.js';
 import { VultrLane } from '../lanes/vultr.js';
@@ -176,11 +178,31 @@ async function firstExistingFile(candidates: string[]): Promise<string | undefin
   return undefined;
 }
 
-async function resolveShotAuditRefs(
+async function allExistingFiles(candidates: string[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const candidate of candidates) {
+    try {
+      const st = await stat(candidate);
+      if (st.isFile() && !found.includes(candidate)) found.push(candidate);
+    } catch {
+      // ignore missing reference candidates
+    }
+  }
+  return found;
+}
+
+export async function resolveShotAuditRefs(
   paths: StudioPaths,
   filmId: string,
   refs: ShotRef[],
-): Promise<{ referenceSheetPath?: string; referencePlatePath?: string }> {
+  shotId?: string,
+): Promise<{
+  referenceSheetPath?: string;
+  referenceSheetPaths?: string[];
+  referencePlatePath?: string;
+  stagedPlatePath?: string;
+  successorPlatePath?: string;
+}> {
   const sheetCandidates: string[] = [];
   const plateCandidates: string[] = [];
 
@@ -203,13 +225,70 @@ async function resolveShotAuditRefs(
     }
   }
 
-  const [referenceSheetPath, referencePlatePath] = await Promise.all([
+  const [referenceSheetPath, referenceSheetPaths, referencePlatePath] = await Promise.all([
     firstExistingFile(sheetCandidates),
+    allExistingFiles(sheetCandidates),
     firstExistingFile(plateCandidates),
   ]);
-  return { referenceSheetPath, referencePlatePath };
+
+  // Staged composite + successor start plate: the critic's blocking/end-state
+  // ground truth. Best-effort — missing staging simply means the VLM judges
+  // without those references.
+  const refsDir = `${paths.filmDir(filmId)}/refs`;
+  const tailOf = (id: string) => id.split('-').pop() ?? id;
+  const stagedPlatePath = shotId
+    ? await firstExistingFile([`${refsDir}/${tailOf(shotId)}_staged.png`, `${refsDir}/${shotId}_staged.png`])
+    : undefined;
+
+  let successorPlatePath: string | undefined;
+  if (shotId) {
+    try {
+      const files = (await readdir(paths.shotsDir(filmId))).filter((f) => f.endsWith('.json')).sort();
+      const idx = files.indexOf(`${shotId}.json`);
+      const succId =
+        idx >= 0 && idx + 1 < files.length ? files[idx + 1].replace(/\.json$/, '') : undefined;
+      // same sequence only — the next shot in a different sequence is not a continuation
+      if (succId && succId.split('-')[0] === shotId.split('-')[0]) {
+        successorPlatePath = await firstExistingFile([
+          `${refsDir}/${tailOf(succId)}_staged.png`,
+          `${refsDir}/${succId}_staged.png`,
+        ]);
+        if (!successorPlatePath) {
+          const succShot = await shotShow(paths, filmId, succId).catch(() => undefined);
+          if (succShot) {
+            const succCandidates: string[] = [];
+            const succKinds = await Promise.all(
+              succShot.refs.map((r) => findAssetKindDir(paths, filmId, r.assetId)),
+            );
+            for (let i = 0; i < succShot.refs.length; i += 1) {
+              const ref = succShot.refs[i];
+              const kindDir =
+                succKinds[i] ??
+                (ref.role === 'location' ? 'locations' : ref.role === 'style' ? 'styles' : undefined);
+              if (kindDir === 'locations' || kindDir === 'styles') {
+                succCandidates.push(`${paths.assetDir(filmId, kindDir, ref.assetId)}/plate.png`);
+              }
+            }
+            successorPlatePath = await firstExistingFile(succCandidates);
+          }
+        }
+      }
+    } catch {
+      // successor context is best-effort; an unreadable shots dir never blocks QC
+    }
+  }
+
+  return {
+    referenceSheetPath,
+    ...(referenceSheetPaths.length > 0 ? { referenceSheetPaths } : {}),
+    referencePlatePath,
+    stagedPlatePath,
+    successorPlatePath,
+  };
 }
 
+// VLM audit spend: billCriticAudit (src/qa/billing.ts) keeps the tool path and
+// the harness path on one ledger line shape.
 // Hours until the provider drops the content (expires_at), rounded to 0.1h.
 // null when the payload sent no (parseable) expires_at — the tools then simply
 // have no retention facts and stay silent about them.
@@ -429,14 +508,8 @@ export async function submitShotRender(opts: {
     if (resolvedParentId) {
       try {
         const parentShot = await shotShow(paths, filmId, resolvedParentId);
-        let parentJobId: string | undefined = parentShot.takes?.find((t) => t.verdict === 'kept')?.jobId
-          ?? parentShot.takes?.[parentShot.takes.length - 1]?.jobId;
-        if (!parentJobId) {
-          const jobs = await readJobs(paths, filmId).catch(() => []);
-          const keptJob = [...jobs].reverse().find((j) => j.shot_id === resolvedParentId && j.status === 'completed' && j.qc_verdict === 'kept');
-          const completedJob = [...jobs].reverse().find((j) => j.shot_id === resolvedParentId && j.status === 'completed');
-          parentJobId = (keptJob ?? completedJob)?.job_id;
-        }
+        const parentJobs = await readJobs(paths, filmId).catch(() => []);
+        const parentJobId: string | undefined = selectedTake(resolveShotTakes(parentShot, parentJobs))?.jobId;
         if (parentJobId) {
           const parentDir = `${paths.filmDir(filmId)}/renders/${parentJobId}`;
           const tailPath = `${parentDir}/tail_frame.png`;
@@ -891,17 +964,26 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       await execFileAsync('ffmpeg', ['-y', '-sseof', '-0.1', '-i', artifactPath, '-frames:v', '1', '-q:v', '2', tailFramePath]);
     } catch {}
 
-    // 7c. automated perceptual & signal QC via auditTake (local FFmpeg/FFprobe deterministic gate)
+    // 7c. QC via auditTake: deterministic FFmpeg/FFprobe signal gate first,
+    //     then the structured VLM critic when GEMINI_API_KEY is configured.
     const shot = await shotShow(paths, filmId, entry.shot_id).catch(() => undefined);
-    const { referenceSheetPath, referencePlatePath } = await resolveShotAuditRefs(paths, filmId, shot?.refs ?? []);
+    const { referenceSheetPath, referenceSheetPaths, referencePlatePath, stagedPlatePath, successorPlatePath } =
+      await resolveShotAuditRefs(paths, filmId, shot?.refs ?? [], shot?.id ?? entry.shot_id);
+    const criticAuth = await resolveCriticAuth(studioRoot);
     const qc = await auditTake({
       mp4Path: artifactPath,
       shotId: entry.shot_id,
       expectedAction: shot?.action ?? '',
       referenceSheetPath,
+      referenceSheetPaths,
       referencePlatePath,
+      stagedPlatePath,
+      successorPlatePath,
+      dialogueLines: (shot?.audioBlock?.dialogue ?? []).map((d) => d.line),
       durationS: probe.durationS || shot?.durationS || 5,
+      ...criticAuth,
     });
+    await billCriticAudit(paths, filmId, entry.shot_id, entry.job_id, qc);
 
     const fps = probe.fps;
     const reportedWidth = probe.width > 0 ? probe.width : art.width;
@@ -929,6 +1011,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
         duration_s: durationS,
         qc_verdict: qc.verdict,
         qc_score: qc.score,
+        qc_method: qc.qcMethod,
         qc_issues: qc.reasons,
       };
       delete next.note;
@@ -937,11 +1020,11 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     });
 
     // 8b. ledger #9: the download is a TAKE on the shot, not only a jobs.json
-    //     entry. Verdict comes from QC (rejected) or stays pending for the
-    //     human pick; kept/any resolvers read takes[], so this must exist.
+    //     entry. Verdict comes from QC: kept/rejected when the VLM judged the
+    //     take, pending when the signal-only gate deferred to review.
     await upsertTake(paths, filmId, entry.shot_id, {
       jobId: entry.job_id,
-      verdict: qc.verdict === 'rejected' ? 'rejected' : 'pending',
+      verdict: takeVerdictFor(qc.verdict),
       costUsd: art.costUsd,
     });
 
@@ -962,6 +1045,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       duration_s: durationS,
       qc_verdict: qc.verdict,
       qc_score: qc.score,
+      qc_method: qc.qcMethod,
       qc_issues: qc.reasons,
       ...(expiresIn !== null && expiresIn < 48
         ? { warning: `content expires in ${expiresIn}h — download or re-render` }
@@ -1099,15 +1183,23 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
           await execFileAsync('ffmpeg', ['-y', '-sseof', '-0.1', '-i', destPath, '-frames:v', '1', '-q:v', '2', tailFramePath]);
         } catch {}
 
-        const { referenceSheetPath, referencePlatePath } = await resolveShotAuditRefs(paths, filmId, shot.refs ?? []);
+        const { referenceSheetPath, referenceSheetPaths, referencePlatePath, stagedPlatePath, successorPlatePath } =
+          await resolveShotAuditRefs(paths, filmId, shot.refs ?? [], shot.id);
+        const criticAuth = await resolveCriticAuth(studioRoot);
         const qc = await auditTake({
           mp4Path: destPath,
           shotId: shot.id,
           expectedAction: shot.action ?? '',
           referenceSheetPath,
+          referenceSheetPaths,
           referencePlatePath,
+          stagedPlatePath,
+          successorPlatePath,
+          dialogueLines: (shot.audioBlock?.dialogue ?? []).map((d) => d.line),
           durationS: srcProbe.durationS || shot.durationS || 5,
+          ...criticAuth,
         });
+        await billCriticAudit(paths, filmId, shot.id, jobId, qc);
 
         const resolution = `${srcProbe.width}x${srcProbe.height}`;
         const durationS = Number(srcProbe.durationS.toFixed(2));
@@ -1128,10 +1220,17 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
           duration_s: durationS,
           qc_verdict: qc.verdict,
           qc_score: qc.score,
+          qc_method: qc.qcMethod,
           qc_issues: qc.reasons,
           note: `imported from ${a.source_platform ?? 'local'} ($0 API cost)`,
         };
         await appendJob(paths, filmId, entry);
+
+        await upsertTake(paths, filmId, shot.id, {
+          jobId,
+          verdict: takeVerdictFor(qc.verdict),
+          costUsd: 0,
+        });
 
         await appendLine(
           paths.ledgerPath(filmId),
@@ -1144,6 +1243,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
             job_id: jobId,
             cost_usd: 0,
             verdict: qc.verdict,
+            qc_method: qc.qcMethod,
           }),
         );
 
@@ -1163,6 +1263,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
           duration_s: durationS,
           qc_verdict: qc.verdict,
           qc_score: qc.score,
+          qc_method: qc.qcMethod,
           qc_issues: qc.reasons,
         });
       }),

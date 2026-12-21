@@ -18,6 +18,7 @@ import { studioPaths } from '../../src/store/paths.js';
 import { appendLine, writeJsonAtomic } from '../../src/store/fs.js';
 import { patchFilmMeta } from '../../src/store/film.js';
 import { VultrLane } from '../../src/lanes/vultr.js';
+import { resolveShotAuditRefs } from '../../src/tools/video.js';
 import type { FetchLike } from '../../src/lanes/types.js';
 
 const execFile = promisify(execFileCb);
@@ -86,6 +87,7 @@ beforeEach(async () => {
   calls = [];
   vi.stubEnv('STUDIO_LIVE', '1');
   vi.stubEnv('VULTR_INFERENCE_API_KEY', 'test-vultr-key');
+  vi.stubEnv('GEMINI_API_KEY', ''); // signal-only QC unless a test explicitly arms the VLM
   vi.stubGlobal('fetch', fetchOk);
   server = buildServer({ studioRoot: root });
   // R-client-order: construct the client BEFORE connecting either end.
@@ -123,7 +125,51 @@ async function jobsJson(filmId: string): Promise<Record<string, unknown>[]> {
   return JSON.parse(await readFile(join(root, 'films', filmId, 'jobs.json'), 'utf8')) as Record<string, unknown>[];
 }
 
-// The n-th POST body (0-based) — the fixture fetch records every call.
+describe('resolveShotAuditRefs', () => {
+  it('resolves character sheet, location plate, staged composite and successor start plate', async () => {
+    await rpc('film_create', { film_id: 'film_refs', title: 'Refs', logline: 'Refs', budget_usd: 10 });
+    const charReg = await rpc('asset_register', {
+      kind: 'character',
+      asset_id: 'char_a',
+      descriptor: 'a tall woman in a grey cloak, sharp features',
+      voice: 'low alto, measured tempo, northern accent, guarded manner',
+      acting: 'still and watchful; speaks only when the room has settled',
+    });
+    expect(isError(charReg), (charReg as { content: Array<{ text: string }> }).content[0].text).toBe(false);
+    const locReg = await rpc('asset_register', { kind: 'location', asset_id: 'loc_a', descriptor: 'stone hall with a hearth', geo_block: 'hearth left' });
+    expect(isError(locReg), (locReg as { content: Array<{ text: string }> }).content[0].text).toBe(false);
+    const refs = [{ asset_id: 'char_a', role: 'character' }, { asset_id: 'loc_a', role: 'location' }];
+    for (const id of ['seq01-shot01', 'seq01-shot02']) {
+      const res = await rpc('shot_create', {
+        film_id: 'film_refs', id, sequence: 'seq01', action: 'beat', geo_block: 'hearth left',
+        refs, camera: { lens: '35mm', move: 'static', reason: 'hold' }, duration_s: 2,
+      });
+      expect(isError(res), (res as { content: Array<{ text: string }> }).content[0].text).toBe(false);
+    }
+
+    const paths = studioPaths(root);
+    await mkdir(paths.assetDir('film_refs', 'characters', 'char_a'), { recursive: true });
+    await writeFile(join(paths.assetDir('film_refs', 'characters', 'char_a'), 'sheet.png'), REAL_PNG_BYTES);
+    await mkdir(paths.assetDir('film_refs', 'locations', 'loc_a'), { recursive: true });
+    await writeFile(join(paths.assetDir('film_refs', 'locations', 'loc_a'), 'plate.png'), REAL_PNG_BYTES);
+    const refsDir = join(paths.filmDir('film_refs'), 'refs');
+    await mkdir(refsDir, { recursive: true });
+    await writeFile(join(refsDir, 'shot01_staged.png'), REAL_PNG_BYTES);
+    await writeFile(join(refsDir, 'shot02_staged.png'), REAL_PNG_BYTES);
+
+    const resolved = await resolveShotAuditRefs(
+      paths,
+      'film_refs',
+      [{ assetId: 'char_a', role: 'character' }, { assetId: 'loc_a', role: 'location' }],
+      'seq01-shot01',
+    );
+    expect(resolved.referenceSheetPath).toContain('char_a');
+    expect(resolved.referenceSheetPaths).toEqual([expect.stringContaining('char_a')]);
+    expect(resolved.referencePlatePath).toContain('loc_a');
+    expect(resolved.stagedPlatePath).toContain('shot01_staged.png');
+    expect(resolved.successorPlatePath).toContain('shot02_staged.png');
+  });
+});
 function postedBody(n: number): Record<string, unknown> {
   const posts = calls.filter((c) => c.method === 'POST');
   return JSON.parse(posts[n].body as string) as Record<string, unknown>;
@@ -718,7 +764,7 @@ describe('job_download', () => {
     const o = recordOf(res);
     expect(Object.keys(o).sort()).toEqual([
       'actual_cost_usd', 'artifact_path', 'duration_s', 'fps', 'has_audio', 'height',
-      'job_id', 'qc_issues', 'qc_score', 'qc_verdict', 'real_length_s', 'resolution', 'status', 'width',
+      'job_id', 'qc_issues', 'qc_method', 'qc_score', 'qc_verdict', 'real_length_s', 'resolution', 'status', 'width',
     ]);
     expect(o.job_id).toBe('vid-fixture-0001');
     expect(o.status).toBe('completed');
@@ -730,8 +776,10 @@ describe('job_download', () => {
     expect(o.fps).toBe(24);
     expect(o.resolution).toBe('320x180');
     expect(o.duration_s).toBe(1);
-    expect(o.qc_verdict).toBe('kept');
-    expect(o.qc_score).toBeGreaterThanOrEqual(8.5);
+    // signal-only QC never passes a take: clean signals → needs_review, score null
+    expect(o.qc_verdict).toBe('needs_review');
+    expect(o.qc_score).toBeNull();
+    expect(o.qc_method).toBe('signal');
     expect(o.qc_issues).toEqual([]);
     expect(o.artifact_path).toBe(`${root}/films/film_x/renders/vid-fixture-0001/shot.mp4`);
     expect(o.warning).toBeUndefined(); // ~100h remaining — no retention warning
@@ -756,9 +804,8 @@ describe('job_download', () => {
       artifact_path: `${root}/films/film_x/renders/vid-fixture-0001/shot.mp4`,
       actual_cost_usd: 0.642, real_seconds: 6.58, width: 320, height: 180, has_audio: true,
       fps: 24, resolution: '320x180', duration_s: 1,
-      qc_verdict: 'kept', qc_score: expect.any(Number), qc_issues: [],
+      qc_verdict: 'needs_review', qc_score: null, qc_method: 'signal', qc_issues: [],
     }]);
-    expect((jobs[0].qc_score as number)).toBeGreaterThanOrEqual(8.5);
   });
 
   it('zero delta (actual equals the estimate) → no reconcile line, no spend movement', async () => {
@@ -909,7 +956,7 @@ describe('job_download', () => {
       artifact_path: `${root}/films/film_x/renders/vid-fixture-0001/shot.mp4`,
       actual_cost_usd: 1.02, real_seconds: 8, width: 320, height: 180, has_audio: true,
       fps: 24, resolution: '320x180', duration_s: 1,
-      qc_verdict: 'kept', qc_score: expect.any(Number), qc_issues: [],
+      qc_verdict: 'needs_review', qc_score: null, qc_method: 'signal', qc_issues: [],
     });
   });
 
@@ -983,7 +1030,8 @@ describe('job_download', () => {
     const o = recordOf(res);
     expect(o.status).toBe('completed');
     expect(o.qc_verdict).toBe('rejected');
-    expect(o.qc_score).toBeLessThan(8.5);
+    expect(o.qc_score).toBeNull();
+    expect(o.qc_method).toBe('signal');
     expect(Array.isArray(o.qc_issues)).toBe(true);
     expect((o.qc_issues as string[]).some((r) => r.includes('black') || r.includes('uniform'))).toBe(true);
     expect(o.fps).toBe(24);
@@ -997,13 +1045,78 @@ describe('job_download', () => {
       status: 'completed',
       artifact_path: `${root}/films/film_x/renders/vid-fixture-0001/shot.mp4`,
       qc_verdict: 'rejected',
+      qc_method: 'signal',
       fps: 24,
       width: 320,
       height: 180,
       resolution: '320x180',
       duration_s: 1,
     });
-    expect(jobs[0].qc_score as number).toBeLessThan(8.5);
+    expect(jobs[0].qc_score).toBeNull();
+  });
+
+  it('with GEMINI_API_KEY: VLM verdict drives qc_method=signal+vlm, take verdict kept, and a ledgered VLM spend line', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-vlm-key');
+    await seedShot({ durationS: 6 });
+    expect(isError(await rpc('render_shot', { shot_id: 's1' }))).toBe(false);
+
+    const vlmText = JSON.stringify({
+      subject_present: 'pass', identity_match: 'pass', wardrobe_match: 'pass', hands_anomaly: 'pass',
+      invented_props: 'pass', framing_match: 'pass', screen_direction: 'pass', action_match: 'pass',
+      lighting_match: 'pass', motion_naturalness: 'pass', end_state_match: 'pass', reasons: [],
+    });
+    const baseFetch = scriptFetch({
+      [`GET ${jobUrl('vid-fixture-0001')}`]: [
+        { body: jobPayload({ status: 'completed', progress: 100, expiresHours: 100, cost: 0.642, duration: 6.58 }) },
+      ],
+      [`GET ${CONTENT_URL('vid-fixture-0001')}`]: [{ bytes: validSampleMp4 }],
+    });
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        calls.push({ url: String(url), method: init?.method, body: String(init?.body ?? '') });
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: vlmText }] } }],
+            usageMetadata: { promptTokenCount: 500, candidatesTokenCount: 100, totalTokenCount: 600 },
+          }),
+          { status: 200 },
+        );
+      }
+      return baseFetch(url, init);
+    });
+
+    const res = await rpc('job_download', { job_id: 'vid-fixture-0001' });
+    expect(isError(res)).toBe(false);
+    const o = recordOf(res);
+    expect(o.qc_verdict).toBe('kept');
+    expect(o.qc_score).toBe(10);
+    expect(o.qc_method).toBe('signal+vlm');
+    expect(o.qc_issues).toEqual([]);
+
+    const jobs = await jobsJson('film_x');
+    expect(jobs[0]).toMatchObject({ qc_verdict: 'kept', qc_score: 10, qc_method: 'signal+vlm' });
+
+    // one truth: job_download writes the kept verdict into shot.takes[]
+    const shotRaw = JSON.parse(await readFile(join(root, 'films', 'film_x', 'shots', 's1.json'), 'utf8')) as {
+      takes: Array<{ jobId: string; verdict: string }>;
+    };
+    expect(shotRaw.takes).toEqual([expect.objectContaining({ jobId: 'vid-fixture-0001', verdict: 'kept' })]);
+
+    // the VLM call is billed and ledgered with token counts + model
+    const ledger = await ledgerLines('film_x');
+    const vlmLine = ledger.find((l) => l.tool === 'qc_vision_audit');
+    expect(vlmLine).toMatchObject({
+      tool: 'qc_vision_audit',
+      lane: 'gemini',
+      shot_id: 's1',
+      job_id: 'vid-fixture-0001',
+      prompt_tokens: 500,
+      candidate_tokens: 100,
+      verdict: 'kept',
+      estimated: true,
+    });
+    expect(vlmLine?.cost_usd as number).toBeGreaterThan(0);
+    expect((await filmJson('film_x')).spentUsd as number).toBeCloseTo(0.642 + (vlmLine?.cost_usd as number), 6);
   });
 });
 

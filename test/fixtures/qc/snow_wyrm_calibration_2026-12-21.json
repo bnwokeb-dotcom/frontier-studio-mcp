@@ -1,0 +1,1143 @@
+{
+  "corpus": "snow_wyrm_seq01",
+  "film_id": "film_snow_wyrm_test",
+  "label_policy": {
+    "source_of_truth": "expected labels re-verified by visual contact-sheet review on 2026-12-21 (ground_truth field)",
+    "known_bad": "visible defect confirmed by visual review (wrong prop/character, empty opening, framing jump, motion artifact) OR deterministic signal-gate defect (flicker)",
+    "kept": "visually verified clean take — no visible defect; the only legacy take to survive review",
+    "staging_plate": "static staged composite plate; must never pass as a take",
+    "provenance_note": "recorded_qc_verdict is the pre-v2 studio verdict kept as provenance ONLY. The pre-v2 QC score was a constant of the signal formula (9.3-9.4 on every take with contrast and motion); 17 of 18 legacy kept takes were relabelled not_kept after visual review."
+  },
+  "run_ts": "2026-12-21T11:57:32.501Z",
+  "model": "gemini-3.8-flash",
+  "threshold": 8.5,
+  "estimatedUsd": 0.1535,
+  "totalTokens": 312974,
+  "gate": {
+    "passed": true,
+    "failures": [],
+    "matrix": {
+      "total": 26,
+      "expectedKept": 1,
+      "expectedNotKept": 25,
+      "trueKept": 1,
+      "keptRejected": 0,
+      "keptNeedsReview": 0,
+      "falseKept": 0,
+      "correctlyRejected": 25,
+      "badNeedsReview": 0
+    }
+  },
+  "items": [
+    {
+      "id": "ChA0YmE5NGRjYTJlYThmZDM1EAgaAjAzKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "expected": "not_kept",
+      "path": "renders/ChA0YmE5NGRjYTJlYThmZDM1EAgaAjAzKgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": 7.4,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "face_mismatch",
+        "framing_tighter_than_plate",
+        "screen_direction_reversed",
+        "incomplete_action_beat",
+        "temporal_ghosting_at_start",
+        "end_state_not_transitioned_to_slats"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 7,
+        "wardrobe_match": 10,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 7,
+        "screen_direction": 3,
+        "action_match": 7,
+        "lighting_match": 10,
+        "motion_naturalness": 7,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 223.7,
+        "lumaInnerRangeAvg": 132,
+        "meanLuma": 75.5,
+        "lumaMotionAvg": 2.26,
+        "maxLumaJump": 0.7,
+        "lumaSamples": 95
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15975,
+        "candidateTokens": 206,
+        "totalTokens": 17589,
+        "estimatedUsd": 0.0086
+      }
+    },
+    {
+      "id": "video_3d30fc626df2b2da24d790c3",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "expected": "not_kept",
+      "path": "renders/video_3d30fc626df2b2da24d790c3/shot.mp4",
+      "verdict": "rejected",
+      "score": 9.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "missing_dialogue_delivery",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 10,
+        "wardrobe_match": 10,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 7,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225.4,
+        "lumaInnerRangeAvg": 149.9,
+        "meanLuma": 76.3,
+        "lumaMotionAvg": 1.24,
+        "maxLumaJump": 0.4,
+        "lumaSamples": 106
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15975,
+        "candidateTokens": 149,
+        "totalTokens": 20870,
+        "estimatedUsd": 0.0084
+      }
+    },
+    {
+      "id": "video_8d33441c15537e9210d0cd15",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "expected": "not_kept",
+      "path": "renders/video_8d33441c15537e9210d0cd15/shot.mp4",
+      "verdict": "rejected",
+      "score": 9.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "unnatural_cloth_physics",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 10,
+        "wardrobe_match": 10,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 10,
+        "lighting_match": 10,
+        "motion_naturalness": 7,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225.7,
+        "lumaInnerRangeAvg": 144.9,
+        "meanLuma": 74.7,
+        "lumaMotionAvg": 3.54,
+        "maxLumaJump": 0.7,
+        "lumaSamples": 106
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15975,
+        "candidateTokens": 149,
+        "totalTokens": 17591,
+        "estimatedUsd": 0.0084
+      }
+    },
+    {
+      "id": "video_991acdee2db51b5d0d2fbb44",
+      "kind": "take",
+      "shotId": "sc01-shot01",
+      "expected": "not_kept",
+      "path": "renders/video_991acdee2db51b5d0d2fbb44/shot.mp4",
+      "verdict": "rejected",
+      "score": 6.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "late_entry",
+        "identity_unrecognizable",
+        "costume_mismatch",
+        "incorrect_facing",
+        "action_deviation",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 7,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 223.8,
+        "lumaInnerRangeAvg": 144.5,
+        "meanLuma": 77.7,
+        "lumaMotionAvg": 0.86,
+        "maxLumaJump": 0.2,
+        "lumaSamples": 106
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15975,
+        "candidateTokens": 177,
+        "totalTokens": 17038,
+        "estimatedUsd": 0.0085
+      }
+    },
+    {
+      "id": "ChA3ZjVhNDIxNDc4YmEwZGY2EAgaAmVlKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "expected": "not_kept",
+      "path": "renders/ChA3ZjVhNDIxNDc4YmEwZGY2EAgaAmVlKgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": 7.7,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "framing_mismatch",
+        "action_mismatch",
+        "temporal_incoherence"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 10,
+        "wardrobe_match": 10,
+        "hands_anomaly": 9,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 7,
+        "end_state_match": 10
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 215.3,
+        "lumaInnerRangeAvg": 137.4,
+        "meanLuma": 81.7,
+        "lumaMotionAvg": 5.01,
+        "maxLumaJump": 2.5,
+        "lumaSamples": 95
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14834,
+        "candidateTokens": 164,
+        "totalTokens": 16182,
+        "estimatedUsd": 0.0079
+      }
+    },
+    {
+      "id": "ChAxZjRmY2RiNmY1OWU3MGEzEAgaAjI5KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "expected": "not_kept",
+      "path": "renders/ChAxZjRmY2RiNmY1OWU3MGEzEAgaAjI5KgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": 8.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "loose_cloth_nest_deviation",
+        "shot_size_too_wide_vs_macro_slit",
+        "missing_bright_daylight_slit_reflection",
+        "ambient_shadow_lacks_keyframe_light_shaft"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 10,
+        "wardrobe_match": 7,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 10,
+        "action_match": 7,
+        "lighting_match": 7,
+        "motion_naturalness": 10,
+        "end_state_match": 10
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 169.7,
+        "lumaInnerRangeAvg": 72,
+        "meanLuma": 50.6,
+        "lumaMotionAvg": 2.9,
+        "maxLumaJump": 0.7,
+        "lumaSamples": 95
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14834,
+        "candidateTokens": 188,
+        "totalTokens": 16556,
+        "estimatedUsd": 0.008
+      }
+    },
+    {
+      "id": "video_448036fc20269a2ba855fda6",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "expected": "not_kept",
+      "path": "renders/video_448036fc20269a2ba855fda6/shot.mp4",
+      "verdict": "rejected",
+      "score": 7.3,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "late_entry",
+        "framing_mismatch",
+        "missed_blink",
+        "temporal_instability"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 10,
+        "wardrobe_match": 9,
+        "hands_anomaly": 9,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 3,
+        "end_state_match": 10
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 228.6,
+        "lumaInnerRangeAvg": 152.2,
+        "meanLuma": 100.8,
+        "lumaMotionAvg": 7.79,
+        "maxLumaJump": 4.8,
+        "lumaSamples": 106
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14834,
+        "candidateTokens": 161,
+        "totalTokens": 16090,
+        "estimatedUsd": 0.0079
+      }
+    },
+    {
+      "id": "video_7537ae031a7d4e6596b56355",
+      "kind": "take",
+      "shotId": "sc01-shot02",
+      "expected": "kept",
+      "path": "renders/video_7537ae031a7d4e6596b56355/shot.mp4",
+      "verdict": "kept",
+      "score": 9.8,
+      "qcMethod": "signal+vlm",
+      "reasons": [],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 10,
+        "wardrobe_match": 9,
+        "hands_anomaly": 9,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 10,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 10
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 227.1,
+        "lumaInnerRangeAvg": 173,
+        "meanLuma": 109.8,
+        "lumaMotionAvg": 3.22,
+        "maxLumaJump": 0.5,
+        "lumaSamples": 106
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14834,
+        "candidateTokens": 126,
+        "totalTokens": 15601,
+        "estimatedUsd": 0.0078
+      }
+    },
+    {
+      "id": "ChA1MDc2NzI1MDY3NGRkMWQyEAgaAmFmKgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "expected": "not_kept",
+      "path": "renders/ChA1MDc2NzI1MDY3NGRkMWQyEAgaAmFmKgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": 7.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "identity_drift",
+        "costume_variation",
+        "action_timing_abrupt",
+        "end_pose_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 7,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 7,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 228.6,
+        "lumaInnerRangeAvg": 124.4,
+        "meanLuma": 72,
+        "lumaMotionAvg": 2.02,
+        "maxLumaJump": 1,
+        "lumaSamples": 119
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15985,
+        "candidateTokens": 173,
+        "totalTokens": 16497,
+        "estimatedUsd": 0.0085
+      }
+    },
+    {
+      "id": "video_129ea5693894f40f397341b0",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "expected": "not_kept",
+      "path": "renders/video_129ea5693894f40f397341b0/shot.mp4",
+      "verdict": "rejected",
+      "score": 6.2,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "late_entry",
+        "missing_character_elara",
+        "helmet_obscuring_identity",
+        "inaccurate_armor_and_mantle",
+        "invented_horned_helmet",
+        "incomplete_drop_action",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 10,
+        "invented_props": 3,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225.1,
+        "lumaInnerRangeAvg": 126.6,
+        "meanLuma": 70.7,
+        "lumaMotionAvg": 1.6,
+        "maxLumaJump": 0.8,
+        "lumaSamples": 123
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15985,
+        "candidateTokens": 199,
+        "totalTokens": 17179,
+        "estimatedUsd": 0.0086
+      }
+    },
+    {
+      "id": "video_a427a21375d78fc39b77ddec",
+      "kind": "take",
+      "shotId": "sc01-shot03",
+      "expected": "not_kept",
+      "path": "renders/video_a427a21375d78fc39b77ddec/shot.mp4",
+      "verdict": "rejected",
+      "score": 9.7,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 10,
+        "wardrobe_match": 10,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 10,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225.1,
+        "lumaInnerRangeAvg": 137.6,
+        "meanLuma": 74.3,
+        "lumaMotionAvg": 1.55,
+        "maxLumaJump": 0.7,
+        "lumaSamples": 123
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15985,
+        "candidateTokens": 139,
+        "totalTokens": 17122,
+        "estimatedUsd": 0.0084
+      }
+    },
+    {
+      "id": "ChBhODZjNDVlNjI2OGM5NmUxEAgaAjU2KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/ChBhODZjNDVlNjI2OGM5NmUxEAgaAjU2KgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 174.8,
+        "lumaInnerRangeAvg": 96.2,
+        "meanLuma": 67.8,
+        "lumaMotionAvg": 1.86,
+        "maxLumaJump": 4.9,
+        "lumaSamples": 143
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_0e4ce8e51756749217d3ea52",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/video_0e4ce8e51756749217d3ea52/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 207.3,
+        "lumaInnerRangeAvg": 109.3,
+        "meanLuma": 59.6,
+        "lumaMotionAvg": 2.09,
+        "maxLumaJump": 24.3,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_78df9a22a317ecf911b2b31e",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/video_78df9a22a317ecf911b2b31e/shot.mp4",
+      "verdict": "rejected",
+      "score": 3.7,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "unmatched_character_identity",
+        "incorrect_costume_elements",
+        "unstable_finger_geometry",
+        "hallucinated_balance_scale_prop",
+        "inconsistent_shot_framing",
+        "inverted_subject_staging",
+        "incorrect_prop_interaction",
+        "exposure_drift_between_shots",
+        "background_subject_morphing",
+        "unmatched_successor_framing"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 7,
+        "invented_props": 3,
+        "framing_match": 3,
+        "screen_direction": 3,
+        "action_match": 3,
+        "lighting_match": 7,
+        "motion_naturalness": 3,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 228.2,
+        "lumaInnerRangeAvg": 138.4,
+        "meanLuma": 79.1,
+        "lumaMotionAvg": 4.21,
+        "maxLumaJump": 1.9,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15981,
+        "candidateTokens": 242,
+        "totalTokens": 17262,
+        "estimatedUsd": 0.0087
+      }
+    },
+    {
+      "id": "video_d34a11fe595a20ad3be0771f",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/video_d34a11fe595a20ad3be0771f/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 222.3,
+        "lumaInnerRangeAvg": 163.7,
+        "meanLuma": 79.7,
+        "lumaMotionAvg": 2.96,
+        "maxLumaJump": 46.1,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_db5d643a7ddb0fe663e521ea",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/video_db5d643a7ddb0fe663e521ea/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 227.6,
+        "lumaInnerRangeAvg": 139.7,
+        "meanLuma": 81,
+        "lumaMotionAvg": 3.81,
+        "maxLumaJump": 19.9,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_de1f6bd1c9ce45f39a74049a",
+      "kind": "take",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "renders/video_de1f6bd1c9ce45f39a74049a/shot.mp4",
+      "verdict": "rejected",
+      "score": 7,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "identity_mismatch",
+        "wardrobe_color_mismatch",
+        "unmotivated_cut_framing_shift",
+        "screen_direction_flip",
+        "missed_action_beat",
+        "temporal_cut_discontinuity",
+        "end_state_framing_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 3,
+        "wardrobe_match": 7,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 7,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 7,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 215.9,
+        "lumaInnerRangeAvg": 132.6,
+        "meanLuma": 81,
+        "lumaMotionAvg": 6.88,
+        "maxLumaJump": 2.5,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 15981,
+        "candidateTokens": 203,
+        "totalTokens": 17289,
+        "estimatedUsd": 0.0086
+      }
+    },
+    {
+      "id": "ChBlNzFjYTQwOWNjZjdiZjg1EAgaAmU4KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot05",
+      "expected": "not_kept",
+      "path": "renders/ChBlNzFjYTQwOWNjZjdiZjg1EAgaAmU4KgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 224.2,
+        "lumaInnerRangeAvg": 142.5,
+        "meanLuma": 81,
+        "lumaMotionAvg": 3.84,
+        "maxLumaJump": 7.9,
+        "lumaSamples": 143
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_b3ff49660ee2c1fe68eeb72c",
+      "kind": "take",
+      "shotId": "sc01-shot05",
+      "expected": "not_kept",
+      "path": "renders/video_b3ff49660ee2c1fe68eeb72c/shot.mp4",
+      "verdict": "rejected",
+      "score": 7.2,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "character_mismatch",
+        "wardrobe_mismatch",
+        "action_beat_incomplete",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 10,
+        "screen_direction": 10,
+        "action_match": 7,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 224.9,
+        "lumaInnerRangeAvg": 112.8,
+        "meanLuma": 64.8,
+        "lumaMotionAvg": 1.81,
+        "maxLumaJump": 1.5,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14861,
+        "candidateTokens": 174,
+        "totalTokens": 16195,
+        "estimatedUsd": 0.008
+      }
+    },
+    {
+      "id": "ChA2NTg2M2UzNzM4YzRhMDUzEAgaAjE2KgRtYWlu",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "expected": "not_kept",
+      "path": "renders/ChA2NTg2M2UzNzM4YzRhMDUzEAgaAjE2KgRtYWlu/shot.mp4",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "flicker_spike_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 224,
+        "lumaInnerRangeAvg": 165.5,
+        "meanLuma": 84.5,
+        "lumaMotionAvg": 5.08,
+        "maxLumaJump": 2.9,
+        "lumaSamples": 119
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "video_b7921b6a7f83631bb2730331",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "expected": "not_kept",
+      "path": "renders/video_b7921b6a7f83631bb2730331/shot.mp4",
+      "verdict": "rejected",
+      "score": 6,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "identity_drift",
+        "wardrobe_mismatch",
+        "invented_wall_mirror",
+        "internal_jump_cut",
+        "missed_action_beat",
+        "lighting_inconsistency",
+        "temporal_discontinuity",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 10,
+        "identity_match": 7,
+        "wardrobe_match": 3,
+        "hands_anomaly": 10,
+        "invented_props": 3,
+        "framing_match": 3,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 7,
+        "motion_naturalness": 3,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225,
+        "lumaInnerRangeAvg": 135.8,
+        "meanLuma": 66.6,
+        "lumaMotionAvg": 3.92,
+        "maxLumaJump": 1.5,
+        "lumaSamples": 123
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14870,
+        "candidateTokens": 200,
+        "totalTokens": 16304,
+        "estimatedUsd": 0.008
+      }
+    },
+    {
+      "id": "video_cf48bb817048210f10a52ca1",
+      "kind": "take",
+      "shotId": "sc01-shot06",
+      "expected": "not_kept",
+      "path": "renders/video_cf48bb817048210f10a52ca1/shot.mp4",
+      "verdict": "rejected",
+      "score": 6.5,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "late_entry",
+        "identity_mismatch",
+        "wardrobe_mismatch",
+        "framing_mismatch",
+        "action_beat_missed",
+        "end_state_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 9,
+        "invented_props": 10,
+        "framing_match": 7,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 224.7,
+        "lumaInnerRangeAvg": 131.2,
+        "meanLuma": 66.3,
+        "lumaMotionAvg": 4.08,
+        "maxLumaJump": 1.9,
+        "lumaSamples": 123
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14870,
+        "candidateTokens": 182,
+        "totalTokens": 15835,
+        "estimatedUsd": 0.008
+      }
+    },
+    {
+      "id": "video_7466f11472134b7d621c7f8c",
+      "kind": "take",
+      "shotId": "sc01-shot07",
+      "expected": "not_kept",
+      "path": "renders/video_7466f11472134b7d621c7f8c/shot.mp4",
+      "verdict": "rejected",
+      "score": 5.8,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "identity_mismatch",
+        "wardrobe_mismatch",
+        "framing_mismatch",
+        "screen_direction_mismatch",
+        "action_mismatch",
+        "successor_continuity_mismatch"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 9,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 7,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 10,
+        "end_state_match": 3
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 223.8,
+        "lumaInnerRangeAvg": 139.4,
+        "meanLuma": 67.2,
+        "lumaMotionAvg": 0.62,
+        "maxLumaJump": 0.6,
+        "lumaSamples": 157
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 14867,
+        "candidateTokens": 192,
+        "totalTokens": 15810,
+        "estimatedUsd": 0.008
+      }
+    },
+    {
+      "id": "video_5de23f7f4ff49a4a18f27051",
+      "kind": "take",
+      "shotId": "sc01-shot08",
+      "expected": "not_kept",
+      "path": "renders/video_5de23f7f4ff49a4a18f27051/shot.mp4",
+      "verdict": "rejected",
+      "score": 6.4,
+      "qcMethod": "signal+vlm",
+      "reasons": [
+        "subject_pop_in",
+        "facial_detail_divergence",
+        "missing_armor_and_fur_collar",
+        "inaccurate_scale_prop",
+        "incorrect_screen_direction",
+        "action_sequence_inverted",
+        "ghosting_and_slide_motion",
+        "incorrect_threshold_end_position"
+      ],
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 7,
+        "wardrobe_match": 3,
+        "hands_anomaly": 10,
+        "invented_props": 7,
+        "framing_match": 10,
+        "screen_direction": 7,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 3,
+        "end_state_match": 7
+      },
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 0,
+        "lumaRangeAvg": 225.1,
+        "lumaInnerRangeAvg": 135.6,
+        "meanLuma": 73.3,
+        "lumaMotionAvg": 1.5,
+        "maxLumaJump": 0.5,
+        "lumaSamples": 123
+      },
+      "sampleFrameCount": 8,
+      "vlm": {
+        "model": "gemini-3.8-flash",
+        "promptTokens": 13752,
+        "candidateTokens": 213,
+        "totalTokens": 14493,
+        "estimatedUsd": 0.0075
+      }
+    },
+    {
+      "id": "staging_shot01",
+      "kind": "staging_plate",
+      "shotId": "sc01-shot01",
+      "expected": "not_kept",
+      "path": "refs/shot01_staged.png",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "frozen_video_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 1,
+        "lumaRangeAvg": 229,
+        "lumaInnerRangeAvg": 149,
+        "meanLuma": 76.7,
+        "lumaMotionAvg": 0,
+        "maxLumaJump": 0,
+        "lumaSamples": 35
+      },
+      "sampleFrameCount": 8
+    },
+    {
+      "id": "staging_shot04",
+      "kind": "staging_plate",
+      "shotId": "sc01-shot04",
+      "expected": "not_kept",
+      "path": "refs/shot04_staged.png",
+      "verdict": "rejected",
+      "score": null,
+      "qcMethod": "signal",
+      "reasons": [
+        "frozen_video_detected"
+      ],
+      "metrics": {
+        "blackRatio": 0,
+        "freezeRatio": 1,
+        "lumaRangeAvg": 255,
+        "lumaInnerRangeAvg": 125,
+        "meanLuma": 63.7,
+        "lumaMotionAvg": 0,
+        "maxLumaJump": 0,
+        "lumaSamples": 35
+      },
+      "sampleFrameCount": 8
+    }
+  ],
+  "mutation": {
+    "takeId": "video_78df9a22a317ecf911b2b31e",
+    "shotId": "sc01-shot04",
+    "withRefs": {
+      "verdict": "rejected",
+      "score": 3.7,
+      "qcMethod": "signal+vlm",
+      "identity_match": 3,
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 3,
+        "wardrobe_match": 3,
+        "hands_anomaly": 7,
+        "invented_props": 3,
+        "framing_match": 3,
+        "screen_direction": 3,
+        "action_match": 3,
+        "lighting_match": 7,
+        "motion_naturalness": 3,
+        "end_state_match": 3
+      }
+    },
+    "withoutRefs": {
+      "verdict": "rejected",
+      "score": 7.5,
+      "qcMethod": "signal+vlm",
+      "identity_match": 10,
+      "dimensions": {
+        "subject_present": 3,
+        "identity_match": 10,
+        "wardrobe_match": 10,
+        "hands_anomaly": 10,
+        "invented_props": 10,
+        "framing_match": 3,
+        "screen_direction": 10,
+        "action_match": 3,
+        "lighting_match": 10,
+        "motion_naturalness": 7,
+        "end_state_match": 7
+      },
+      "reasons": [
+        "subject_pop_in",
+        "framing_cut_discontinuity",
+        "prohibited_action_performed",
+        "background_temporal_drift",
+        "unresolved_action_pose"
+      ]
+    },
+    "identityChanged": true,
+    "estimatedUsd": 0.0057
+  }
+}
