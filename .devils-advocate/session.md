@@ -9,3 +9,34 @@
 - **Result:** 1/10 dimensions PASS (concept only)
 - **Failing:** creativity, retention, dialogue, character consistency, visual quality, sound, packaging, deliverability, 10M probability
 - **Summary:** Independent critic verdict FAIL: longest cut is 13.8s, cast sheets identical black files, all dialogue WAVs one identical silent placeholder, budgets 2–40× below spec's own math. Highest-leverage fix adopted: freeze tool work, promote vertical-slice proof (Task 12) to first priority.
+
+## Check #3 - Critique | 2026-12-21 06:21 | 7b2da2d
+- **Result:** 11/20 PASS
+- **Failing:** logic-correct, edge-cases, input-validated, no-dead-code, no-code-smell, patterns-followed, tests-exist, boundaries-respected, no-hacky-shortcuts
+- **Summary:** The honest-gate/structured-critic upgrade is real and the suite is green, but the Phase-3 seal is half-wired: film_assemble seals through the takes resolver while the cut still resolves clips from takes[] directly, so stale takes[] can pass the seal and cut a rejected take. Plus a non-proportional forced-alignment bug, unvalidated transcript JSON, two dead imports, duplicated Gemini transport, unledgered VLM spend in the runner, and no test for the Gemini ASR path.
+
+## Check #4 - Critique | 2026-12-21 06:41 | 7b2da2d
+- **Result:** 14/20 PASS
+- **Failing:** logic-correct, edge-cases, input-validated, no-dead-code, no-code-smell, tests-exist
+- **Summary:** Most Check #3 fixes are real and the suite is green (544 passed), but the runner's new verdict write-back only touches takes[] while the resolver makes jobs.json authoritative, so a re-audit can never reach the film_assemble seal. Inline words[] still produce Infinity/NaN captions, a persisted silent-stem transcript still scores WER 0 in captions_verify, one dead import remains, the runner duplicates the reference resolver with a divergent staged-plate lookup, and the staged/successor reference logic is untested.
+
+## Check #5 - Critique | 2026-12-21 07:46 | 7b2da2d
+- **Result:** 5/8 PASS
+- **Failing:** edge-cases, no-dead-code, tests-exist
+- **Summary:** The eight post-Check-#4 fixes are real and the suite is green, but the runner's jobs.json write-back cannot demote a kept roster-only take, the legacy fallback's verdict ordering and one calibration branch are dead, and there is still no test for the jobs.json write-back, the no-substitution rule, or newest-kept selection.
+
+## Check #6 - Critique | 2026-12-21 11:31 | 9ad83d0
+- **Result:** 13/20 PASS
+- **Failing:** logic-correct, edge-cases, input-validated, no-dead-code, error-handling, naming-matches, patterns-followed
+- **Summary:** The Voice Bible is real, tested and correctly wired into the shot lint (24kHz mono s16 normalization verified), but it is not hardened: a corrupt bible silently resets the version counter and overwrites an immutable reference, rejected enrollments leak temp WAVs, config identity is key-order sensitive, and reuse can return a lock whose file is gone. Plus two dead imports, an unvalidated character_id path, a reference_audio_uri that is really a path, and a duplicated assertAssetExists instead of store-level validation.
+
+## Check #7 - Critique | 2026-12-21 12:12 | 64ce2ec
+- **Result:** 12/20 PASS
+- **Failing:** logic-correct, edge-cases, input-validated, no-placeholders, error-handling, no-code-smell, types-consistent, patterns-followed
+- **Summary:** lockForSynthesis is small, pure and refuses the right locks, and the tool enforces the lock before any network call with spend/ledger/artifact metadata wired to it. But the default stem write can ENOENT on a fresh film (audio dir never created), a write failure after billed synthesis loses the spend and ledger record, character_id/line_id are unvalidated path segments (cross-film read), the provider string is cast instead of validated, seed/emotion_override are no-ops, the lane block is copy-pasted a third time, and the manifest still says voice_synthesis_lock: false.
+
+## Check #8 - Critique | 2026-12-21 12:40 | 6e864b8
+- **Result:** 10/20 PASS
+- **Failing:** logic-correct, edge-cases, input-validated, no-dead-code, no-placeholders, error-handling, no-code-smell, patterns-followed, boundaries-respected, no-hacky-shortcuts
+- **Summary:** The Lighting Contract is a real, tested store - canonical hash, append-only versions, genuine ffmpeg signalstats - but it silently lies for clips over ~1 minute (execFile's 1 MiB maxBuffer is hit, the partial stdout is accepted, and a 60s-black/30s-white clip measures yAvg 16 instead of ~89), scene_id is sanitized on write yet raw on read (lock 'seq 01' then check 'seq 01' finds nothing; '../../../outside' reads an arbitrary JSON and trusts its hash), concurrent locks crash with EPERM or lose versions, day_for_night is wrongly gated on exposure_lock, thresholds are compared after rounding, and the manifest still advertises lighting_contract: false.
+
