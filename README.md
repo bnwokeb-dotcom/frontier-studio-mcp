@@ -155,8 +155,16 @@ docker run -d --name frontier-studio-mcp \
 
 Headless HTTP endpoints:
 - `GET /`: JSON service discovery (`service: "frontier-studio-mcp"`, `mode: "headless-mcp"`, endpoint catalog)
-- `GET /sse`: Server-Sent Events MCP stream
-- `POST /messages`: MCP JSON-RPC incoming calls
+- `POST|GET|DELETE /mcp`: Streamable HTTP MCP transport (current; session via `Mcp-Session-Id`, capped by `MCP_MAX_STREAMABLE_SESSIONS` default 100, idle-swept after `MCP_STREAMABLE_SESSION_TTL_MIN` default 30)
+- `GET /sse`: Server-Sent Events MCP stream (legacy — deprecated, removal planned for v1.0; set `MCP_DISABLE_LEGACY_SSE=1` for streamable-only)
+- `POST /messages`: MCP JSON-RPC incoming calls (legacy SSE session endpoint)
+
+SDK dependency reachability (1.32): of the SDK's own dependencies, only `hono`
+(via `@hono/node-server`, the `/mcp` transport adapter) and `cross-spawn`
+(patched 7.1.2) are loaded by the entrypoints this server uses; `express`,
+`jose`, `cors`, and `pkce-challenge` ship inside the SDK package but are not
+imported by `server/mcp`, `server/sse`, or `server/streamableHttp`. `npm audit`
+is the supply-chain gate: 0 vulnerabilities at time of writing.
 - `GET /bridge/status`, `GET /bridge/jobs`, `POST /bridge/jobs`, `GET /bridge/jobs/next`, `POST /bridge/jobs/:id/complete`: `frontier-flow-bridge` extension queue
 - `GET /artifacts/*`: Static media streaming with range-seeking (MP4, PNG, WAV)
 - `GET /api/films`, `GET /api/export/fcpxml`: Studio metadata & FCPXML download endpoints
@@ -205,6 +213,9 @@ Budget law per job: `ensureBudget` hard stop -> `render_shot` **reserves** estim
 npm run build         # strict tsc compilation to dist/
 npm test              # vitest — full unit, bridge, FFmpeg, and SSE E2E suite (no external network spend)
 ```
+
+TypeScript is pinned to 5.9.x deliberately: the TS 7 native compiler is a
+separate migration with its own risk decision, not a patch bump.
 
 Live smokes (`test/live/gemini.live.test.ts` and `test/live/vultr.live.test.ts`) execute real billed API calls only when `STUDIO_LIVE=1` and the corresponding API key are explicitly set; otherwise they self-skip.
 

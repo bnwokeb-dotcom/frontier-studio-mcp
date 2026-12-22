@@ -1,12 +1,13 @@
 // src/http.ts — HTTP & SSE transport server for remote MCP clients and static artifact streaming.
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat, readFile, readdir, writeFile, mkdir, rename } from 'node:fs/promises';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
 import { extname, isAbsolute, relative, resolve, join } from 'node:path';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { buildServer } from './server.js';
 import { studioPaths } from './store/paths.js';
@@ -104,6 +105,8 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   const root = resolve(opts.studioRoot);
   const version = opts.version || '0.1.0';
   const sessions = new Map<string, { transport: SSEServerTransport; mcpServer: McpServer }>();
+  const streamableSessions = new Map<string, { transport: StreamableHTTPServerTransport; mcpServer: McpServer; lastActivity: number }>();
+  const pendingStreamableTransports = new Set<StreamableHTTPServerTransport>();
   const httpToken = (process.env.MCP_HTTP_TOKEN ?? '').trim();
   // Bridge browser-forgery guards engage whenever a token is configured.
   const bridgeServer = new WebBridgeServer({ studioRoot: root, queue: getSharedBridgeQueue(root), strictBrowserGuards: Boolean(httpToken) });
@@ -116,6 +119,20 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   const rateLimitPerMin = positiveIntEnv('MCP_RATE_LIMIT_PER_MIN', 120);
   const renderRateLimitPerMin = positiveIntEnv('MCP_RENDER_RATE_LIMIT_PER_MIN', 10);
   const sseMessagePath = (process.env.MCP_SSE_MESSAGE_PATH ?? '/messages').trim() || '/messages';
+  const maxStreamableSessions = positiveIntEnv('MCP_MAX_STREAMABLE_SESSIONS', 100);
+  const ttlMinutesRaw = Number(process.env.MCP_STREAMABLE_SESSION_TTL_MIN);
+  const streamableSessionTtlMs = Number.isFinite(ttlMinutesRaw) && ttlMinutesRaw >= 0 ? Math.floor(ttlMinutesRaw * 60_000) : 30 * 60_000;
+  const disableLegacySse = process.env.MCP_DISABLE_LEGACY_SSE === '1';
+  const sweepStreamableSessions = (): void => {
+    const now = Date.now();
+    for (const [sid, entry] of streamableSessions) {
+      if (now - entry.lastActivity > streamableSessionTtlMs) {
+        streamableSessions.delete(sid);
+        entry.mcpServer.close().catch(() => {});
+        entry.transport.close().catch(() => {});
+      }
+    }
+  };
 
   const rateBuckets = new Map<string, { start: number; count: number }>();
   const allowRate = (key: string, limit: number): { ok: boolean; retryAfter: number } => {
@@ -146,8 +163,9 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       res.setHeader('Access-Control-Allow-Origin', requestOrigin);
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Mcp-Token');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Mcp-Token, Mcp-Session-Id, MCP-Protocol-Version');
+    res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, MCP-Protocol-Version');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -262,6 +280,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         landing_ui: '/landing',
         sse: '/sse',
         messages: '/messages',
+        mcp: '/mcp',
         health: '/health',
         bridge_status: '/bridge/status',
         bridge_jobs: '/bridge/jobs',
@@ -949,8 +968,129 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       return;
     }
 
-    // ── 9. SSE Handshake Endpoint ─────────────────────────────────────────────
+    // ── 9a. Streamable HTTP MCP Endpoint (/mcp) ───────────────────────────────
+    // Current MCP transport: POST initializes a session (Mcp-Session-Id returned),
+    // GET opens the server->client SSE stream, DELETE terminates the session.
+    // The legacy /sse + /messages pair below remains for older clients.
+    if (pathname === '/mcp') {
+      if (!rateGuard('mcp-streamable', rateLimitPerMin)) return;
+      // DNS-rebinding brake for tokenless binds: a public Host name resolving to
+      // loopback makes a web page same-origin to this endpoint. Token-gated
+      // deployments are already authenticated at the gate above.
+      if (!httpToken) {
+        const hostHeader = req.headers.host ?? '';
+        const hostName = hostHeader.startsWith('[') ? hostHeader.slice(1, hostHeader.indexOf(']')) : hostHeader.split(':')[0];
+        if (!isLoopbackHost(hostName)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Host header not allowed for tokenless loopback bind' }));
+          return;
+        }
+      }
+      const streamableSessionId = req.headers['mcp-session-id'];
+      const headerSessionId = Array.isArray(streamableSessionId) ? streamableSessionId[0] : streamableSessionId;
+      const sendMcpError = (status: number, code: number, message: string, id: unknown = null) => {
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }));
+      };
+      try {
+        if (req.method === 'GET' || req.method === 'DELETE') {
+          const entry = headerSessionId ? streamableSessions.get(headerSessionId) : undefined;
+          if (!entry) {
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'MCP session not found or expired' }));
+            return;
+          }
+          entry.lastActivity = Date.now();
+          await entry.transport.handleRequest(req, res);
+          return;
+        }
+        if (req.method === 'POST') {
+          // Read+parse first under our own byte law: servers are allocated only
+          // for genuine initialize requests on known/new sessions.
+          let parsedBody: unknown;
+          try {
+            parsedBody = await readBodyJson(req, maxBodyBytes);
+          } catch (e) {
+            if (e instanceof SyntaxError) {
+              sendMcpError(400, -32700, 'Parse error');
+              return;
+            }
+            if (e instanceof Error && e.message.includes('exceeds')) {
+              sendMcpError(413, -32600, e.message);
+              return;
+            }
+            throw e;
+          }
+          const isInitializeMessage = (b: unknown): boolean =>
+            Array.isArray(b)
+              ? b.some((m) => isInitializeMessage(m))
+              : typeof b === 'object' && b !== null && (b as { method?: unknown }).method === 'initialize';
+          let entry = headerSessionId ? streamableSessions.get(headerSessionId) : undefined;
+          if (!entry && isInitializeMessage(parsedBody)) {
+            sweepStreamableSessions();
+            if (streamableSessions.size >= maxStreamableSessions) {
+              sendMcpError(503, -32603, `streamable session cap reached (${maxStreamableSessions})`);
+              return;
+            }
+            const mcpServer = buildServer({ studioRoot: root });
+            const transport = new StreamableHTTPServerTransport({
+              sessionIdGenerator: () => randomUUID(),
+              maxRequestBodySize: maxBodyBytes,
+              onsessioninitialized: (sid) => {
+                pendingStreamableTransports.delete(transport);
+                streamableSessions.set(sid, { transport, mcpServer, lastActivity: Date.now() });
+              },
+            });
+            pendingStreamableTransports.add(transport);
+            let closing = false;
+            transport.onclose = () => {
+              pendingStreamableTransports.delete(transport);
+              const sid = transport.sessionId;
+              if (sid) streamableSessions.delete(sid);
+              if (!closing) {
+                closing = true;
+                mcpServer.close().catch(() => {});
+              }
+            };
+            await mcpServer.connect(transport);
+            entry = { transport, mcpServer, lastActivity: Date.now() };
+          }
+          if (!entry) {
+            if (headerSessionId) {
+              res.writeHead(404, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'MCP session not found or expired' }));
+            } else {
+              sendMcpError(400, -32000, 'Bad Request: Server not initialized');
+            }
+            return;
+          }
+          entry.lastActivity = Date.now();
+          await entry.transport.handleRequest(req, res, parsedBody);
+          return;
+        }
+        res.writeHead(405, { 'Content-Type': 'application/json', Allow: 'GET, POST, DELETE' });
+        res.end(JSON.stringify({ error: 'Method not allowed' }));
+        return;
+      } catch (err) {
+        console.error(`[frontier-studio-mcp] /mcp request failed: ${(err as Error)?.message ?? String(err)}`);
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Internal error' }));
+        } else if (!res.writableEnded) {
+          try { res.end(); } catch { res.destroy(); }
+        }
+        return;
+      }
+    }
+
+    // ── 9. SSE Handshake Endpoint (legacy) ────────────────────────────────────
     if (req.method === 'GET' && pathname === '/sse') {
+      if (disableLegacySse) {
+        res.writeHead(410, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Legacy SSE transport disabled (MCP_DISABLE_LEGACY_SSE=1); use /mcp streamable HTTP' }));
+        return;
+      }
+      console.error('[frontier-studio-mcp] legacy SSE transport connected (deprecated; migrate to /mcp — removal planned for v1.0)');
       if (!rateGuard('sse', rateLimitPerMin)) return;
       try {
         const transport = new SSEServerTransport(sseMessagePath, res);
@@ -970,9 +1110,10 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
         await mcpServer.connect(transport);
       } catch (err) {
+        console.error(`[frontier-studio-mcp] legacy SSE connect failed: ${(err as Error)?.message ?? String(err)}`);
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: (err as Error).message }));
+          res.end(JSON.stringify({ error: 'Internal error' }));
         }
       }
       return;
@@ -980,6 +1121,11 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
     // ── 10. Post Messages for Active SSE Sessions ─────────────────────────────
     if (req.method === 'POST' && pathname === '/messages') {
+      if (disableLegacySse) {
+        res.writeHead(410, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Legacy SSE transport disabled (MCP_DISABLE_LEGACY_SSE=1); use /mcp streamable HTTP' }));
+        return;
+      }
       if (!rateGuard('mcp-messages', rateLimitPerMin)) return;
       const sessionId = parsedUrl.searchParams.get('sessionId');
       if (!sessionId || !sessions.has(sessionId)) {
@@ -1053,6 +1199,17 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     port: opts.port ?? 3000,
     host: opts.host ?? '127.0.0.1',
     close: async () => {
+      for (const transport of pendingStreamableTransports) {
+        try { await transport.close(); } catch {}
+      }
+      pendingStreamableTransports.clear();
+      for (const { transport, mcpServer } of streamableSessions.values()) {
+        try {
+          await mcpServer.close();
+          await transport.close();
+        } catch {}
+      }
+      streamableSessions.clear();
       for (const { transport, mcpServer } of sessions.values()) {
         try {
           await mcpServer.close();

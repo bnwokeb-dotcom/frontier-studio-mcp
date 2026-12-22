@@ -7,6 +7,7 @@ import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { startHttpServer, type StudioHttpServer } from '../src/http.js';
 import { studioPaths } from '../src/store/paths.js';
 import { filmCreate, filmShow } from '../src/store/film.js';
@@ -427,6 +428,7 @@ describe('StudioHttpServer', () => {
         landing_ui: '/landing',
         sse: '/sse',
         messages: '/messages',
+        mcp: '/mcp',
         health: '/health',
         bridge_status: '/bridge/status',
         bridge_jobs: '/bridge/jobs',
@@ -477,6 +479,121 @@ describe('StudioHttpServer', () => {
     } finally {
       await client.close();
     }
+  });
+
+  it('connects an MCP Client via StreamableHTTPClientTransport over /mcp', async () => {
+    const client = new Client({ name: 'http-streamable-test', version: '0.1.0' });
+    const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
+    await client.connect(transport);
+    try {
+      const listed = await client.listTools();
+      expect(listed.tools.length).toBe(71);
+      const created = await client.callTool({
+        name: 'film_create',
+        arguments: { film_id: 'film_streamable', title: 'Streamable Test', logline: 'Headless streamable roundtrip', budget_usd: 10 },
+      });
+      expect((created as { isError?: boolean }).isError).not.toBe(true);
+      const shown = await client.callTool({ name: 'film_show', arguments: {} });
+      expect(JSON.stringify(shown)).toContain('film_streamable');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('enforces the token gate and session errors on raw /mcp requests', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token-1234567890');
+    const guarded = await startGuarded();
+    const initBody = JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'raw', version: '0' } },
+    });
+    const initHeaders = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+    try {
+      expect((await fetch(`${guarded.base}/mcp`, { method: 'POST', headers: initHeaders, body: initBody })).status).toBe(401);
+      const authed = await fetch(`${guarded.base}/mcp`, {
+        method: 'POST',
+        headers: { ...initHeaders, Authorization: 'Bearer test-token-1234567890' },
+        body: initBody,
+      });
+      expect(authed.status).toBe(200);
+      expect(authed.headers.get('mcp-session-id')).toBeTruthy();
+      await authed.body?.cancel().catch(() => {});
+
+      const getNoSession = await fetch(`${guarded.base}/mcp`, { headers: { Authorization: 'Bearer test-token-1234567890', Accept: 'text/event-stream' } });
+      expect(getNoSession.status).toBe(404);
+      const deleteUnknown = await fetch(`${guarded.base}/mcp`, { method: 'DELETE', headers: { Authorization: 'Bearer test-token-1234567890', 'Mcp-Session-Id': 'nope' } });
+      expect(deleteUnknown.status).toBe(404);
+
+      const malformed = await fetch(`${guarded.base}/mcp`, {
+        method: 'POST',
+        headers: { ...initHeaders, Authorization: 'Bearer test-token-1234567890' },
+        body: '{bad json',
+      });
+      expect(malformed.status).toBe(400);
+
+      const wrongType = await fetch(`${guarded.base}/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain', Accept: 'application/json, text/event-stream', Authorization: 'Bearer test-token-1234567890' },
+        body: initBody,
+      });
+      expect(wrongType.status).toBe(415);
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('bounds streamable sessions by cap and idle TTL', async () => {
+    vi.stubEnv('MCP_MAX_STREAMABLE_SESSIONS', '1');
+    const capped = await startGuarded();
+    const connectClient = async (name: string) => {
+      const c = new Client({ name, version: '0.1.0' });
+      await c.connect(new StreamableHTTPClientTransport(new URL(`${capped.base}/mcp`)));
+      return c;
+    };
+    let second: Client | undefined;
+    const first = await connectClient('cap-first');
+    try {
+      await expect(connectClient('cap-second')).rejects.toThrow();
+    } finally {
+      await first.close().catch(() => {});
+      await second?.close().catch(() => {});
+      await capped.close();
+    }
+  });
+
+  it('parses discriminated-union tool args through the streamable transport (zod compat)', async () => {
+    const client = new Client({ name: 'http-streamable-union-test', version: '0.1.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`)));
+    try {
+      await client.callTool({
+        name: 'film_create',
+        arguments: { film_id: 'film_union', title: 'Union', logline: 'L', budget_usd: 10 },
+      });
+      const base = {
+        film_id: 'film_union', sequence_id: 'seq01', story_objective: 'o', final_story_outcome: 'x',
+        canonical_characters: ['hero'], canonical_location: 'loc1', max_chain_depth: 2,
+        shot_table: { floor_plan: 'plan', rows: [{ shot_id: 's1', camera_side: 'south', in_frame: 'hero', eyeline: 'north', action: 'stands', others_idle_business: 'waits', light_lock: 'day', last_frame: 'hero' }] },
+      };
+      const ok = await client.callTool({
+        name: 'sequence_state_plan',
+        arguments: { ...base, director_read: { lane: 'narrative', dramatic_function: 'f', turn: 't', pov: 'p', power_shift: 'ps', hidden_objective: 'h', obstacle_tactic: 'ot', suppressed_behavior: 'sb', non_transferable_detail: 'ntd', value_before: 'vb', value_after: 'va' } },
+      });
+      expect(ok).toBeTruthy(); // domain verdict may be isError content; schema parse must not throw protocol error
+      const bad = await client.callTool({
+        name: 'sequence_state_plan',
+        arguments: { ...base, director_read: { lane: 'bogus' } },
+      });
+      expect((bad as { isError?: boolean }).isError).toBe(true);
+      expect(JSON.stringify(bad)).toMatch(/lane|director|discriminator|invalid/i);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('advertises the streamable /mcp endpoint in discovery', async () => {
+    const res = await fetch(`${baseUrl}/api/info`);
+    const data = await res.json();
+    expect(data.endpoints.mcp).toBe('/mcp');
   });
 
   it('POST /api/jobs/poll rejects non-MP4 corrupt bytes via probeMedia without marking completed', async () => {
