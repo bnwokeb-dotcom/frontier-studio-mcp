@@ -80,3 +80,9 @@
 - **Result:** 20/20 PASS
 - **Failing:** none
 - **Summary:** TypeScript compiles clean (TSC_EXIT=0); focused suites skills-generate 5/5 and film-deliver 3/3; full suite 659 passed / 2 skipped; VPS container running healthy, /health reports 1.1.0, /readyz reports ready with ffmpeg 8.0.1 inside the container. Check log indexed; fixes committed and pushed.
+
+
+## Check #15 - Critique | 2026-12-22 13:03 | Video lane latency hardening
+- **Result:** 13/20 PASS (independent review) -> all F1-F12 fixed before commit
+- **Failing (independent round):** logic-correct, edge-cases, input-validated, error-handling, patterns-followed, docs-accurate, no-regressions
+- **Summary:** Omni inline delivery returned a 5.25MB JSON per poll (4.2MB video + 1MB echoed input image), making one GET ~100s and polls 32-34s at local egress. Fixed with GCS URI delivery (OMNI_GCS_URI), first-frame compression (757KB -> ~125KB), structured fetch timeouts, shared gcs.ts URI normalization, duration-based cost truth, i2v-only-when-real-keyframe, and VLM network/timeout fallback. Live VPS 3s turbo render: submit 4.5s, polls 0.43-0.93s, completed 39.8s, job_download 10.6s -> qc=kept score 10, total 50.5s (was 3m7s + 60s timeout). Build exit 0, audit 0 (hono 4.13.28), full suite 702 passed / 2 skipped (2 load timeouts in video.test.ts re-run 43/43 in isolation), VPS running healthy 1.1.0, /readyz all true.

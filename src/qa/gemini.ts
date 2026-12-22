@@ -1,8 +1,9 @@
 // src/qa/gemini.ts — One Gemini transport for the VLM critic and the ASR.
 //
 // The API key is sent as a header (never in the URL, where it could land in a
-// log), and an exhausted key falls through to Vertex AI (ADC OAuth) only on
-// auth/quota statuses. Pricing is read once from the same env vars for both.
+// log), and an exhausted key falls through to Vertex AI (ADC OAuth) on
+// auth/quota statuses and on network/timeout failures. Pricing is read once
+// from the same env vars for both.
 
 export interface GeminiVertexAuth {
   accessToken: string;
@@ -75,7 +76,8 @@ function buildAttempts(auth: GeminiAuth, model: string): Array<{ url: string; he
 
 /**
  * Calls Gemini generateContent with JSON output, falling back from the API key
- * to Vertex on auth/quota statuses. Throws on every other failure.
+ * to Vertex on auth/quota statuses and on network/timeout errors. Throws on
+ * every other failure (or when the last attempt fails).
  */
 export async function callGeminiJson(opts: {
   auth: GeminiAuth;
@@ -100,13 +102,23 @@ export async function callGeminiJson(opts: {
 
   let res: Response | undefined;
   let lastError = '';
+  const timeoutRaw = Number(process.env.QC_VLM_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(timeoutRaw) && timeoutRaw >= 1000 ? timeoutRaw : 45_000;
   for (let i = 0; i < attempts.length; i += 1) {
     const attempt = attempts[i];
-    const candidate = await fetch(attempt.url, {
-      method: 'POST',
-      headers: attempt.headers,
-      body: requestBody,
-    });
+    let candidate: Response;
+    try {
+      candidate = await fetch(attempt.url, {
+        method: 'POST',
+        headers: attempt.headers,
+        body: requestBody,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      lastError = `${label} API error: ${(err as Error).message}`;
+      if (i === attempts.length - 1) throw new Error(lastError);
+      continue;
+    }
     if (candidate.ok) {
       res = candidate;
       break;

@@ -33,6 +33,11 @@ export interface VideoLaneRequest {
 export interface VideoJobRef {
   jobId: string;
   pollingUrl?: string;
+  /** Requested duration/quality ride the ref so a fresh lane instance (e.g.
+   *  job_download in another process) can price a completed job without
+   *  hidden in-memory state. Optional: older callers pass only jobId. */
+  durationS?: number;
+  quality?: VideoQuality;
 }
 
 export interface VideoJobStatus {

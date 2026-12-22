@@ -7,6 +7,8 @@ import { Buffer } from 'node:buffer';
 import type { StudioConfig } from '../config.js';
 import { errAuth, errJobFailed, errLaneDown, errValidation } from '../errors.js';
 import { loadAuthorizedUserCreds, refreshAdcAccessToken, type AuthorizedUserCreds } from './adc.js';
+import { compressImageForUpload } from '../media/image_compress.js';
+import { gcsDownloadUrl, isValidGcsPrefix, parseGcsUri } from './gcs.js';
 import type { FetchLike } from './types.js';
 import type { VideoArtifact, VideoJobRef, VideoJobStatus, VideoLane, VideoLaneRequest, VideoQuality } from './video.js';
 
@@ -37,6 +39,7 @@ export class OmniVideoLane implements VideoLane {
   private accessToken = '';
   private tokenExpiresAt = 0;
   private interactions = new Map<string, InteractionBody>();
+  private submitted = new Map<string, { durationS: number; quality: VideoQuality }>();
 
   constructor(
     private projectId: string,
@@ -44,7 +47,20 @@ export class OmniVideoLane implements VideoLane {
     private fetchFn: FetchLike = fetch,
     private location = 'global',
     private model = OMNI_MODEL,
-  ) {}
+    /** When set (e.g. gs://bucket/prefix/), video is delivered to GCS as a
+     *  URI instead of inline base64. Inline responses embed the 4MB video in
+     *  every poll body — at ~50KB/s that made one GET take ~100s. */
+    private gcsUri?: string,
+    /** Per-request fetch timeout (ms), read from OMNI_FETCH_TIMEOUT_MS in fromConfig. */
+    private fetchTimeoutMs = 180_000,
+  ) {
+    if (gcsUri !== undefined && !isValidGcsPrefix(gcsUri)) {
+      throw errValidation(
+        `OMNI_GCS_URI must be a gs://bucket/prefix/ path (got "${gcsUri}")`,
+        'set OMNI_GCS_URI to a writable GCS prefix ending in /, e.g. gs://my-bucket/omni/',
+      );
+    }
+  }
 
   static async fromConfig(
     cfg: StudioConfig,
@@ -58,7 +74,43 @@ export class OmniVideoLane implements VideoLane {
       throw errAuth('GOOGLE_APPLICATION_CREDENTIALS is not set', 'set GOOGLE_APPLICATION_CREDENTIALS or run gcloud auth application-default login');
     }
     const creds = await loadAuthorizedUserCreds(adcPath);
-    return new OmniVideoLane(projectId, creds, fetchFn, 'global', env.OMNI_VIDEO_MODEL?.trim() || OMNI_MODEL);
+    const gcsUri = env.OMNI_GCS_URI?.trim() || undefined;
+    const rawTimeout = Number(env.OMNI_FETCH_TIMEOUT_MS);
+    const fetchTimeoutMs = Number.isFinite(rawTimeout) && rawTimeout >= 1000 ? rawTimeout : 180_000;
+    return new OmniVideoLane(
+      projectId,
+      creds,
+      fetchFn,
+      'global',
+      env.OMNI_VIDEO_MODEL?.trim() || OMNI_MODEL,
+      gcsUri,
+      fetchTimeoutMs,
+    );
+  }
+
+  private timeoutMs(): number {
+    return this.fetchTimeoutMs;
+  }
+
+  /** Run a fetch + body read, converting network/timeout failures into a
+   *  structured LANE_DOWN error (guard() only maps StudioError). */
+  private async fetchWithTimeout<T>(
+    what: string,
+    fn: (signal: AbortSignal) => Promise<T>,
+    hint = 'retry shortly',
+  ): Promise<T> {
+    try {
+      return await fn(AbortSignal.timeout(this.timeoutMs()));
+    } catch (e) {
+      const err = e as { name?: string; message?: string };
+      const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError';
+      throw errLaneDown(
+        timedOut
+          ? `Omni ${what} timed out after ${this.timeoutMs()}ms`
+          : `Omni ${what} failed: ${err.message ?? String(e)}`,
+        hint,
+      );
+    }
   }
 
   private async ensureToken(): Promise<string> {
@@ -119,10 +171,19 @@ export class OmniVideoLane implements VideoLane {
     }
     const token = await this.ensureToken();
     const input: Array<Record<string, unknown>> = [];
-    if (req.firstFrame) input.push({ type: 'image', data: req.firstFrame.data.toString('base64'), mime_type: req.firstFrame.mimeType });
-    if (req.lastFrame) input.push({ type: 'image', data: req.lastFrame.data.toString('base64'), mime_type: req.lastFrame.mimeType });
+    // Large frames are downscaled before upload: the API echoes the input
+    // image base64 in every poll response, so a 1MB payload costs ~30s/poll.
+    if (req.firstFrame) {
+      const frame = await compressImageForUpload(req.firstFrame);
+      input.push({ type: 'image', data: frame.data.toString('base64'), mime_type: frame.mimeType });
+    }
+    if (req.lastFrame) {
+      const frame = await compressImageForUpload(req.lastFrame);
+      input.push({ type: 'image', data: frame.data.toString('base64'), mime_type: frame.mimeType });
+    }
     for (const ri of req.referenceImages ?? []) {
-      input.push({ type: 'image', data: ri.data.toString('base64'), mime_type: ri.mimeType });
+      const ref = await compressImageForUpload(ri, { quality: 5 });
+      input.push({ type: 'image', data: ref.data.toString('base64'), mime_type: ref.mimeType });
     }
     for (const rv of req.referenceVideos ?? []) {
       input.push({ type: 'video', data: rv.data.toString('base64'), mime_type: rv.mimeType });
@@ -136,7 +197,8 @@ export class OmniVideoLane implements VideoLane {
       input,
       response_format: {
         type: 'video',
-        delivery: 'inline',
+        delivery: this.gcsUri ? 'uri' : 'inline',
+        ...(this.gcsUri ? { gcs_uri: this.gcsUri } : {}),
         aspect_ratio: req.aspectRatio,
         resolution: resolutionForQuality(req.quality),
         duration: `${req.durationS}s`,
@@ -150,12 +212,15 @@ export class OmniVideoLane implements VideoLane {
           }
         : {}),
     };
-    const res = await this.fetchFn(this.interactionsUrl(), {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+    const { res, raw } = await this.fetchWithTimeout('submit', async (signal) => {
+      const res = await this.fetchFn(this.interactionsUrl(), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      });
+      return { res, raw: await res.text() };
     });
-    const raw = await res.text();
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
         const billing = /billing/i.test(raw);
@@ -172,15 +237,23 @@ export class OmniVideoLane implements VideoLane {
     const parsed = JSON.parse(raw) as InteractionBody;
     if (!parsed.id) throw errLaneDown('Omni submit returned no interaction id', 'retry; if it persists, the API contract may have changed');
     this.interactions.set(parsed.id, parsed);
-    return { jobId: parsed.id };
+    this.submitted.set(parsed.id, { durationS: req.durationS, quality: req.quality });
+    return { jobId: parsed.id, durationS: req.durationS, quality: req.quality };
   }
 
   private async fetchInteraction(id: string): Promise<InteractionBody> {
     const token = await this.ensureToken();
-    const res = await this.fetchFn(`${this.interactionsUrl()}/${id}`, {
-      headers: { authorization: `Bearer ${token}` },
-    });
-    const raw = await res.text();
+    const { res, raw } = await this.fetchWithTimeout(
+      'poll',
+      async (signal) => {
+        const res = await this.fetchFn(`${this.interactionsUrl()}/${id}`, {
+          headers: { authorization: `Bearer ${token}` },
+          signal,
+        });
+        return { res, raw: await res.text() };
+      },
+      'retry job_status',
+    );
     if (!res.ok) throw errLaneDown(`Omni poll failed (${res.status}): ${raw.slice(0, 200)}`, 'retry job_status');
     const parsed = JSON.parse(raw) as InteractionBody;
     this.interactions.set(id, parsed);
@@ -222,24 +295,47 @@ export class OmniVideoLane implements VideoLane {
     let data: Buffer;
     if (videoPart.data) {
       data = Buffer.from(videoPart.data, 'base64');
-    } else if (videoPart.uri?.startsWith('gs://')) {
-      const rest = videoPart.uri.slice('gs://'.length);
-      const slash = rest.indexOf('/');
-      const bucket = rest.slice(0, slash); const object = rest.slice(slash + 1);
+    } else if (videoPart.uri && parseGcsUri(videoPart.uri)) {
+      const url = gcsDownloadUrl(videoPart.uri)!;
       const token = await this.ensureToken();
-      const dl = await this.fetchFn(`https://storage.googleapis.com/download/storage/v1/b/${bucket}/o/${encodeURIComponent(object)}?alt=media`, {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      if (!dl.ok || !dl.arrayBuffer) throw errLaneDown(`GCS download failed (${dl.status})`, 'check bucket/object permissions');
-      data = Buffer.from(await dl.arrayBuffer());
+      const dl = await this.fetchWithTimeout(
+        'GCS download',
+        async (signal) => {
+          const res = await this.fetchFn(url, {
+            headers: { authorization: `Bearer ${token}` },
+            signal,
+          });
+          return { res, buf: res.ok && res.arrayBuffer ? Buffer.from(await res.arrayBuffer()) : undefined };
+        },
+        'check bucket/object permissions',
+      );
+      if (!dl.res.ok || !dl.buf) throw errLaneDown(`GCS download failed (${dl.res.status})`, 'check bucket/object permissions');
+      data = dl.buf;
+    } else if (videoPart.uri && /^https?:\/\//i.test(videoPart.uri)) {
+      // Signed URL delivery — no bearer header (signed URLs reject extra auth on some backends).
+      const uri = videoPart.uri;
+      const dl = await this.fetchWithTimeout(
+        'URI download',
+        async (signal) => {
+          const res = await this.fetchFn(uri, { signal });
+          return { res, buf: res.ok && res.arrayBuffer ? Buffer.from(await res.arrayBuffer()) : undefined };
+        },
+        'check the returned video URI',
+      );
+      if (!dl.res.ok || !dl.buf) throw errLaneDown(`URI download failed (${dl.res.status})`, 'check the returned video URI');
+      data = dl.buf;
     } else {
-      throw errLaneDown('Omni returned no inline video data and no gs:// uri', 're-run shot render');
+      throw errLaneDown('Omni returned no inline video data and no gs:// or https:// uri', 're-run shot render');
     }
 
     const videoTokens = body.usage?.output_tokens_by_modality?.find((u) => u.modality === 'video')?.tokens;
+    const meta = this.submitted.get(ref.jobId) ?? {
+      durationS: ref.durationS ?? 5,
+      quality: ref.quality ?? 'standard',
+    };
     const costUsd = videoTokens !== undefined
       ? Math.round(videoTokens * VIDEO_TOKEN_USD_PER_TOKEN * 10000) / 10000
-      : this.estimatePrice({ prompt: '', durationS: 5, aspectRatio: '16:9', quality: 'standard' });
+      : this.estimatePrice({ prompt: '', durationS: meta.durationS, aspectRatio: '16:9', quality: meta.quality });
     return { data, jobId: ref.jobId, costUsd, hasAudio: true };
   }
 }

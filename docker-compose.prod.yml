@@ -12,3 +12,4 @@
       - .env
     volumes:
       - /srv/toolzhub/mcp/studio_data:/data/studio
+      - /srv/toolzhub/mcp/secrets:/data/secrets:ro

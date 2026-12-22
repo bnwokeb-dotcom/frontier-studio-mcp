@@ -200,6 +200,9 @@ export async function runBilledVideoSubmit(opts: {
     status: 'pending',
     submitted_ts: new Date().toISOString(),
     prompt_version: promptVersion,
+    ...(laneName !== 'vultr'
+      ? { requested_duration_s: request.durationS, quality: request.quality }
+      : {}),
   });
 
   return { jobId: ref.jobId, estimateUsd: estimate };

@@ -109,6 +109,58 @@ describe('OmniVideoLane submit/status/result', () => {
     const lane = new OmniVideoLane('proj', CREDS, mockFetch({ bodies: [] }));
     await expect(lane.submit(req({ aspectRatio: '21:9' }))).rejects.toMatchObject({ code: 'VALIDATION' });
   });
+
+  it('fallback cost uses the submitted duration + quality, not hardcoded 5s/standard', async () => {
+    // Completed payload with NO usage tokens → fallback path.
+    const fetchFn: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.endsWith('/interactions')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_fb', status: 'in_progress' }) };
+      }
+      if (u.includes('/interactions/int_fb')) {
+        return {
+          ok: true, status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 'int_fb', status: 'completed',
+              steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: MP4_B64 }] }],
+            }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+    const ref = await lane.submit(req({ durationS: 4, quality: 'turbo' }));
+    const art = await lane.result(ref);
+    // 4s × 1931 tok/s × $12/1M = 0.092688 → 0.0927 (not the 5s standard 0.3475)
+    expect(art.costUsd).toBeCloseTo(0.0927, 4);
+  });
+
+  it('fallback cost uses ref duration/quality when the lane instance is fresh (cross-process job_download)', async () => {
+    const fetchFn: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.includes('/interactions/int_fresh')) {
+        return {
+          ok: true, status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 'int_fresh', status: 'completed',
+              steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: MP4_B64 }] }],
+            }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+    const art = await lane.result({ jobId: 'int_fresh', durationS: 4, quality: 'turbo' });
+    expect(art.costUsd).toBeCloseTo(0.0927, 4);
+  });
 });
 
 describe('OmniVideoLane result with reference-video conditioning (regression)', () => {
@@ -204,5 +256,171 @@ describe('OmniVideoLane reference images (reference-to-video, official docs 2026
     await lane.submit(req());
     const body = captured.bodies[0];
     expect(body.generation_config?.video_config).toBeUndefined();
+  });
+});
+
+describe('OmniVideoLane GCS URI delivery (fast polling, no multi-MB base64)', () => {
+  it('requests delivery=uri with gcs_uri when configured, instead of inline base64', async () => {
+    const captured = { bodies: [] as any[] };
+    const fetchFn: FetchLike = async (url, init) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.endsWith('/interactions') && init?.method === 'POST') {
+        captured.bodies.push(JSON.parse(String(init.body)));
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_uri', status: 'in_progress' }) };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn, 'global', undefined, 'gs://toolzhub-studio-omni/omni/');
+    await lane.submit(req({ durationS: 4 }));
+    const rf = captured.bodies[0].response_format;
+    expect(rf.delivery).toBe('uri');
+    expect(rf.gcs_uri).toBe('gs://toolzhub-studio-omni/omni/');
+    expect(rf).toMatchObject({ type: 'video', aspect_ratio: '16:9', resolution: '720p', duration: '4s' });
+  });
+
+  it('downloads a gs:// model_output video through the GCS JSON API', async () => {
+    const VIDEO = Buffer.from('gcs-video-bytes');
+    const calls: Array<{ url: string; auth?: string }> = [];
+    const fetchFn: FetchLike = async (url, init) => {
+      const u = String(url);
+      calls.push({ url: u, auth: init?.headers?.authorization });
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.includes('/interactions/int_uri')) {
+        return {
+          ok: true, status: 200,
+          text: async () => JSON.stringify({
+            id: 'int_uri', status: 'completed', object: 'interaction',
+            usage: { output_tokens_by_modality: [{ modality: 'video', tokens: 23168 }] },
+            steps: [
+              { type: 'user_input', content: [{ type: 'image', mime_type: 'image/jpeg', data: 'aW1n' }] },
+              { type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', uri: 'gs://toolzhub-studio-omni/omni/out%201.mp4' }] },
+            ],
+          }),
+        };
+      }
+      if (u.startsWith('https://storage.googleapis.com/download/storage/v1/b/toolzhub-studio-omni/o/')) {
+        return { ok: true, status: 200, arrayBuffer: async () => VIDEO.buffer.slice(VIDEO.byteOffset, VIDEO.byteOffset + VIDEO.byteLength) };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn, 'global', undefined, 'gs://toolzhub-studio-omni/omni/');
+    const art = await lane.result({ jobId: 'int_uri', durationS: 4, quality: 'standard' });
+    expect(art.data.equals(VIDEO)).toBe(true);
+    expect(art.costUsd).toBeCloseTo((23168 / 1_000_000) * 12, 4);
+    const gcsCall = calls.find((c) => c.url.includes('storage.googleapis.com/download'));
+    expect(gcsCall?.url).toContain('o/omni%2Fout%201.mp4');
+    expect(gcsCall?.auth).toBe('Bearer tok');
+  });
+
+  it('downloads an https:// output URI directly (signed URL delivery)', async () => {
+    const VIDEO = Buffer.from('https-video-bytes');
+    const fetchFn: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (u.includes('/interactions/int_https')) {
+        return {
+          ok: true, status: 200,
+          text: async () => JSON.stringify({
+            id: 'int_https', status: 'completed',
+            steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', uri: 'https://storage.example.com/out.mp4?sig=abc' }] }],
+          }),
+        };
+      }
+      if (u.startsWith('https://storage.example.com/out.mp4')) {
+        return { ok: true, status: 200, arrayBuffer: async () => VIDEO.buffer.slice(VIDEO.byteOffset, VIDEO.byteOffset + VIDEO.byteLength) };
+      }
+      return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+    const art = await lane.result({ jobId: 'int_https', durationS: 4, quality: 'standard' });
+    expect(art.data.equals(VIDEO)).toBe(true);
+  });
+
+  it('converts fetch timeouts/network errors into structured LANE_DOWN errors', async () => {
+    const fetchFn: FetchLike = async (url) => {
+      const u = String(url);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      const err = new Error('The operation was aborted due to timeout');
+      err.name = 'TimeoutError';
+      throw err;
+    };
+    const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+    await expect(lane.status({ jobId: 'int_timeout' })).rejects.toMatchObject({
+      code: 'LANE_DOWN',
+      message: expect.stringContaining('timed out'),
+    });
+  });
+
+  it('fromConfig reads OMNI_FETCH_TIMEOUT_MS from env and rejects a malformed OMNI_GCS_URI', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'fsm-omni-cfg-'));
+    try {
+      const credsPath = join(dir, 'adc.json');
+      await writeFile(credsPath, JSON.stringify(CREDS));
+      const cfg = {
+        studioRoot: dir,
+        gcpProjectId: 'proj',
+        googleApplicationCredentials: credsPath,
+        studioLive: true,
+      };
+      const lane = await OmniVideoLane.fromConfig(cfg, mockFetch({ bodies: [] }), { OMNI_FETCH_TIMEOUT_MS: '5000' });
+      expect((lane as unknown as { timeoutMs(): number }).timeoutMs()).toBe(5000);
+      await expect(
+        OmniVideoLane.fromConfig(cfg, mockFetch({ bodies: [] }), { OMNI_GCS_URI: 'https://not-gcs' }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('compresses a large first frame before upload so every poll body stays small', async () => {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const execFileAsync = promisify(execFile);
+    const dir = await mkdtemp(join(tmpdir(), 'fsm-omni-first-'));
+    try {
+      const out = join(dir, 'big.jpg');
+      await execFileAsync('ffmpeg', [
+        '-y', '-hide_banner', '-loglevel', 'error',
+        '-f', 'lavfi', '-i', 'mandelbrot=size=1600x900:rate=1',
+        '-frames:v', '1', '-q:v', '1', out,
+      ]);
+      const big = await readFile(out);
+      expect(big.length).toBeGreaterThan(150_000);
+      const captured = { bodies: [] as any[] };
+      const fetchFn: FetchLike = async (url, init) => {
+        const u = String(url);
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+        }
+        if (u.endsWith('/interactions') && init?.method === 'POST') {
+          captured.bodies.push(JSON.parse(String(init.body)));
+          return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'int_big', status: 'in_progress' }) };
+        }
+        return { ok: false, status: 404, text: async () => 'unexpected ' + u };
+      };
+      const lane = new OmniVideoLane('proj', CREDS, fetchFn);
+      await lane.submit(req({ firstFrame: { data: big, mimeType: 'image/jpeg' } }));
+      const imgPart = captured.bodies[0].input[0];
+      expect(imgPart.type).toBe('image');
+      expect(imgPart.mime_type).toBe('image/jpeg');
+      expect(Buffer.from(imgPart.data, 'base64').length).toBeLessThan(150_000);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

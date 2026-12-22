@@ -2,7 +2,7 @@
 //
 // Binding order for render_shot (the flagship): validate args → resolve film
 // (explicit or active, verified) → shot exists → action present (pre-v2
-// refusal) → duration 4–15 whole seconds (H3 lane law) → keyframe plate
+// refusal) → lane-specific whole seconds (omni 3–15, H3 4–15) → keyframe plate
 // (staging before spend) → voice refs resolve (character-only) → geo (sequence
 // lock, else the location asset's geo_block.md, else omitted) → composeH3Prompt
 // (PURE; the 8000-char law fires here) → STUDIO_LIVE gate → the money law
@@ -463,7 +463,7 @@ export async function submitShotRender(opts: {
   parentJobId?: string; // repair lineage
   chainFromShotId?: string;
   aspectRatio?: string;
-}): Promise<{ jobId: string; estimateUsd: number; durationS: number }> {
+}): Promise<{ jobId: string; estimateUsd: number; durationS: number; realLengthS: number }> {
   const { studioRoot, paths, filmId, shot, quality, tool } = opts;
   const laneName = opts.laneName ?? 'vultr';
 
@@ -476,18 +476,24 @@ export async function submitShotRender(opts: {
     );
   }
 
-  // 2. duration: the H3 lane law 4–15 whole seconds (the store keeps 1–30 —
-  //    multi-lane reality; whole-second because the real-length table is
-  //    integer-keyed and real_length_s must never be undefined)
+  // 2. duration: lane-specific whole-second law — Omni serves 3–15s, the H3
+  //    lane 4–15 (the store keeps 1–30 — multi-lane reality; whole-second
+  //    because Omni's whole-second law and the H3 real-length table are
+  //    integer-keyed — real_length_s must never be undefined)
   if (!Number.isInteger(shot.durationS)) {
     throw errValidation(
       `duration_s must be a whole number of seconds (got ${shot.durationS})`,
-      'H3 renders whole-second blocks — use a whole 4–15s duration',
+      laneName === 'omni'
+        ? 'omni renders whole-second blocks — use a whole 3–15s duration'
+        : 'H3 renders whole-second blocks — use a whole 4–15s duration',
     );
   }
-  if (shot.durationS < 4 || shot.durationS > 15) {
+  const minDurationS = laneName === 'omni' ? 3 : 4;
+  if (shot.durationS < minDurationS || shot.durationS > 15) {
     throw errValidation(
-      `shot "${shot.id}" is ${shot.durationS}s — H3 lane renders 4–15s`,
+      laneName === 'omni'
+        ? `shot "${shot.id}" is ${shot.durationS}s — omni lane renders 3–15s`
+        : `shot "${shot.id}" is ${shot.durationS}s — H3 lane renders 4–15s`,
       'split the beat or adjust the shot',
     );
   }
@@ -497,6 +503,10 @@ export async function submitShotRender(opts: {
   //    Reference-to-video mode (referenceImages) is frames-XOR-references:
   //    no first/last frame is resolved — the reference images carry identity.
   let firstFrame = opts.referenceImages ? undefined : opts.firstFrame;
+  // True when a real keyframe was supplied (explicit first_frame_path / repair
+  // extend) or chained from a parent tail — NOT when we fall back to the raw
+  // location plate. Only a real keyframe earns motion-only I2V anatomy.
+  let firstFrameIsSource = Boolean(firstFrame);
   const chainId = opts.chainFromShotId || shot.chainFromShotId;
   if (!firstFrame && (chainId || shot.continuity === 'continuous')) {
     let resolvedParentId = chainId;
@@ -531,6 +541,7 @@ export async function submitShotRender(opts: {
       } catch {}
     }
   }
+  if (firstFrame) firstFrameIsSource = true; // explicit or chain tail
 
   if (!firstFrame && !opts.referenceImages) {
     if (opts.strictStaging && (shot.refs ?? []).some((r) => r.role === 'character')) {
@@ -605,9 +616,16 @@ export async function submitShotRender(opts: {
   let promptVersion = H3_PROMPT_VERSION;
   if (laneName === 'omni') {
     const KIND_DIR: Record<string, AssetKindDir> = { character: 'characters', location: 'locations', prop: 'props', style: 'styles', size_ref: 'props' };
+    // A supplied/chained keyframe IS the subject/scene/style: use the
+    // motion-only I2V anatomy so descriptors are not re-described and the
+    // prompt leads with camera + subject animation (the frame carries
+    // identity). A raw location plate fallback still needs the descriptors.
+    const isI2v = firstFrameIsSource && !opts.referenceImages;
     const descriptors: string[] = [];
-    for (const ref of shot.refs) {
-      try { descriptors.push(await readText(`${paths.assetDir(filmId, KIND_DIR[ref.role] ?? 'props', ref.assetId)}/descriptor.md`)); } catch { /* ref without descriptor file */ }
+    if (!isI2v) {
+      for (const ref of shot.refs) {
+        try { descriptors.push(await readText(`${paths.assetDir(filmId, KIND_DIR[ref.role] ?? 'props', ref.assetId)}/descriptor.md`)); } catch { /* ref without descriptor file */ }
+      }
     }
     prompt = compileRenderPrompt({
       action: shot.action,
@@ -617,7 +635,9 @@ export async function submitShotRender(opts: {
       descriptors,
       dialogue: dialogue.map((d) => ({ speakerName: d.voiceRef ?? 'speaker', line: d.line })),
       sfx: shot.audioBlock.sfx,
-      mode: descriptors.length > 0 ? 'refs' : 't2v',
+      ...(isI2v
+        ? { mode: 'i2v' as const, motion: { camera: shot.camera.move, subject: shot.action } }
+        : { mode: descriptors.length > 0 ? ('refs' as const) : ('t2v' as const) }),
     }).prompt;
     promptVersion = 'omni-anatomy-v1';
   } else {
@@ -662,7 +682,8 @@ export async function submitShotRender(opts: {
     promptVersion,
     ...(opts.parentJobId !== undefined ? { parentJobId: opts.parentJobId } : {}),
   });
-  return { jobId: sub.jobId, estimateUsd: sub.estimateUsd, durationS: shot.durationS };
+  const realLengthS = laneName === 'omni' ? shot.durationS : (H3_REAL_LENGTHS[shot.durationS] ?? shot.durationS);
+  return { jobId: sub.jobId, estimateUsd: sub.estimateUsd, durationS: shot.durationS, realLengthS };
 }
 
 export function registerVideoTools(server: McpServer, studioRoot: string): void {
@@ -790,7 +811,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
         status: 'pending' as const, // 202 → pending, per the submit contract
         estimated_cost_usd: sub.estimateUsd,
         duration_s: sub.durationS,
-        real_length_s: H3_REAL_LENGTHS[sub.durationS], // whole 24fps blocks run long
+        real_length_s: sub.realLengthS, // omni returns requested length; H3 whole 24fps blocks run long
       };
     });
 
@@ -824,7 +845,12 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       throw errValidation(`job "${entry.job_id}" is an external_import and is already completed`, 'use entry.artifact_path directly');
     }
     const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
-    const st = await lane.status({ jobId: entry.job_id });
+    const jobRef = {
+      jobId: entry.job_id,
+      ...(entry.requested_duration_s !== undefined ? { durationS: entry.requested_duration_s } : {}),
+      ...(entry.quality !== undefined ? { quality: entry.quality } : {}),
+    };
+    const st = await lane.status(jobRef);
 
     // 4. the refund law (reserve at submit → refund on failure): a dead job
     //    never bills — release the reserved estimate onto the film (negative
@@ -898,7 +924,12 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       throw errValidation(`job "${entry.job_id}" is already an imported video artifact`, 'use entry.artifact_path directly');
     }
     const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
-    const st = await lane.status({ jobId: entry.job_id });
+    const jobRef = {
+      jobId: entry.job_id,
+      ...(entry.requested_duration_s !== undefined ? { durationS: entry.requested_duration_s } : {}),
+      ...(entry.quality !== undefined ? { quality: entry.quality } : {}),
+    };
+    const st = await lane.status(jobRef);
     if (st.status !== 'completed') {
       if (st.status === 'failed') {
         // truthfulness: the refund law lives ONLY in job_status — this tool
@@ -925,7 +956,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
 
     // 5. the download — usage.cost is the ACTUAL charge (the lane refuses a
     //    completed payload without it: money truth never silently zero)
-    const art = await lane.result({ jobId: entry.job_id });
+    const art = await lane.result(jobRef);
 
     // 6. RECONCILE ACCRUAL (the async money law): delta = actual − NET
     //    reservation (a refunded job's estimate is back in the film's pocket,
@@ -1165,7 +1196,7 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
       status: 'pending',
       estimated_cost_usd: sub.estimateUsd,
       duration_s: sub.durationS,
-      real_length_s: H3_REAL_LENGTHS[sub.durationS],
+      real_length_s: sub.realLengthS,
       parent_job_id: a.parent_job_id,
     });
   }));

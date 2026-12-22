@@ -10,6 +10,7 @@
 import { readJson, writeJsonAtomic } from './fs.js';
 import { StudioError, errNotFound } from '../errors.js';
 import type { StudioPaths } from './paths.js';
+import type { VideoQuality } from '../lanes/video.js';
 
 export interface VideoJobEntry {
   job_id: string;
@@ -19,6 +20,10 @@ export interface VideoJobEntry {
   status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled' | 'expired';
   submitted_ts: string;
   prompt_version: string;
+  // Requested parameters for lanes whose result pricing needs them on a
+  // later lifecycle call (fresh lane instance / fresh process).
+  requested_duration_s?: number;
+  quality?: VideoQuality;
   // lifecycle observations (Task 4), filled in place by job_status/job_download:
   error_verbatim?: string; // FAILED entries only — the provider's error, verbatim
   note?: string; // lifecycle note (e.g. 'estimate refunded (only completed jobs bill)')

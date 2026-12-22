@@ -110,6 +110,78 @@ describe('VertexVideoLane (GCP ADC Multi-Frame Video Lane)', () => {
     expect(st.status).toBe('completed');
     const art = await lane.result(job);
     expect(art.data.toString('utf8')).toBe('fake-mp4-video-stream');
+    // 5s requested → $0.25/s × 5 = $1.25
+    expect(art.costUsd).toBeCloseTo(1.25, 4);
+  });
+
+  it('prices result from the submitted duration, not a hardcoded 5s', async () => {
+    const fetchMock: FetchLike = async (url) => {
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok', expires_in: 3600 }) };
+      }
+      if (url.includes(':predictLongRunning')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ name: 'projects/p1/locations/us-central1/operations/op-4s' }) };
+      }
+      if (url.includes(':fetchPredictOperation')) {
+        return {
+          ok: true, status: 200,
+          text: async () =>
+            JSON.stringify({
+              name: 'projects/p1/locations/us-central1/operations/op-4s',
+              done: true,
+              response: { videos: [{ bytesBase64Encoded: Buffer.from('mp4-4s').toString('base64') }] },
+            }),
+        };
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    };
+    const lane = new VertexVideoLane('p1', 'us-central1', 'veo-3.0-generate-preview', {
+      type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt',
+    }, fetchMock);
+    const job = await lane.submit({ prompt: 'p', durationS: 4, aspectRatio: '16:9', quality: 'standard' });
+    expect(job.durationS).toBe(4);
+    const art = await lane.result(job);
+    expect(art.costUsd).toBeCloseTo(1.0, 4); // 0.25 × 4, not 0.25 × 5
+  });
+
+  it('downloads a gs:// video uri via the GCS storage API with bearer auth and timeout', async () => {
+    const calls: Array<{ url: string; auth?: string; hasSignal?: boolean }> = [];
+    const fetchMock: FetchLike = async (url, init) => {
+      calls.push({ url: String(url), auth: init?.headers?.authorization, hasSignal: Boolean(init?.signal) });
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'tok-gcs', expires_in: 3600 }) };
+      }
+      if (url.includes(':predictLongRunning')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ name: 'projects/p1/locations/us-central1/operations/op-gcs' }) };
+      }
+      if (url.includes(':fetchPredictOperation')) {
+        return {
+          ok: true, status: 200,
+          text: async () =>
+            JSON.stringify({
+              name: 'projects/p1/locations/us-central1/operations/op-gcs',
+              done: true,
+              response: { videos: [{ gcsUri: 'gs://my-bucket/renders/out%201.mp4' }] },
+            }),
+        };
+      }
+      if (String(url).includes('storage.googleapis.com/download/storage/v1/b/my-bucket/o/renders%2Fout%201.mp4')) {
+        return {
+          ok: true, status: 200,
+          arrayBuffer: async () => Buffer.from('gcs-mp4-bytes'),
+        };
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    };
+    const lane = new VertexVideoLane('p1', 'us-central1', 'veo-3.0-generate-preview', {
+      type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt',
+    }, fetchMock);
+    const job = await lane.submit({ prompt: 'p', durationS: 4, aspectRatio: '16:9', quality: 'standard' });
+    const art = await lane.result(job);
+    expect(art.data.toString('utf8')).toBe('gcs-mp4-bytes');
+    const dl = calls.find((c) => c.url.includes('storage.googleapis.com'));
+    expect(dl?.auth).toBe('Bearer tok-gcs');
+    expect(dl?.hasSignal).toBe(true);
   });
 
   it('GeminiLane.fromConfigOrAdc falls back to GOOGLE_APPLICATION_CREDENTIALS cleanly', async () => {
