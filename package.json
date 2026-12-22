@@ -8,6 +8,13 @@
   "bin": {
     "frontier-studio-mcp": "dist/server.js"
   },
+  "files": [
+    "dist",
+    "web",
+    "extension",
+    "data",
+    "skills/evals"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
