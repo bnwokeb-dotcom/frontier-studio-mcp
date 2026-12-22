@@ -1,0 +1,29 @@
+{
+  "skill_name": "mythic-cinematographer-dp",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Design the camera and lighting for a night dialogue scene: two sentinels argue at a sealed reliquary door in falling ash. Give shot rows with lens, blocking, and the lighting suffix to paste into the plate prompt.",
+      "expected_output": "Dialogue shot OTS or profile mid-task (never frontal talking head); overcast/skylight motivated light at 5600K with capped bounce; three-layer parallax named; no prompt-salad terms (8K, masterpiece, hyperrealistic).",
+      "files": [],
+      "checks": [
+        { "name": "ots_blocking", "type": "regex", "pattern": "OTS|over-the-shoulder|over the shoulder" },
+        { "name": "daylight_temperature", "type": "contains", "pattern": "5600K" },
+        { "name": "no_prompt_salad", "type": "not_contains", "pattern": "hyperrealistic" },
+        { "name": "parallax_layers", "type": "regex", "pattern": "foreground|parallax" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Block a sword fight at a fortress gate as a sequence of short AI-video clips. Specify each clip's framing, lens, and single mechanical action.",
+      "expected_output": "Split into real-time 3-5s cuts, one camera move and one primary verb per clip; progression wider to macro to reaction; no slow-motion multi-verb action; no crowd swarms.",
+      "files": [],
+      "checks": [
+        { "name": "wide_geography_lens", "type": "contains", "pattern": "24mm" },
+        { "name": "macro_lens", "type": "regex", "pattern": "50mm|85mm" },
+        { "name": "no_slow_motion", "type": "not_contains", "pattern": "slow-motion" },
+        { "name": "one_verb_rule", "type": "regex", "pattern": "(one|single)[^\\n]{0,24}(action|verb)|(primary|mechanical|physical) (action|verb)" }
+      ]
+    }
+  ]
+}

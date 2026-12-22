@@ -1,0 +1,27 @@
+{
+  "skill_name": "soundstage-post-supervisor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Plan the voice pipeline for a new character, the Ash Prelate: enrollment, synthesis, and how his lines will sit in a stone vault scene. Name formats, sample rates, and the finishing loudness for web delivery.",
+      "expected_output": "48kHz mono PCM voice enrollment before render; dialogue passes acoustic matching into the room (named space); web loudness -14 LUFS named; no stock creature roars for intelligent speakers.",
+      "files": [],
+      "checks": [
+        { "name": "sample_rate_named", "type": "contains", "pattern": "48kHz" },
+        { "name": "room_match_named", "type": "regex", "pattern": "acoustic_match|stone_cavern|cathedral|convolution|room reflection" },
+        { "name": "web_loudness", "type": "contains", "pattern": "-14 LUFS" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Design the score and sound build for a cold open that ends on a shocking reveal at 0:28. Specify the cue shape across the 30 seconds and where picture cuts get audio pre-laps.",
+      "expected_output": "No wall-to-wall trailer score; vacuum silence drop before the reveal; J/L audio pre-lap of about 0.3s over cuts; sync-point Foley spots named.",
+      "files": [],
+      "checks": [
+        { "name": "silence_drop", "type": "contains", "pattern": "vacuum_silence" },
+        { "name": "prelap_named", "type": "regex", "pattern": "J/L|pre-lap|prelap|0\\.3\\s*s|300\\s*ms" },
+        { "name": "foley_spots", "type": "regex", "pattern": "chain|iron scrape|breath|Foley|foley" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "skill_name": "mythic-story-architect",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Break the cold open (0:00-0:30) for a grand Dark Mythological feature: a condemned oath-breaker is brought before the Order of the Seventh Seal. Give the 5-beat structure with timestamps and name the irreversible price.",
+      "expected_output": "Opens in media res on a physical ritual/consequence image; no narration lore dump; beats at 0:00-0:30 cadence; stakes vocabulary (Order, Relic, Oath, Curse, Bloodline) present; irreversible price named.",
+      "files": [],
+      "checks": [
+        { "name": "has_opening_timestamp", "type": "regex", "pattern": "0:?00|0–3s|0-3s" },
+        { "name": "no_lore_dump_opening", "type": "not_contains", "pattern": "For centuries" },
+        { "name": "stakes_vocabulary", "type": "regex", "pattern": "crown|order|relic|oath|bloodline|curse|martyr" },
+        { "name": "names_irreversible_price", "type": "contains", "pattern": "irreversible" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Evaluate this premise: 'A cute baby dragon hides under the floorboards and befriends a lonely tax clerk who exploits a quarantine loophole to shelter it.' Reject or redesign it under the skill's laws, and give the prop/cast math for your corrected cold open.",
+      "expected_output": "Premise rejected or fundamentally redesigned (no pet-monster, no bureaucratic loophole); corrected version uses Order/Oath/Relic stakes; prop and cast counts tracked with arithmetic; hero subjects capped at 1-2 per close beat.",
+      "files": [],
+      "checks": [
+        { "name": "rejects_or_redesigns", "type": "regex", "pattern": "reject|redesign|banned" },
+        { "name": "prop_math_present", "type": "regex", "pattern": "\\d+\\s*(->|→|=|remaining|carried|shattered)|hero subjects|subjects?\\s*\\(cap" },
+        { "name": "hero_cap_noted", "type": "regex", "pattern": "1–2|1-2|one mechanical|hero subjects" }
+      ]
+    }
+  ]
+}

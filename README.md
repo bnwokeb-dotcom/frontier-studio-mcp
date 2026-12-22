@@ -218,13 +218,12 @@ npm test              # vitest — full unit, bridge, FFmpeg, and SSE E2E suite 
 TypeScript is pinned to 5.9.x deliberately: the TS 7 native compiler is a
 separate migration with its own risk decision, not a patch bump.
 
-GitHub Actions CI (`.github/workflows/ci.yml`) is defined to run the strict
-build, the `npm audit` gate (0 vulnerabilities required, dev deps included —
+GitHub Actions CI (`.github/workflows/ci.yml`) runs the strict build, the
+`npm audit` gate (0 vulnerabilities required, dev deps included —
 deliberate), the full test suite, and a Docker build +
-`/health`/`/readyz` smoke on every push and pull request. The workflow was
-YAML-validated and its steps mirrored locally at release time; the first
-remote execution is pending — treat it as defined-but-unproven until that
-green run exists.
+`/health`/`/readyz` smoke on every push and pull request. First remote run
+(2026-12-21, on the v1.0.0 push): green across the Node 20/22 matrix and
+the Docker smoke job.
 Runtime logs are structured JSON on stderr (`src/log.ts`) — stdout stays
 reserved for stdio JSON-RPC.
 

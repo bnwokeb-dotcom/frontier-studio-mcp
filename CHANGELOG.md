@@ -6,6 +6,14 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/studio-backup.mjs`: SHA-256-manifest snapshot/verify/restore for a
+  `STUDIO_ROOT` tree (tamper-evident backups for the single-node store).
+- Deterministic eval harness for the five directing skills
+  (`skills/evals/*/evals.json` + `scripts/skills-eval.mjs`): with-skill vs
+  baseline grading. Definitions and grader shipped; live runs pending.
+
 ### Fixed
 
 - `/artifacts` and `/api/sfx/wav` now honor single-range `Range` requests
@@ -45,8 +53,8 @@ editorial/QC, Chrome bridge).
 - Structured JSON logging to stderr with secret redaction (`src/log.ts`);
   boot, auth-rejection, rate-limit, session, and bridge events.
 - GitHub Actions CI: build, dependency-audit gate, full test suite, Docker
-  build + health/readiness smoke. (Workflow defined and YAML-validated;
-  first remote execution pending at release.)
+  build + health/readiness smoke. First remote run green 2026-12-21
+  (Node 20/22 matrix + Docker smoke) on the v1.0.0 push.
 - `noUnusedLocals`/`noUnusedParameters` compiler gates.
 
 ### Changed

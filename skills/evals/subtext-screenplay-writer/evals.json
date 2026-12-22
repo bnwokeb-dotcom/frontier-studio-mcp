@@ -1,0 +1,28 @@
+{
+  "skill_name": "subtext-screenplay-writer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a 4-line exchange: a foundry prelate must convince a condemned traitor to kneel before the seal is set. Declare the scene turn grid first (Objective, Obstacle/Tactic, Suppressed Physical Behavior, Value Before -> After, Turn), then the lines with breath/pause markup.",
+      "expected_output": "Turn grid declared before dialogue; dialogue carries tactic not lore; physical task business present; breath/pause markup present; no trailer aphorisms or emotion-summary verbs.",
+      "files": [],
+      "checks": [
+        { "name": "turn_grid_declared", "type": "contains", "pattern": "Objective" },
+        { "name": "breath_markup", "type": "regex", "pattern": "\\[breath\\]|\\[pause" },
+        { "name": "no_trailer_aphorism", "type": "not_contains", "pattern": "This ends tonight" },
+        { "name": "no_narration_opening", "type": "not_contains", "pattern": "In a world" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Rewrite this amateur beat theatrically: 'She looks terrified as he tells her everything is fine now, and she feels dread because the dragon is coming.' Keep it mute-readable: mostly physical action, at most one short spoken line.",
+      "expected_output": "Emotion-summary verbs replaced with physical indicators (hands, breath, tools, wounds); concrete consequence objects; spoken line short and tactical; no feelings named directly.",
+      "files": [],
+      "checks": [
+        { "name": "concrete_consequence", "type": "regex", "pattern": "cool(ed|ing)?|seal|burn|scar|blood" },
+        { "name": "concrete_objects", "type": "regex", "pattern": "hammer|seal|grate|iron|key|knife|chain|lantern|lock|wound" },
+        { "name": "physical_behavior", "type": "regex", "pattern": "knuckles|breath|fingers|hands|shoulders|jaw" }
+      ]
+    }
+  ]
+}

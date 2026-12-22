@@ -1,0 +1,27 @@
+{
+  "skill_name": "youtube-thumbnail-packaging-director",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Package a 15-minute short about a knight who guarded a plague seal for 400 years while his own Order secretly bled it for power. Give the title (front-loaded hook), the dedicated 16:9 key-art still description, and how it passes the 150px mobile test.",
+      "expected_output": "Title formula human + relic/force + irreversible twist, hook front-loaded; dedicated 16:9 still (not a cropped frame); 150px readability addressed; faces/relics kept out of the bottom-right duration-badge zone; max 2 dominant subjects.",
+      "files": [],
+      "checks": [
+        { "name": "mobile_test_named", "type": "contains", "pattern": "150px" },
+        { "name": "badge_safe_zone", "type": "regex", "pattern": "lower-right|bottom-right|22%" },
+        { "name": "dedicated_still", "type": "regex", "pattern": "16:9" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Carve feeder Shorts from the same 15-minute film: specify the vertical confrontation clips (lengths, crop safety) and the subtitle/localization pack that ships with each.",
+      "expected_output": "9:16 feeder clips carved at 24-38s around confrontation beats; center-safe reframing noted; localized .srt/.ass subtitle packs paired per clip.",
+      "files": [],
+      "checks": [
+        { "name": "vertical_format", "type": "contains", "pattern": "9:16" },
+        { "name": "clip_length_band", "type": "regex", "pattern": "24\\s*[–-]\\s*38s|24-38s" },
+        { "name": "subtitle_pack", "type": "regex", "pattern": "\\.srt|\\.ass|subtitle" }
+      ]
+    }
+  ]
+}
