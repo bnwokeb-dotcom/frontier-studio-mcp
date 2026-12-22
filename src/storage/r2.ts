@@ -260,3 +260,96 @@ export function presignR2GetUrl(
   const base = cleanDomain ? `https://${cleanDomain}` : `https://${host}`;
   return `${base}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
+
+/**
+ * Deletes an R2 object with a SigV4-signed DELETE. Idempotent from the caller's
+ * point of view: a 404 means the object is already gone and is treated as
+ * success, so a sweeper can retry safely.
+ */
+export async function deleteR2Object(
+  r2Key: string,
+  fetchFn: R2FetchLike = globalThis.fetch as unknown as R2FetchLike,
+): Promise<{ deleted: boolean; alreadyAbsent: boolean }> {
+  const cfg = getR2Config();
+  if (!cfg) {
+    throw errAuth(
+      'Cloudflare R2 credentials are not configured',
+      'set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY',
+    );
+  }
+
+  const cleanKey = r2Key.replace(/^\/+/, '');
+  if (!cleanKey) {
+    throw errValidation('r2Key is required', 'provide a non-empty R2 object key');
+  }
+
+  const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
+  const encodedKeySegments = cleanKey.split('/').map(encodeRfc3986).join('/');
+  const canonicalUri = `/${encodeRfc3986(cfg.bucketName)}/${encodedKeySegments}`;
+  const endpoint = `https://${host}${canonicalUri}`;
+
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const emptyHash = sha256Hex('');
+
+  const canonicalHeaders =
+    `host:${host}\n` +
+    `x-amz-content-sha256:${emptyHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+
+  const canonicalRequest = [
+    'DELETE',
+    canonicalUri,
+    '',
+    canonicalHeaders,
+    signedHeaders,
+    emptyHash,
+  ].join('\n');
+
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kDate = hmacSha256(`AWS4${cfg.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, 'auto');
+  const kService = hmacSha256(kRegion, 's3');
+  const kSigning = hmacSha256(kService, 'aws4_request');
+  const signature = createHmac('sha256', kSigning).update(stringToSign, 'utf8').digest('hex');
+
+  const authorization = `AWS4-HMAC-SHA256 Credential=${cfg.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  let res: Awaited<ReturnType<R2FetchLike>>;
+  try {
+    res = await fetchFn(endpoint, {
+      method: 'DELETE',
+      headers: {
+        host,
+        'x-amz-content-sha256': emptyHash,
+        'x-amz-date': amzDate,
+        authorization,
+      },
+    });
+  } catch (err) {
+    throw errLaneDown(
+      `Cloudflare R2 delete network error: ${(err as Error).message}`,
+      'check R2 endpoint connectivity and credentials',
+    );
+  }
+
+  if (res.status === 404) {
+    return { deleted: false, alreadyAbsent: true };
+  }
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    throw errLaneDown(
+      `Cloudflare R2 delete failed (${res.status}): ${errBody}`,
+      'verify R2 bucket permissions and API token',
+    );
+  }
+  return { deleted: true, alreadyAbsent: false };
+}

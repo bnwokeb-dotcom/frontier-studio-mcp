@@ -29,6 +29,7 @@ import { enrollCharacterVoice, validateShotTable } from './continuity/intelligen
 import { compileDirectorDeskScene } from './continuity/director_desk.js';
 import { fetchRemoteApiSfx, loadSfxCatalog, resolveSfxWavPath, searchSfxCatalog, VIRAL_SFX_PACK_MAP } from './sfx/sfx_engine.js';
 import { autoSpotClipSfx, calculateDynamicReframeTrack, computeDeadAirJumpCuts, executeClipRender, extractViralHookVariants, generateClipProductionPlan } from './clipping/pipeline.js';
+import { resolveDeliverySidecar, recordDownload, redirectTarget } from './delivery/track.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -308,7 +309,8 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         || pathname === '/api/info'
         || pathname === '/studio'
         || pathname === '/landing'
-        || ((pathname === '/bridge' || pathname.startsWith('/bridge/')) && callerIsLoopback);
+        || ((pathname === '/bridge' || pathname.startsWith('/bridge/')) && callerIsLoopback)
+        || pathname.startsWith('/api/deliver/');
       if (!exempt) {
         const authHeader = String(req.headers.authorization ?? '');
         const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
@@ -1300,6 +1302,33 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         res.end(JSON.stringify({ error: 'File not found' }));
         return;
       }
+    }
+
+    // ── 12. Delivery link redirect (stamps downloaded_at, then 302s) ─────────
+    if (req.method === 'GET' && pathname.startsWith('/api/deliver/')) {
+      const rest = pathname.slice('/api/deliver/'.length);
+      const segs = rest.split('/');
+      if (segs.length !== 2) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'expected /api/deliver/<filmId>/<filename>' }));
+        return;
+      }
+      const [filmId, filename] = segs.map((s) => decodeURIComponent(s));
+      const sidecarPath = resolveDeliverySidecar(root, filmId, filename);
+      if (!sidecarPath) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid delivery path' }));
+        return;
+      }
+      const sidecar = await recordDownload(sidecarPath);
+      if (!sidecar) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'delivery not found' }));
+        return;
+      }
+      res.writeHead(302, { Location: redirectTarget(sidecar), 'Cache-Control': 'no-store' });
+      res.end();
+      return;
     }
 
     // Default 404
