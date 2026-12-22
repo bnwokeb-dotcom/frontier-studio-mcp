@@ -44,7 +44,11 @@ export async function deliverLinkLane({
   }
   if (!stats.isFile()) throw new Error(`file not found: ${renderPath}`);
 
-  const filmId = `deliver-${now()}`;
+  if (typeof channelId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(channelId)) {
+    throw new Error(`invalid channel id: ${channelId}`);
+  }
+
+  const filmId = `deliver-${now()}-${Math.random().toString(36).slice(2, 8)}`;
   const key = `deliver/${channelId}/${basename(renderPath)}`;
   const contentType = renderPath.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream';
 
