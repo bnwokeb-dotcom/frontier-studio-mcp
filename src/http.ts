@@ -64,6 +64,31 @@ export interface StudioHttpServer {
   close: () => Promise<void>;
 }
 
+export type ParsedRange = { start: number; end: number } | 'unsatisfiable' | null;
+
+/**
+ * Single-range parser (RFC 9110 §14): bounded, open-ended, and suffix forms,
+ * clamped to the representation. Malformed/other-unit/multi-range headers
+ * return null (Range ignored, full body served); unsatisfiable returns the
+ * sentinel for a 416.
+ */
+export function parseRangeHeader(header: string | undefined, size: number): ParsedRange {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (size <= 0) return 'unsatisfiable';
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (suffix <= 0) return 'unsatisfiable';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(m[1]);
+  if (start >= size) return 'unsatisfiable';
+  const end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (end < start) return 'unsatisfiable';
+  return { start, end };
+}
+
 async function readBodyJson<T = any>(req: IncomingMessage, maxBytes = 33_554_432): Promise<T> {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -874,6 +899,22 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         const id = parsedUrl.searchParams.get('id') || '';
         const resolved = await resolveSfxWavPath(id, root);
         const st = await stat(resolved.filePath);
+        const wavRange = parseRangeHeader(req.headers.range, st.size);
+        if (wavRange === 'unsatisfiable') {
+          res.writeHead(416, { 'Content-Range': `bytes */${st.size}`, 'Accept-Ranges': 'bytes' });
+          res.end();
+          return;
+        }
+        if (wavRange) {
+          res.writeHead(206, {
+            'Content-Type': 'audio/wav',
+            'Content-Length': wavRange.end - wavRange.start + 1,
+            'Content-Range': `bytes ${wavRange.start}-${wavRange.end}/${st.size}`,
+            'Accept-Ranges': 'bytes',
+          });
+          createReadStream(resolved.filePath, { start: wavRange.start, end: wavRange.end }).pipe(res);
+          return;
+        }
         res.writeHead(200, {
           'Content-Type': 'audio/wav',
           'Content-Length': st.size,
@@ -1234,6 +1275,26 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
         const ext = extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+        const range = parseRangeHeader(req.headers.range, fileStat.size);
+        if (range === 'unsatisfiable') {
+          res.writeHead(416, {
+            'Content-Range': `bytes */${fileStat.size}`,
+            'Accept-Ranges': 'bytes',
+          });
+          res.end();
+          return;
+        }
+        if (range) {
+          res.writeHead(206, {
+            'Content-Type': contentType,
+            'Content-Length': range.end - range.start + 1,
+            'Content-Range': `bytes ${range.start}-${range.end}/${fileStat.size}`,
+            'Accept-Ranges': 'bytes',
+          });
+          createReadStream(filePath, { start: range.start, end: range.end }).pipe(res);
+          return;
+        }
 
         res.writeHead(200, {
           'Content-Type': contentType,

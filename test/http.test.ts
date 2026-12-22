@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { startHttpServer, type StudioHttpServer } from '../src/http.js';
+import { startHttpServer, parseRangeHeader, type StudioHttpServer } from '../src/http.js';
 import { studioPaths } from '../src/store/paths.js';
 import { filmCreate, filmShow } from '../src/store/film.js';
 import { assetRegister } from '../src/store/asset.js';
@@ -390,6 +390,36 @@ describe('StudioHttpServer', () => {
     expect(res.headers.get('Content-Type')).toContain('application/json');
     const data = await res.json();
     expect(data.ok).toBe(true);
+  });
+
+  it('parseRangeHeader handles bounded, open, suffix, clamped and unsatisfiable ranges', () => {
+    expect(parseRangeHeader(undefined, 10)).toBeNull();
+    expect(parseRangeHeader('items=0-3', 10)).toBeNull();
+    expect(parseRangeHeader('bytes=0-3', 10)).toEqual({ start: 0, end: 3 });
+    expect(parseRangeHeader('bytes=5-', 10)).toEqual({ start: 5, end: 9 });
+    expect(parseRangeHeader('bytes=-3', 10)).toEqual({ start: 7, end: 9 });
+    expect(parseRangeHeader('bytes=8-99', 10)).toEqual({ start: 8, end: 9 });
+    expect(parseRangeHeader('bytes=10-11', 10)).toBe('unsatisfiable');
+    expect(parseRangeHeader('bytes=5-3', 10)).toBe('unsatisfiable');
+    expect(parseRangeHeader('bytes=-0', 10)).toBe('unsatisfiable');
+    expect(parseRangeHeader('bytes=0-0', 0)).toBe('unsatisfiable');
+  });
+
+  it('serves byte ranges on /artifacts with 206 and 416 semantics', async () => {
+    await writeFile(join(root, 'range.txt'), '0123456789');
+    const ranged = await fetch(`${baseUrl}/artifacts/range.txt`, { headers: { Range: 'bytes=2-5' } });
+    expect(ranged.status).toBe(206);
+    expect(ranged.headers.get('Content-Range')).toBe('bytes 2-5/10');
+    expect(ranged.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(await ranged.text()).toBe('2345');
+
+    const suffix = await fetch(`${baseUrl}/artifacts/range.txt`, { headers: { Range: 'bytes=-3' } });
+    expect(suffix.status).toBe(206);
+    expect(await suffix.text()).toBe('789');
+
+    const unsatisfiable = await fetch(`${baseUrl}/artifacts/range.txt`, { headers: { Range: 'bytes=99-100' } });
+    expect(unsatisfiable.status).toBe(416);
+    expect(unsatisfiable.headers.get('Content-Range')).toBe('bytes */10');
   });
 
   it('blocks path traversal attacks attempting to escape studio root', async () => {

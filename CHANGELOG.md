@@ -6,6 +6,13 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `/artifacts` and `/api/sfx/wav` now honor single-range `Range` requests
+  (206 with `Content-Range`, 416 when unsatisfiable) — video seeking works
+  instead of always downloading the full file. The README's range-seeking
+  claim is now true.
+
 ## [1.0.0] - 2026-12-21
 
 First production release. Three hardening sprints on top of the 71-tool
