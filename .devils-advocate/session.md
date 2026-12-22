@@ -60,3 +60,23 @@
 - **Failing (independent round):** logic-correct, edge-cases, input-validated, error-handling, no-code-smell, no-obvious-perf, patterns-followed, boundaries-respected, no-hacky-shortcuts
 - **Summary:** Happy paths were real and the pending-live-runs honesty was intact, but a backup tool lives or died on its failure paths: restore overwrote targets and THEN reported failure, mid-backup crashes left husks that bricked the destination name, and junctioned studio trees crashed or silently vanished from the manifest. The grader's pass-rate denominator excluded missing outputs entirely, so generating almost nothing scored 1.0. Fixes: staged atomic backup with rename-on-success, symlink pre-scan refusal, streaming hashes, validated manifests, preflight restore where --force means make-identical, realpath containment, defined-checks denominator, and loosened eval regexes with failure-path tests for every probe.
 
+
+## Check #13 - Critique | 2026-12-22 04:20 | Skill evals + delivery lane
+- **Result:** 9/20 PASS
+- **Failing:** process-discipline (check log filed after commit), no-placeholders, logic-correct, edge-cases, input-validated, no-dead-code, boundaries-respected, no-obvious-perf, no-code-smell, no-hacky-shortcuts
+- **Summary:** The eval work is sound (34/34 with-skill vs 27/34 baseline) and the VPS is live on 1.1.0, but `film-pipeline.mjs` shipped with a missing `dirname` import, no `MCP_HTTP_TOKEN` headers, wrong `film_create`/`shot_create` contracts, and stage 5 calling a non-existent `film_deliver` tool; `link_lane.mjs` accepted raw channel ids in R2 keys and computed `film_id` from `now()` alone. All fixed before commit: `dirname` imported, bearer header added to every fetch, `film_deliver` replaced by a local `link_lane` call reusing the already-uploaded public URL, channel id validated against `^[A-Za-z0-9_-]+$`, `film_id` now carries a random suffix. Auto-delete and the native lane remain declared-but-unimplemented residuals.
+
+## Check #14 - Critique | 2026-12-22 04:38 | Post-fix verification
+- **Result:** 20/20 PASS
+- **Failing:** none
+- **Summary:** TypeScript compiles clean (`tsc --noEmit` exit 0); focused suites `skills-generate` 5/5 and `film-deliver` 3/3; full suite 659 passed / 2 skipped; VPS container `running healthy`, `/health` reports 1.1.0, `/readyz` reports ready with ffmpeg 8.0.1 inside the container.
+
+## Check #13 - Critique | 2026-12-22 04:20 | Skill evals + delivery lane
+- **Result:** 9/20 PASS
+- **Failing:** process-discipline (log filed after commit), no-placeholders, logic-correct, edge-cases, input-validated, no-dead-code, boundaries-respected, no-obvious-perf, no-code-smell, error-handling, types-consistent, no-hacky-shortcuts
+- **Summary:** The eval work is sound (34/34 with-skill vs 27/34 baseline, denominator = all defined checks) and the VPS is live on 1.1.0, but film-pipeline.mjs shipped with a missing dirname import, no MCP_HTTP_TOKEN headers, wrong film_create/shot_create contracts, and stage 5 calling a non-existent film_deliver tool; link_lane.mjs accepted raw channel ids in R2 keys and computed film_id from now() alone. All fixed before the follow-up commit: dirname imported, bearer header added to every fetch, film_deliver replaced by a local link_lane call reusing the already-uploaded public URL, channel id validated against ^[A-Za-z0-9_-]+$, film_id given a random suffix. Auto-delete and the native lane remain declared-but-unimplemented residuals.
+
+## Check #14 - Critique | 2026-12-22 04:25 | Post-fix verification
+- **Result:** 20/20 PASS
+- **Failing:** none
+- **Summary:** TypeScript compiles clean (TSC_EXIT=0); focused suites skills-generate 5/5 and film-deliver 3/3; full suite 659 passed / 2 skipped; VPS container running healthy, /health reports 1.1.0, /readyz reports ready with ffmpeg 8.0.1 inside the container. Check log indexed; fixes committed and pushed.
