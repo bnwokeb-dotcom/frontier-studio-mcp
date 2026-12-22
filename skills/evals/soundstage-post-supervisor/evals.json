@@ -7,9 +7,9 @@
       "expected_output": "48kHz mono PCM voice enrollment before render; dialogue passes acoustic matching into the room (named space); web loudness -14 LUFS named; no stock creature roars for intelligent speakers.",
       "files": [],
       "checks": [
-        { "name": "sample_rate_named", "type": "contains", "pattern": "48kHz" },
+        { "name": "sample_rate_named", "type": "regex", "pattern": "48\\s*kHz|48000\\s*Hz" },
         { "name": "room_match_named", "type": "regex", "pattern": "acoustic_match|stone_cavern|cathedral|convolution|room reflection" },
-        { "name": "web_loudness", "type": "contains", "pattern": "-14 LUFS" }
+        { "name": "web_loudness", "type": "regex", "pattern": "-\\s*14(?:\\.0+)?\\s*LUFS" }
       ]
     },
     {

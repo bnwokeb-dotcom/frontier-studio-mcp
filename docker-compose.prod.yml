@@ -1,0 +1,14 @@
+﻿services:
+  frontier-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: frontier-studio-mcp:prod
+    container_name: frontier-studio-mcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:3000"
+    env_file:
+      - .env
+    volumes:
+      - /srv/toolzhub/mcp/studio_data:/data/studio

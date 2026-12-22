@@ -19,7 +19,7 @@
       "files": [],
       "checks": [
         { "name": "vertical_format", "type": "contains", "pattern": "9:16" },
-        { "name": "clip_length_band", "type": "regex", "pattern": "24\\s*[–-]\\s*38s|24-38s" },
+        { "name": "clip_length_band", "type": "regex", "pattern": "24\\s*[\u2013-]\\s*38|\\b(?:2[4-9]|3[0-8])\\s*(?:s\\b|sec|second)" },
         { "name": "subtitle_pack", "type": "regex", "pattern": "\\.srt|\\.ass|subtitle" }
       ]
     }

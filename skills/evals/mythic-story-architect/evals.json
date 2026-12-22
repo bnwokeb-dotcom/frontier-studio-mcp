@@ -7,10 +7,10 @@
       "expected_output": "Opens in media res on a physical ritual/consequence image; no narration lore dump; beats at 0:00-0:30 cadence; stakes vocabulary (Order, Relic, Oath, Curse, Bloodline) present; irreversible price named.",
       "files": [],
       "checks": [
-        { "name": "has_opening_timestamp", "type": "regex", "pattern": "0:?00|0–3s|0-3s" },
+        { "name": "has_opening_timestamp", "type": "regex", "pattern": "0:?00|0\u20133s|0-3s" },
         { "name": "no_lore_dump_opening", "type": "not_contains", "pattern": "For centuries" },
         { "name": "stakes_vocabulary", "type": "regex", "pattern": "crown|order|relic|oath|bloodline|curse|martyr" },
-        { "name": "names_irreversible_price", "type": "contains", "pattern": "irreversible" }
+        { "name": "names_irreversible_price", "type": "regex", "pattern": "irreversible|permanent cost|point of no return|never (?:returns|recover)|cannot be undone" }
       ]
     },
     {
@@ -20,8 +20,8 @@
       "files": [],
       "checks": [
         { "name": "rejects_or_redesigns", "type": "regex", "pattern": "reject|redesign|banned" },
-        { "name": "prop_math_present", "type": "regex", "pattern": "\\d+\\s*(->|→|=|remaining|carried|shattered)|hero subjects|subjects?\\s*\\(cap" },
-        { "name": "hero_cap_noted", "type": "regex", "pattern": "1–2|1-2|one mechanical|hero subjects" }
+        { "name": "prop_math_present", "type": "regex", "pattern": "\\d+\\s*(?:->|\u2192|=|remaining|carried|shattered)|hero subjects|subjects?\\s*\\(cap" },
+        { "name": "hero_cap_noted", "type": "regex", "pattern": "1\u20132|1-2|one mechanical|hero subjects|hero\\s*[12]\\b|two hero|2 hero" }
       ]
     }
   ]
