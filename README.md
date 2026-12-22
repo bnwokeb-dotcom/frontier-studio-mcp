@@ -33,7 +33,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `MCP_HTTP_TOKEN` | yes, for non-loopback `sse` | Bearer token for HTTP routes (minimum 16 characters whenever set); server refuses to start without it off-loopback. Generate: `openssl rand -hex 32` |
 | `BRIDGE_PORT` | no | Local Chrome bridge port in `stdio` mode (default `8081`; `disabled` to omit) |
 
-## Tools (57)
+## Tools (71)
 
 ### Registry Core (8)
 
@@ -156,7 +156,7 @@ docker run -d --name frontier-studio-mcp \
 Headless HTTP endpoints:
 - `GET /`: JSON service discovery (`service: "frontier-studio-mcp"`, `mode: "headless-mcp"`, endpoint catalog)
 - `POST|GET|DELETE /mcp`: Streamable HTTP MCP transport (current; session via `Mcp-Session-Id`, capped by `MCP_MAX_STREAMABLE_SESSIONS` default 100, idle-swept after `MCP_STREAMABLE_SESSION_TTL_MIN` default 30)
-- `GET /sse`: Server-Sent Events MCP stream (legacy — deprecated, removal planned for v1.0; set `MCP_DISABLE_LEGACY_SSE=1` for streamable-only)
+- `GET /sse`: Server-Sent Events MCP stream (legacy — deprecated, removal planned for v2.0; set `MCP_DISABLE_LEGACY_SSE=1` for streamable-only)
 - `POST /messages`: MCP JSON-RPC incoming calls (legacy SSE session endpoint)
 
 SDK dependency reachability (1.32): of the SDK's own dependencies, only `hono`
@@ -168,7 +168,8 @@ is the supply-chain gate: 0 vulnerabilities at time of writing.
 - `GET /bridge/status`, `GET /bridge/jobs`, `POST /bridge/jobs`, `GET /bridge/jobs/next`, `POST /bridge/jobs/:id/complete`: `frontier-flow-bridge` extension queue
 - `GET /artifacts/*`: Static media streaming with range-seeking (MP4, PNG, WAV)
 - `GET /api/films`, `GET /api/export/fcpxml`: Studio metadata & FCPXML download endpoints
-- `GET /health`: Health-check probe
+- `GET /health`: Liveness probe
+- `GET /readyz`: Readiness probe (ffmpeg/ffprobe present, studio root writable, disk above `MCP_MIN_FREE_BYTES` floor; unauthenticated like `/health`, boolean checks only)
 
 See [docs/CODEX_DIRECTING_GUIDE.md](docs/CODEX_DIRECTING_GUIDE.md) for Codex `mcpServers` JSON/TOML snippets, Chrome Extension setup, and DaVinci Resolve FCPXML import steps.
 
@@ -216,6 +217,16 @@ npm test              # vitest — full unit, bridge, FFmpeg, and SSE E2E suite 
 
 TypeScript is pinned to 5.9.x deliberately: the TS 7 native compiler is a
 separate migration with its own risk decision, not a patch bump.
+
+GitHub Actions CI (`.github/workflows/ci.yml`) is defined to run the strict
+build, the `npm audit` gate (0 vulnerabilities required, dev deps included —
+deliberate), the full test suite, and a Docker build +
+`/health`/`/readyz` smoke on every push and pull request. The workflow was
+YAML-validated and its steps mirrored locally at release time; the first
+remote execution is pending — treat it as defined-but-unproven until that
+green run exists.
+Runtime logs are structured JSON on stderr (`src/log.ts`) — stdout stays
+reserved for stdio JSON-RPC.
 
 Live smokes (`test/live/gemini.live.test.ts` and `test/live/vultr.live.test.ts`) execute real billed API calls only when `STUDIO_LIVE=1` and the corresponding API key are explicitly set; otherwise they self-skip.
 

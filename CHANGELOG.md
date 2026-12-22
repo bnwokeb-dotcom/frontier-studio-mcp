@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to frontier-studio-mcp are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-21
+
+First production release. Three hardening sprints on top of the 71-tool
+film-production MCP surface (registry, image/video lanes, FFmpeg soundstage,
+editorial/QC, Chrome bridge).
+
+### Security
+
+- Fail-closed HTTP auth: non-loopback SSE/streamable binds refuse to start
+  without `MCP_HTTP_TOKEN` (minimum 16 chars, timing-safe comparison);
+  `MCP_ALLOW_UNAUTHENTICATED=1` is the explicit proxy opt-out.
+- CORS off by default (`MCP_CORS_ORIGINS` allowlist, no wildcard unless set);
+  body-size limit and per-IP rate limits (renders stricter) on all routes.
+- Bridge forgery guards: JSON-content-type requirement on bridge POSTs and
+  `X-Bridge-Client` header on the state-changing job claim, on both the
+  HTTP-mounted and standalone stdio bridge listeners. The bundled extension
+  sends both; older extension builds must be reloaded.
+- `/api/shots` no longer writes raw files: creates/updates route through the
+  same store validators as the MCP tools (whitelist patch, per-key audio
+  merge, geo-lock and ref checks, asserted ids).
+- DNS-rebinding brake: tokenless binds reject non-loopback Host headers on `/mcp`.
+
+### Added
+
+- Streamable HTTP MCP transport at `POST|GET|DELETE /mcp` with bounded
+  sessions (`MCP_MAX_STREAMABLE_SESSIONS`, idle TTL sweep). Legacy
+  `/sse` + `/messages` retained through 1.0 (removal planned for v2.0), deprecation-logged;
+  `MCP_DISABLE_LEGACY_SSE=1` disables it.
+- `GET /readyz` readiness probe (ffmpeg, ffprobe, writable studio root, disk).
+- Structured JSON logging to stderr with secret redaction (`src/log.ts`);
+  boot, auth-rejection, rate-limit, session, and bridge events.
+- GitHub Actions CI: build, dependency-audit gate, full test suite, Docker
+  build + health/readiness smoke. (Workflow defined and YAML-validated;
+  first remote execution pending at release.)
+- `noUnusedLocals`/`noUnusedParameters` compiler gates.
+
+### Changed
+
+- Dependencies: MCP SDK 1.12 → 1.32.3, zod 3 → 4.6.7, vitest 2 → 5.1.2,
+  TypeScript 5.6 → 5.9.3 (TS 7 native deferred as its own migration).
+  `npm audit` reports 0 vulnerabilities (production and dev).
+- Docker deployments require `MCP_HTTP_TOKEN` (>= 16 chars); images default
+  to `HOST=0.0.0.0` and refuse to start unauthenticated off-loopback.
+
+### Fixed
+
+- Lighting measurement truncation and scene-id boundary escape (check-8);
+  corrupt shot files surfacing loudly instead of being overwritten;
+  wrong-typed boundary values persisting into typed shot records.

@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build, audit, test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20 = the shipped Alpine image runtime; 22 = dev LTS. Both must pass.
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: npm ci
+      - name: Build (strict tsc incl. unused-local/parameter gates)
+        run: npm run build
+      # Deliberate: dev-dependency advisories also block. Revisit only consciously.
+      - name: Dependency audit gate (0 vulnerabilities required)
+        run: npm audit
+      - name: Test suite
+        run: npm test
+
+  docker-smoke:
+    name: Docker build + health/readiness smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t frontier-studio-mcp:ci .
+      - name: Smoke /health, /readyz and authenticated discovery
+        run: |
+          docker run -d --name fsmoke \
+            -p 127.0.0.1:3000:3000 \
+            -e MCP_TRANSPORT=sse -e HOST=0.0.0.0 -e STUDIO_ROOT=/data/studio \
+            -e MCP_HTTP_TOKEN=ci-smoke-token-1234567890 \
+            frontier-studio-mcp:ci
+          trap 'echo "--- container logs ---"; docker logs fsmoke || true; docker rm -f fsmoke || true' EXIT
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -fs --max-time 5 http://127.0.0.1:3000/health >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          if [ -z "$ok" ]; then echo "health never came up"; exit 1; fi
+          curl -fs --max-time 10 http://127.0.0.1:3000/readyz
+          curl -fs --max-time 10 -H "Authorization: Bearer ci-smoke-token-1234567890" http://127.0.0.1:3000/api/info
+          echo
+          echo "unauthenticated /mcp must be 401:"
+          code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/mcp -H 'Content-Type: application/json' -d '{}')
+          test "$code" = "401"

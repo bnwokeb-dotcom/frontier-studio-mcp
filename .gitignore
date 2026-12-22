@@ -1,5 +1,10 @@
 node_modules/
 dist/
+# Bare-tsc debris guards: compiled duplicates must never enter the tree
+test/**/*.test.js
+/vitest.config.js
+/scratch-omni-live.js
+scripts/browser/*.js
 .env
 *.log
 scratch/
