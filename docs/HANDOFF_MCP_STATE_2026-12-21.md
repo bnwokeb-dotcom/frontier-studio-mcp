@@ -9,7 +9,7 @@ against the live machine and the live VPS, not copied from memory.
 | What | Where |
 |---|---|
 | Local repo (source of truth) | `C:\Users\hp\Documents\PROJECTS\frontier-studio-mcp` |
-| Git state | branch `main`, clean tree, tag `v1.0.0` + 6 commits (`v1.0.0-6-gf9c1cdb`), package version **1.0.0**, remote `origin` = github.com/bnwokeb-dotcom/frontier-studio-mcp |
+| Git state | branch `main`, clean tree, tag `v1.1.0`, package version **1.1.0**, remote `origin` = github.com/bnwokeb-dotcom/frontier-studio-mcp |
 | Local env | `.env` (gitignored) — `STUDIO_ROOT`, provider keys, `STUDIO_LIVE`, `IMAGE_LANE`. Read it, never print values. |
 | Studio workspace | `STUDIO_ROOT` from `.env` (plain-file films/ assets/ renders/ ledger) |
 | VPS deploy dir | `ops-vps` → `104.105.201.108` (Linode Paris), SSH key `~/.ssh/id_ed25519`, path `/srv/toolzhub/mcp` |
@@ -78,4 +78,4 @@ STUDIO_LIVE=1 + key  # enables test/live/* real billed smokes
 - Billed lanes are contract-tested against mocks; only Gemini has a passing live call. Vultr live needs the rotated key.
 - `docker compose config` was never executed on the dev box (no Docker there); VPS compose runs in production.
 - Session TTL sweep has a cap test but no dedicated timing test; hydrated media object URLs are not revoked; legacy SSE remains until v2.0.
-- The VPS runs 0.1.0 while the repo is 1.0.0+.
+- The VPS runs 0.1.0 while the repo is 1.1.0.

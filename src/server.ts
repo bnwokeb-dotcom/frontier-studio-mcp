@@ -21,7 +21,7 @@ import { startHttpServer } from './http.js';
 import { WebBridgeServer, getSharedBridgeQueue } from './bridge/web_bridge_server.js';
 
 export function buildServer(opts: { studioRoot: string }): McpServer {
-  const server = new McpServer({ name: 'frontier-studio-mcp', version: '1.0.0' });
+  const server = new McpServer({ name: 'frontier-studio-mcp', version: '1.1.0' });
   registerRegistryTools(server, opts.studioRoot);
   registerImageTools(server, opts.studioRoot);
   registerVideoTools(server, opts.studioRoot);

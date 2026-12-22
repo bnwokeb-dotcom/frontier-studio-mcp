@@ -50,7 +50,7 @@ describe('StudioHttpServer', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.status).toBe('ok');
-    expect(data.version).toBe('1.0.0');
+    expect(data.version).toBe('1.1.0');
     expect(data.studioRoot).toBeUndefined();
   });
 
@@ -494,7 +494,7 @@ describe('StudioHttpServer', () => {
     expect(body).toEqual({
       service: 'frontier-studio-mcp',
       mode: 'hybrid-studio-and-mcp',
-      version: '1.0.0',
+      version: '1.1.0',
       endpoints: {
         studio_ui: '/studio',
         landing_ui: '/landing',
