@@ -32,6 +32,13 @@ youtube-thumbnail-packaging-director) — the counterpart to
 ## Status
 
 Definitions + grader shipped with tests (`test/skills-eval.test.ts`).
-Live model runs (step 1–2 generation) are **pending**: no baseline numbers
-exist yet, and none are claimed. First live run should be filed as
-`skills/evals/<skill>/iteration-1/` grading notes, mirroring grand-dialogue.
+
+First partial run filed at `skills/eval-runs/2026-12-21-partial/`: 3 of 10
+outputs captured (all baseline/without-skill; the with-skill generations hit
+a provider usage limit). Baseline scored 9/34 checks; with-skill is 0/10
+present. **No with-vs-without conclusion exists yet** — rerun generation
+when quota is available and grade with
+`node scripts/skills-eval.mjs skills/eval-runs/<date>/`.
+
+Run outputs live under `skills/eval-runs/` (never inside `skills/evals/`:
+the grader treats every directory there as a skill definition).
