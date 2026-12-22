@@ -29,7 +29,6 @@ import { enrollCharacterVoice, validateShotTable } from './continuity/intelligen
 import { compileDirectorDeskScene } from './continuity/director_desk.js';
 import { fetchRemoteApiSfx, loadSfxCatalog, resolveSfxWavPath, searchSfxCatalog, VIRAL_SFX_PACK_MAP } from './sfx/sfx_engine.js';
 import { autoSpotClipSfx, calculateDynamicReframeTrack, computeDeadAirJumpCuts, executeClipRender, extractViralHookVariants, generateClipProductionPlan } from './clipping/pipeline.js';
-import { MODEL_CATALOG, NICHE_TOOLKITS } from './saas/viduxtool.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -994,16 +993,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       }
     }
 
-    // ── 7d. Clip Studio / VI APIs & Toolkit Discovery ─────────────────────────
-    if (req.method === 'GET' && pathname === '/api/toolkits') {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        toolkits: Object.values(NICHE_TOOLKITS),
-        models: Object.values(MODEL_CATALOG),
-      }));
-      return;
-    }
-
+    // ── 7d. Clip Studio / VI APIs ─────────────────────────────────────────────
     if (req.method === 'POST' && (pathname === '/api/clipping/plan' || pathname === '/api/clipping/render')) {
       if (!rateGuard(pathname === '/api/clipping/render' ? 'clip-render' : 'clip-plan', rateLimitPerMin)) return;
       try {
