@@ -3,7 +3,7 @@
 // (VPS has no GPU), file-based handoff via gs://adlab-render-jobs,
 // MCP on the VPS submits/fetches and verifies outputs. No live sockets.
 import { z } from 'zod';
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { studioPaths } from '../store/paths.js';
@@ -12,7 +12,7 @@ import { filmMetaOrThrow } from '../store/film.js';
 import { shotShow } from '../store/shot.js';
 import { writeJsonAtomic } from '../store/fs.js';
 import { loadAuthorizedUserCreds, refreshAdcAccessToken } from '../lanes/adc.js';
-import { errAuth, errLaneDown, errNotFound, errValidation } from '../errors.js';
+import { errAuth, errLaneDown, errNotFound } from '../errors.js';
 import { probeMedia } from '../qa/critic.js';
 import { buildPrevizRequest, PREVIZ_MOVES } from '../previz/queue.js';
 import { guard, out } from './registry.js';

@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { loadConfig } from './config.js';
+import { log } from './log.js';
 import { registerRegistryTools } from './tools/registry.js';
 import { registerImageTools } from './tools/image.js';
 import { registerVideoTools } from './tools/video.js';
@@ -20,7 +21,7 @@ import { startHttpServer } from './http.js';
 import { WebBridgeServer, getSharedBridgeQueue } from './bridge/web_bridge_server.js';
 
 export function buildServer(opts: { studioRoot: string }): McpServer {
-  const server = new McpServer({ name: 'frontier-studio-mcp', version: '0.1.0' });
+  const server = new McpServer({ name: 'frontier-studio-mcp', version: '1.0.0' });
   registerRegistryTools(server, opts.studioRoot);
   registerImageTools(server, opts.studioRoot);
   registerVideoTools(server, opts.studioRoot);
@@ -116,7 +117,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     cfg = loadConfig();
   } catch (err) {
-    console.error(`[frontier-studio-mcp] ${(err as Error).message}`);
+    log.error('server.config_failed', { message: (err as Error).message });
     process.exit(1);
   }
   if (cfg.mcpTransport === 'sse') {
@@ -128,12 +129,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         host: cfg.host,
       });
     } catch (err) {
-      console.error(`[frontier-studio-mcp] ${(err as Error).message}`);
+      log.error('server.boot_failed', { message: (err as Error).message });
       process.exit(1);
     }
-    console.log(
-      `[frontier-studio-mcp] Remote SSE server running on http://${http.host}:${http.port} (SSE: /sse, Artifacts: /artifacts, Bridge: /bridge/status)`,
-    );
+    log.info('server.boot', { transport: 'sse', host: http.host, port: http.port });
   } else {
     const bridgePort = parseBridgePort(process.env.BRIDGE_PORT);
     const bridge = new WebBridgeServer({
@@ -149,17 +148,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         : bridge
             .start()
             .then((addr) => {
-              console.error(`[frontier-studio-mcp] Chrome Bridge HTTP listening on http://${addr.host}:${addr.port}/bridge/status`);
+              log.info('bridge.listening', { host: addr.host, port: addr.port });
               return addr;
             })
             .catch((err) => {
               const code = (err as NodeJS.ErrnoException).code;
               if (code === 'EADDRINUSE') {
-                console.error(
-                  `[frontier-studio-mcp] Chrome Bridge port ${bridgePort} already in use (EADDRINUSE); continuing stdio MCP without local bridge listener.`,
-                );
+                log.warn('bridge.port_in_use', { port: bridgePort });
               } else {
-                console.error(`[frontier-studio-mcp] Chrome Bridge HTTP unavailable on port ${bridgePort}: ${(err as Error).message}`);
+                log.error('bridge.unavailable', { port: bridgePort, message: (err as Error).message });
               }
               return null;
             });

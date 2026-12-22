@@ -292,7 +292,7 @@ export class ViduxCreditLedger {
     return actualCost;
   }
 
-  refund(reservationId: string, reason: string): void {
+  refund(reservationId: string, _reason: string): void {
     const res = this.reservations.get(reservationId);
     if (!res) return; // idempotent
 

@@ -2,7 +2,8 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat, readFile, readdir, writeFile, mkdir, rename } from 'node:fs/promises';
+import { stat, readFile, readdir, writeFile, mkdir, rename, access, statfs } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
 import { extname, isAbsolute, relative, resolve, join } from 'node:path';
@@ -19,6 +20,7 @@ import { generateFcpxmlString } from './tools/editor.js';
 import { submitShotRender, jobEntryOrThrow, reconcileJobDownload, refundDeadJob } from './tools/video.js';
 import { VultrLane } from './lanes/vultr.js';
 import { loadConfig, assertSseTransportSecured, isLoopbackHost } from './config.js';
+import { log, type LogFields } from './log.js';
 import type { VideoQuality } from './lanes/video.js';
 import { probeMedia } from './qa/critic.js';
 import { StudioError } from './errors.js';
@@ -103,7 +105,7 @@ function tokenMatches(provided: string, expected: string): boolean {
 export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   assertSseTransportSecured({ mcpTransport: opts.transport ?? 'sse', host: opts.host ?? '127.0.0.1' });
   const root = resolve(opts.studioRoot);
-  const version = opts.version || '0.1.0';
+  const version = opts.version || '1.0.0';
   const sessions = new Map<string, { transport: SSEServerTransport; mcpServer: McpServer }>();
   const streamableSessions = new Map<string, { transport: StreamableHTTPServerTransport; mcpServer: McpServer; lastActivity: number }>();
   const pendingStreamableTransports = new Set<StreamableHTTPServerTransport>();
@@ -127,11 +129,65 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
     const now = Date.now();
     for (const [sid, entry] of streamableSessions) {
       if (now - entry.lastActivity > streamableSessionTtlMs) {
+        log.info('mcp.session_expired', { idleMs: now - entry.lastActivity });
         streamableSessions.delete(sid);
         entry.mcpServer.close().catch(() => {});
         entry.transport.close().catch(() => {});
       }
     }
+  };
+
+  // Scanner-proof sampling for per-request rejection logs: first occurrence
+  // plus every 100th, so an unauthenticated probe flood cannot fill the disk.
+  const sampledLogCounts = new Map<string, number>();
+  const logSampledWarn = (event: string, fields?: LogFields): void => {
+    const n = (sampledLogCounts.get(event) ?? 0) + 1;
+    sampledLogCounts.set(event, n);
+    if (n === 1 || n % 100 === 0) log.warn(event, { ...fields, count: n });
+  };
+
+  // Readiness probes spawn ffmpeg/ffprobe with a hard timeout; results are
+  // cached 5s AND the in-flight promise is memoized, so concurrent polls on
+  // this unauthenticated route spawn at most one probe pair per window.
+  // Response bodies carry booleans only — versions/free-space stay server-side.
+  const minFreeBytes = positiveIntEnv('MCP_MIN_FREE_BYTES', 104_857_600);
+  let readyCache: { at: number; status: number; body: Record<string, unknown> } | null = null;
+  let readyInflight: Promise<{ status: number; body: Record<string, unknown> }> | null = null;
+  const runReadinessChecks = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const checks: Record<string, { ok: boolean }> = {
+      ffmpeg: { ok: false },
+      ffprobe: { ok: false },
+      studioRoot: { ok: false },
+      disk: { ok: false },
+    };
+    const probeBinary = async (binEnv: string, fallback: string, check: string): Promise<void> => {
+      const bin = process.env[binEnv] || fallback;
+      try {
+        const { stdout } = await execFileAsync(bin, ['-hide_banner', '-version'], { timeout: 3000 });
+        checks[check] = { ok: true };
+        log.info('readyz.check_passed', { check, detail: String(stdout).split('\n')[0].slice(0, 80) });
+      } catch (e) {
+        log.warn('readyz.check_failed', { check, code: (e as { code?: unknown })?.code ?? 'unknown' });
+      }
+    };
+    await probeBinary('FFMPEG_BIN', 'ffmpeg', 'ffmpeg');
+    await probeBinary('FFPROBE_BIN', 'ffprobe', 'ffprobe');
+    try {
+      await access(root, constants.W_OK);
+      checks.studioRoot = { ok: true };
+    } catch (e) {
+      log.warn('readyz.check_failed', { check: 'studioRoot', code: (e as { code?: unknown })?.code ?? 'unknown' });
+    }
+    try {
+      const st = await statfs(root);
+      const freeBytes = st.bavail * st.bsize;
+      checks.disk = { ok: freeBytes >= minFreeBytes };
+      if (!checks.disk.ok) log.warn('readyz.check_failed', { check: 'disk', freeBytes, minFreeBytes });
+    } catch (e) {
+      log.warn('readyz.check_failed', { check: 'disk', code: (e as { code?: unknown })?.code ?? 'unknown' });
+    }
+    const ready = Object.values(checks).every((c) => c.ok);
+    return { status: ready ? 200 : 503, body: { status: ready ? 'ready' : 'not_ready', version, checks } };
   };
 
   const rateBuckets = new Map<string, { start: number; count: number }>();
@@ -187,6 +243,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       const ip = req.socket.remoteAddress ?? 'unknown';
       const verdict = allowRate(`${ip}:${category}`, limit);
       if (!verdict.ok) {
+        logSampledWarn('http.rate_limited', { category, retryAfterSeconds: verdict.retryAfter });
         res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(verdict.retryAfter) });
         res.end(JSON.stringify({ error: `rate limit exceeded (${limit}/min); retry in ${verdict.retryAfter}s` }));
         return false;
@@ -222,6 +279,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       const callerIsLoopback = isLoopbackHost(req.socket.remoteAddress);
       const exempt =
         pathname === '/health'
+        || pathname === '/readyz'
         || pathname === '/'
         || pathname === '/api/info'
         || pathname === '/studio'
@@ -235,6 +293,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
           (bearer && tokenMatches(bearer, httpToken))
           || (altToken && tokenMatches(altToken, httpToken));
         if (!authorized) {
+          logSampledWarn('http.auth_rejected', { method: req.method, path: pathname });
           res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer realm="frontier-studio-mcp"' });
           res.end(JSON.stringify({ error: 'Unauthorized' }));
           return;
@@ -282,6 +341,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         messages: '/messages',
         mcp: '/mcp',
         health: '/health',
+        ready: '/readyz',
         bridge_status: '/bridge/status',
         bridge_jobs: '/bridge/jobs',
         artifacts: '/artifacts/*',
@@ -961,6 +1021,18 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
       }
     }
 
+    // ── 8a. Readiness Probe (dependencies + writable studio root) ─────────────
+    if (req.method === 'GET' && pathname === '/readyz') {
+      const now = Date.now();
+      if (!readyCache || now - readyCache.at > 5000) {
+        readyInflight ??= runReadinessChecks().finally(() => { readyInflight = null; });
+        readyCache = { at: now, ...(await readyInflight) };
+      }
+      res.writeHead(readyCache.status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(readyCache.body));
+      return;
+    }
+
     // ── 8. Health Check Probe ────────────────────────────────────────────────
     if (req.method === 'GET' && pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1029,6 +1101,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
           if (!entry && isInitializeMessage(parsedBody)) {
             sweepStreamableSessions();
             if (streamableSessions.size >= maxStreamableSessions) {
+              log.warn('mcp.session_cap_hit', { cap: maxStreamableSessions, active: streamableSessions.size });
               sendMcpError(503, -32603, `streamable session cap reached (${maxStreamableSessions})`);
               return;
             }
@@ -1072,7 +1145,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         res.end(JSON.stringify({ error: 'Method not allowed' }));
         return;
       } catch (err) {
-        console.error(`[frontier-studio-mcp] /mcp request failed: ${(err as Error)?.message ?? String(err)}`);
+        log.error('http.mcp_error', { message: (err as Error)?.message ?? String(err) });
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Internal error' }));
@@ -1090,7 +1163,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
         res.end(JSON.stringify({ error: 'Legacy SSE transport disabled (MCP_DISABLE_LEGACY_SSE=1); use /mcp streamable HTTP' }));
         return;
       }
-      console.error('[frontier-studio-mcp] legacy SSE transport connected (deprecated; migrate to /mcp — removal planned for v1.0)');
+      log.warn('sse.legacy_connected', { removal: 'planned-v2.0' });
       if (!rateGuard('sse', rateLimitPerMin)) return;
       try {
         const transport = new SSEServerTransport(sseMessagePath, res);
@@ -1110,7 +1183,7 @@ export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
 
         await mcpServer.connect(transport);
       } catch (err) {
-        console.error(`[frontier-studio-mcp] legacy SSE connect failed: ${(err as Error)?.message ?? String(err)}`);
+        log.error('sse.connect_failed', { message: (err as Error)?.message ?? String(err) });
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Internal error' }));

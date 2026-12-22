@@ -50,8 +50,50 @@ describe('StudioHttpServer', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.status).toBe('ok');
-    expect(data.version).toBe('0.1.0');
+    expect(data.version).toBe('1.0.0');
     expect(data.studioRoot).toBeUndefined();
+  });
+
+  it('reports readiness with ffmpeg, ffprobe, studio root and disk checks', async () => {
+    const res = await fetch(`${baseUrl}/readyz`);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('ready');
+    expect(data.checks.ffmpeg.ok).toBe(true);
+    expect(data.checks.ffprobe.ok).toBe(true);
+    expect(data.checks.studioRoot.ok).toBe(true);
+    expect(data.checks.disk.ok).toBe(true);
+    // No operational fingerprinting for unauthenticated callers.
+    expect(data.checks.ffmpeg.detail).toBeUndefined();
+    expect(data.checks.disk.freeBytes).toBeUndefined();
+  });
+
+  it('reports not_ready (503) when ffmpeg/ffprobe binaries are missing', async () => {
+    vi.stubEnv('FFMPEG_BIN', 'definitely-not-a-real-ffmpeg-binary');
+    vi.stubEnv('FFPROBE_BIN', 'definitely-not-a-real-ffprobe-binary');
+    const guarded = await startGuarded();
+    try {
+      const res = await fetch(`${guarded.base}/readyz`);
+      expect(res.status).toBe(503);
+      const data = await res.json();
+      expect(data.status).toBe('not_ready');
+      expect(data.checks.ffmpeg.ok).toBe(false);
+      expect(data.checks.ffprobe.ok).toBe(false);
+      expect(data.checks.studioRoot.ok).toBe(true);
+    } finally {
+      await guarded.close();
+    }
+  });
+
+  it('keeps /readyz reachable when a token is configured (probe route)', async () => {
+    vi.stubEnv('MCP_HTTP_TOKEN', 'test-token-1234567890');
+    const guarded = await startGuarded();
+    try {
+      expect((await fetch(`${guarded.base}/readyz`)).status).toBe(200);
+      expect((await fetch(`${guarded.base}/health`)).status).toBe(200);
+    } finally {
+      await guarded.close();
+    }
   });
 
   it('serves no wildcard CORS by default on OPTIONS', async () => {
@@ -422,7 +464,7 @@ describe('StudioHttpServer', () => {
     expect(body).toEqual({
       service: 'frontier-studio-mcp',
       mode: 'hybrid-studio-and-mcp',
-      version: '0.1.0',
+      version: '1.0.0',
       endpoints: {
         studio_ui: '/studio',
         landing_ui: '/landing',
@@ -430,6 +472,7 @@ describe('StudioHttpServer', () => {
         messages: '/messages',
         mcp: '/mcp',
         health: '/health',
+        ready: '/readyz',
         bridge_status: '/bridge/status',
         bridge_jobs: '/bridge/jobs',
         artifacts: '/artifacts/*',
@@ -463,7 +506,7 @@ describe('StudioHttpServer', () => {
   });
 
   it('connects an MCP Client via SSEClientTransport over /sse and /messages', async () => {
-    const client = new Client({ name: 'http-sse-test', version: '0.1.0' });
+    const client = new Client({ name: 'http-sse-test', version: '1.0.0' });
     const transport = new SSEClientTransport(new URL(`${baseUrl}/sse`));
     await client.connect(transport);
     try {
@@ -482,7 +525,7 @@ describe('StudioHttpServer', () => {
   });
 
   it('connects an MCP Client via StreamableHTTPClientTransport over /mcp', async () => {
-    const client = new Client({ name: 'http-streamable-test', version: '0.1.0' });
+    const client = new Client({ name: 'http-streamable-test', version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
     await client.connect(transport);
     try {
@@ -546,7 +589,7 @@ describe('StudioHttpServer', () => {
     vi.stubEnv('MCP_MAX_STREAMABLE_SESSIONS', '1');
     const capped = await startGuarded();
     const connectClient = async (name: string) => {
-      const c = new Client({ name, version: '0.1.0' });
+      const c = new Client({ name, version: '1.0.0' });
       await c.connect(new StreamableHTTPClientTransport(new URL(`${capped.base}/mcp`)));
       return c;
     };
@@ -562,7 +605,7 @@ describe('StudioHttpServer', () => {
   });
 
   it('parses discriminated-union tool args through the streamable transport (zod compat)', async () => {
-    const client = new Client({ name: 'http-streamable-union-test', version: '0.1.0' });
+    const client = new Client({ name: 'http-streamable-union-test', version: '1.0.0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`)));
     try {
       await client.callTool({

@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { studioPaths } from '../store/paths.js';
 import { StudioError } from '../errors.js';
 import { probeMedia } from '../qa/critic.js';
+import { log } from '../log.js';
 import { ingestAndNormalizeAudio } from '../tools/audio.js';
 
 export type BridgeJobTarget = 'flow_sheet' | 'flow_plate' | 'flow_staging' | 'flow_storyboard' | 'flow_video' | 'aistudio_voice' | 'music_stem';
@@ -696,10 +697,12 @@ export class WebBridgeServer {
 
       if (this.strictBrowserGuards && pathname.startsWith('/bridge/')) {
         if (req.method === 'POST' && !(req.headers['content-type'] ?? '').toLowerCase().includes('application/json')) {
+          log.warn('bridge.forbidden_post', { path: pathname });
           sendJson(res, 415, { error: 'bridge POSTs require Content-Type: application/json' });
           return true;
         }
         if (req.method === 'GET' && pathname === '/bridge/jobs/next' && !req.headers['x-bridge-client']) {
+          log.warn('bridge.claim_rejected', { path: pathname });
           sendJson(res, 403, { error: 'bridge job claim requires the X-Bridge-Client header' });
           return true;
         }
@@ -835,7 +838,7 @@ export class WebBridgeServer {
       srv.listen(this.port, this.host, () => {
         srv.off('error', onStartError);
         srv.on('error', (err) => {
-          console.error(`[WebBridgeServer] Server error: ${err.message}`);
+          log.error('bridge.server_error', { message: err.message });
         });
         const addr = srv.address();
         if (addr && typeof addr === 'object') {

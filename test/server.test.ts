@@ -308,7 +308,7 @@ describe('MCP registry tools', () => {
     await new Promise<void>((resolveReady, rejectReady) => {
       const timer = setTimeout(() => rejectReady(new Error(`Timed out waiting for bridge start. stderr=${stderr}`)), 20000);
       const onData = () => {
-        if (stderr.includes(`127.0.0.1:${freePort}`)) {
+        if (stderr.includes('"event":"bridge.listening"') && stderr.includes(`"port":${freePort}`)) {
           clearTimeout(timer);
           child.stderr.off('data', onData);
           resolveReady();
@@ -360,7 +360,7 @@ describe('MCP registry tools', () => {
       await new Promise<void>((resolveReady, rejectReady) => {
         const timer = setTimeout(() => rejectReady(new Error(`Timed out waiting for EADDRINUSE log. stderr=${stderrBusy}`)), 8000);
         const onData = () => {
-          if (/EADDRINUSE|already in use|unavailable/i.test(stderrBusy)) {
+          if (/bridge\.port_in_use|EADDRINUSE|already in use|unavailable/i.test(stderrBusy)) {
             clearTimeout(timer);
             childBusy.stderr.off('data', onData);
             resolveReady();
