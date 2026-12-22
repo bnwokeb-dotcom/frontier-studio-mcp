@@ -73,7 +73,14 @@ export async function uploadToR2(
   r2Key: string,
   contentType: string = 'video/mp4',
   fetchFn: R2FetchLike = globalThis.fetch as unknown as R2FetchLike,
-): Promise<{ url: string; key: string; sizeBytes: number }> {
+  link_ttl_seconds?: number,
+): Promise<{
+  url: string;
+  key: string;
+  sizeBytes: number;
+  signed_url?: string;
+  signed_expires_at?: string;
+}> {
   const cfg = getR2Config();
   if (!cfg) {
     throw errAuth(
@@ -177,9 +184,79 @@ export async function uploadToR2(
   const cleanDomain = cfg.publicDomain?.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   const publicUrl = cleanDomain ? `https://${cleanDomain}/${encodedKeySegments}` : endpoint;
 
-  return {
+  const result: {
+    url: string;
+    key: string;
+    sizeBytes: number;
+    signed_url?: string;
+    signed_expires_at?: string;
+  } = {
     url: publicUrl,
     key: cleanKey,
     sizeBytes: fileBytes.length,
   };
+
+  if (link_ttl_seconds !== undefined) {
+    const expiresAt = new Date(Date.now() + link_ttl_seconds * 1000).toISOString();
+    result.signed_url = presignR2GetUrl(cleanKey, link_ttl_seconds);
+    result.signed_expires_at = expiresAt;
+  }
+
+  return result;
+}
+
+/**
+ * Builds a presigned GET URL for an R2 object using SigV4 query-string
+ * authentication. The URL is valid for `expiresInSeconds` (60..604800).
+ *
+ * The canonical query string is signed, so changing the expiry changes the
+ * signature - that is required by SigV4 and is what makes the link expire.
+ */
+export function presignR2GetUrl(
+  r2Key: string,
+  expiresInSeconds: number,
+  now: () => Date = () => new Date(),
+): string {
+  const cfg = getR2Config();
+  if (!cfg) {
+    throw errAuth(
+      'Cloudflare R2 credentials are not configured',
+      'set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY',
+    );
+  }
+  if (!Number.isFinite(expiresInSeconds) || expiresInSeconds < 60 || expiresInSeconds > 604800) {
+    throw errValidation('expiresInSeconds must be between 60 and 604800', 'pass an expiry within S3 range');
+  }
+  const cleanKey = r2Key.replace(/^\/+/, '');
+  if (!cleanKey) {
+    throw errValidation('r2Key is required', 'provide a non-empty R2 object key');
+  }
+
+  const amzDate = now().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
+  const encodedKeySegments = cleanKey.split('/').map(encodeRfc3986).join('/');
+  const canonicalUri = `/${encodeRfc3986(cfg.bucketName)}/${encodedKeySegments}`;
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+
+  const canonicalQuery = [
+    'X-Amz-Algorithm=AWS4-HMAC-SHA256',
+    `X-Amz-Credential=${encodeRfc3986(cfg.accessKeyId)}/${credentialScope}`,
+    `X-Amz-Date=${amzDate}`,
+    `X-Amz-Expires=${Math.floor(expiresInSeconds)}`,
+    'X-Amz-SignedHeaders=host',
+  ].join('&');
+
+  const canonicalRequest = ['GET', canonicalUri, canonicalQuery, `host:${host}\n`, 'host', ''].join('\n');
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, credentialScope, sha256Hex(canonicalRequest)].join('\n');
+
+  const kDate = hmacSha256(`AWS4${cfg.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, 'auto');
+  const kService = hmacSha256(kRegion, 's3');
+  const kSigning = hmacSha256(kService, 'aws4_request');
+  const signature = createHmac('sha256', kSigning).update(stringToSign, 'utf8').digest('hex');
+
+  const cleanDomain = cfg.publicDomain?.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const base = cleanDomain ? `https://${cleanDomain}` : `https://${host}`;
+  return `${base}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }

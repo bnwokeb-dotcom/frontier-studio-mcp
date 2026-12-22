@@ -1642,6 +1642,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
       target: z.enum(['rough_cut', 'fcpxml', 'otio', 'edl', 'custom']).default('rough_cut'),
       file_path: z.string().optional().describe('Required when target is "custom"'),
       r2_key_prefix: z.string().optional(),
+      link_ttl_seconds: z.number().int().min(60).max(604800).optional(),
     },
     async (a) =>
       guard(async () => {
@@ -1682,7 +1683,7 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
 
         const prefix = (a.r2_key_prefix || `films/${filmId}`).replace(/^\/+|\/+$/g, '');
         const key = `${prefix}/${a.target === 'custom' ? basename(localPath) : `${a.target}.${extName}`}`;
-        const uploaded = await uploadToR2(localPath, key, contentType);
+        const uploaded = await uploadToR2(localPath, key, contentType, undefined, a.link_ttl_seconds);
         return out({
           film_id: filmId,
           target: a.target,
@@ -1690,6 +1691,8 @@ export function registerEditorTools(server: McpServer, studioRoot: string): void
           r2_key: uploaded.key,
           public_url: uploaded.url,
           size_bytes: uploaded.sizeBytes,
+          ...(uploaded.signed_url ? { signed_url: uploaded.signed_url } : {}),
+          ...(uploaded.signed_expires_at ? { signed_expires_at: uploaded.signed_expires_at } : {}),
         });
       }),
   );
