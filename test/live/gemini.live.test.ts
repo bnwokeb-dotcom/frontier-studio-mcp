@@ -18,12 +18,20 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../../src/server.js';
+import { GEMINI_PRICES, NB3_MODEL, NB3_PRICES } from '../../src/lanes/gemini.js';
+import { GENERATE_PRICE_USD } from '../../src/lanes/generate.js';
 
 const LIVE = process.env.STUDIO_LIVE === '1' && !!process.env.GEMINI_API_KEY;
 
-// One billed 1K take at the fixed price law.
+// One billed 1K take at the fixed price law. The expected price mirrors lane
+// selection (createImageLane): opt-in Generate lane -> GENERATE_PRICE_USD;
+// explicit NB3 model -> NB3_PRICES; default Gemini pro-image -> GEMINI_PRICES.
 const PROMPT = 'a single red apple on a white plate, studio light';
-const PRICE_1K = 0.134;
+const PRICE_1K = process.env.IMAGE_LANE === 'generate'
+  ? GENERATE_PRICE_USD
+  : process.env.GEMINI_IMAGE_MODEL === NB3_MODEL
+    ? NB3_PRICES['1K']
+    : GEMINI_PRICES['1K'];
 
 let root: string;
 let client: Client | undefined;
@@ -78,9 +86,12 @@ describe.skipIf(!LIVE)('Gemini live smoke (STUDIO_LIVE=1, real API, one billed c
     expect(typeof o.interaction_id).toBe('string');
     expect(o.interaction_id).not.toBe(''); // a real provider id, not the fixture's
 
-    // PNG magic bytes on disk: \x89 P N G
+    // Real image magic bytes on disk: PNG signature, or JPEG FFD8 when the
+    // opt-in Generate lane is selected (it returns JPEG — observed live).
     const bytes = await readFile(String(o.artifact_path));
-    expect(Array.from(bytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    const isPng = Array.from(bytes.slice(0, 4)).join(',') === '137,80,78,71';
+    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+    expect(isPng || isJpeg).toBe(true);
     expect(bytes.length).toBeGreaterThan(1000); // a real image, not a stub
 
     // one ledger line for the take, Task 3 shape

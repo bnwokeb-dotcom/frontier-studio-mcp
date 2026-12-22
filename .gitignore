@@ -11,6 +11,5 @@ scratch/
 studio_data/
 .mimosa/
 .worktrees/
-clones/nafay3d/zips/
-clones/seedance-2.0/
-clones/sfx-kit/
+# Local-only clones/sfx-kit runtime cache (never tracked)
+clones/

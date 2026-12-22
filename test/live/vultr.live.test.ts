@@ -115,7 +115,12 @@ describe.skipIf(!LIVE)('Vultr live smoke (STUDIO_LIVE=1, real API, one billed 4s
     const rpcJson = async (name: string, args: Record<string, unknown>) => {
       const res = await client!.callTool({ name, arguments: args });
       expect((res as { isError?: boolean }).isError).not.toBe(true);
-      return JSON.parse((res as { content: { text: string }[] }).content[0].text) as Record<string, unknown>;
+      const text = (res as { content: { text: string }[] }).content[0].text;
+      try {
+        return JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        return { raw: text }; // film_create answers plain text (the film id) by contract
+      }
     };
 
     // the film: $1 headroom against the 0.612 reserve (the estimate is the only

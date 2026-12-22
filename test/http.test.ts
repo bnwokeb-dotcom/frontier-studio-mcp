@@ -945,7 +945,7 @@ describe('StudioHttpServer', () => {
     expect(ledgerRaw2.trim().split('\n')).toHaveLength(2);
   });
 
-  it('serves SFX search/wav, continuity validate-table, and toolkits API endpoints', async () => {
+  it('serves SFX search/wav and continuity validate-table endpoints', async () => {
     const sfxRes = await fetch(`${baseUrl}/api/sfx/search?q=boom&limit=5`);
     expect(sfxRes.status).toBe(200);
     const sfxJson = await sfxRes.json() as {
@@ -994,12 +994,6 @@ describe('StudioHttpServer', () => {
     const valJson = await valRes.json() as { passed: boolean; rowCount: number };
     expect(valJson.passed).toBe(true);
     expect(valJson.rowCount).toBe(2);
-
-    const tkRes = await fetch(`${baseUrl}/api/toolkits`);
-    expect(tkRes.status).toBe(200);
-    const tkJson = await tkRes.json() as { toolkits: unknown[]; models: unknown[] };
-    expect(tkJson.toolkits.length).toBeGreaterThanOrEqual(6);
-    expect(tkJson.models.length).toBeGreaterThan(0);
 
     const ddRes = await fetch(`${baseUrl}/api/director-desk/compile`, {
       method: 'POST',

@@ -14,6 +14,17 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`skills/evals/*/evals.json` + `scripts/skills-eval.mjs`): with-skill vs
   baseline grading. Definitions and grader shipped; live runs pending.
 
+### Removed
+
+- Speculative islands archived (check-13 Tier 3): `src/saas` (fictional
+  model/tool catalog), `src/ugc`, `src/narrative`, `src/harness` and their
+  tests, plus the demo-only `/api/toolkits` route. Recoverable from git
+  history at `82403a7`.
+- `clones/` evicted from the repo (547 files / 25 MB of vendored third-party
+  trees the server never loads; npm packs were already trimmed by the
+  `files` allowlist). Gitignored runtime caches under `clones/` (e.g.
+  `sfx-kit`) are unaffected on disk. History preserves everything.
+
 ### Fixed
 
 - `/artifacts` and `/api/sfx/wav` now honor single-range `Range` requests

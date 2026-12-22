@@ -15,11 +15,6 @@
       "url": "https://aicenturies.com/mcp",
       "note": "AI Century Agent Skills Library (Live Remote HTTP MCP) - 75 viral video & filmmaking prompt workflows."
     },
-    "ai-century-local": {
-      "command": "node",
-      "args": ["clones/aicentury/server.mjs"],
-      "note": "Offline cloned high-speed AI Century engine with local full-text search, direct prompt retrieval, and instant conversion to Frontier Studio render scenes."
-    },
     "googleflow": {
       "command": "c:/Users/hp/Documents/PROJECTS/googleflow_mcp/.venv/Scripts/python.exe",
       "args": ["-m", "src.server"],

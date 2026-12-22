@@ -332,7 +332,7 @@ export class VultrLane implements VideoLane {
   private throwForHttp(context: EndpointContext, status: number, raw: string): never {
     if (status === 401 || status === 403) {
       throw errAuth(
-        'Vultr rejected the API key',
+        `Vultr rejected the API key (HTTP ${status}): ${this.providerError(raw)}`,
         'check VULTR_INFERENCE_API_KEY in the environment, then retry',
       );
     }
