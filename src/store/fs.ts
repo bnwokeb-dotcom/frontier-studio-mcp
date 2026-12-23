@@ -12,7 +12,22 @@ export async function writeJsonAtomic(path: string, data: unknown): Promise<void
   await ensureDir(dirname(path));
   const tmp = `${path}.tmp-${randomBytes(4).toString('hex')}`;
   await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
-  await rename(tmp, path);
+  // Windows rename-over-existing can fail transiently with EPERM/EBUSY when
+  // another writer or reader holds the target open. Retry briefly before
+  // surfacing the error.
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await rename(tmp, path);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw e;
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 10 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 export async function readJson<T>(path: string): Promise<T> {
@@ -64,6 +79,10 @@ const keyChains = new Map<string, Promise<unknown>>();
 export function withKeyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = keyChains.get(key) ?? Promise.resolve();
   const run = prev.then(fn, fn);
-  keyChains.set(key, run.catch(() => undefined));
+  const tail = run.catch(() => undefined);
+  keyChains.set(key, tail);
+  void tail.finally(() => {
+    if (keyChains.get(key) === tail) keyChains.delete(key);
+  });
   return run;
 }

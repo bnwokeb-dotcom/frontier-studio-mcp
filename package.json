@@ -1,6 +1,6 @@
 {
   "name": "frontier-studio-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -23,6 +23,11 @@
     "stage:colossus": "node scripts/stage-colossus.mjs",
     "generate:colossus": "node scripts/generate-colossus-assets.mjs",
     "render:parallel": "node scripts/render-parallel.mjs",
+    "batch": "node scripts/film-batch.mjs",
+    "batch:vps": "node scripts/film-batch.mjs --url http://104.105.201.108/mcp",
+    "pipeline": "node scripts/film-pipeline.mjs",
+    "pipeline:vps": "node scripts/film-pipeline.mjs --url http://104.105.201.108/mcp",
+    "gcs:lifecycle": "node scripts/gcs-lifecycle.mjs",
     "vidux:server": "node scripts/vidux-server.mjs"
   },
   "dependencies": {

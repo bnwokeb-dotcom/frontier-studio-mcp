@@ -20,6 +20,20 @@
       "args": ["-m", "src.server"],
       "cwd": "c:/Users/hp/Documents/PROJECTS/googleflow_mcp",
       "note": "Google Flow custom agentic MCP engine: Imagen 3 (imagen-3.0-generate-002), Google AI Studio & Journey TTS voices, and Hollywood Showrunner cinematic storyboarding."
+    },
+    "frontier-studio-vps": {
+      "type": "http",
+      "url": "http://104.105.201.108/mcp/mcp",
+      "headers": {
+        "Authorization": "Bearer ${MCP_HTTP_TOKEN}"
+      },
+      "note": "ToolzHub VPS public endpoint (nginx /mcp/ prefix -> 127.0.0.1:8090). Requires MCP_HTTP_TOKEN in the client env (never commit the token). Plain HTTP; artifacts stream from http://104.105.201.108/mcp/artifacts/... with the same bearer token."
+    },
+    "frontier-studio-local": {
+      "command": "node",
+      "args": ["dist/server.js"],
+      "cwd": "c:/Users/hp/Documents/PROJECTS/frontier-studio-mcp",
+      "note": "Local stdio server with the Chrome bridge on :8081."
     }
   }
 }

@@ -73,7 +73,7 @@ import { OmniVideoLane } from '../lanes/omni_video.js';
 import { compileRenderPrompt } from '../prompt/render_compile.js';
 import { buildReferenceSet } from '../lanes/reference_set.js';
 import { H3_REAL_LENGTHS } from '../lanes/video.js';
-import type { VideoLane, VideoQuality } from '../lanes/video.js';
+import type { VideoArtifact, VideoJobStatus, VideoLane, VideoQuality } from '../lanes/video.js';
 import { guard, out } from './registry.js';
 import { runBilledVideoSubmit } from './billed.js';
 import { liveLaneConfig, readRefImage } from './image.js';
@@ -86,7 +86,7 @@ function sequenceSeed(filmId: string, sequence: string): number {
   return (h >>> 0) % 2147483647;
 }
 
-async function resolveVideoLane(studioRoot: string, laneName: 'vultr' | 'vertex' | 'omni' = 'vultr'): Promise<VideoLane> {
+export async function resolveVideoLane(studioRoot: string, laneName: 'vultr' | 'vertex' | 'omni' = 'vultr'): Promise<VideoLane> {
   const cfg = liveLaneConfig(studioRoot);
   if (laneName === 'vertex') {
     return VertexVideoLane.fromConfig(cfg);
@@ -463,6 +463,9 @@ export async function submitShotRender(opts: {
   parentJobId?: string; // repair lineage
   chainFromShotId?: string;
   aspectRatio?: string;
+  /** Optional shared lane instance (render_batch reuses one token/connection
+   *  across submits, polls and downloads instead of refreshing ADC per call). */
+  lane?: VideoLane;
 }): Promise<{ jobId: string; estimateUsd: number; durationS: number; realLengthS: number }> {
   const { studioRoot, paths, filmId, shot, quality, tool } = opts;
   const laneName = opts.laneName ?? 'vultr';
@@ -655,7 +658,7 @@ export async function submitShotRender(opts: {
 
   // 7. STUDIO_LIVE gate + lane (lazily, per call) — the gate fires before
   //    the lane exists; missing credentials → AUTH here.
-  const lane = await resolveVideoLane(studioRoot, laneName);
+  const lane = opts.lane ?? await resolveVideoLane(studioRoot, laneName);
   const req = {
     prompt,
     durationS: shot.durationS,
@@ -684,6 +687,366 @@ export async function submitShotRender(opts: {
   });
   const realLengthS = laneName === 'omni' ? shot.durationS : (H3_REAL_LENGTHS[shot.durationS] ?? shot.durationS);
   return { jobId: sub.jobId, estimateUsd: sub.estimateUsd, durationS: shot.durationS, realLengthS };
+}
+
+// ── Shared lifecycle core (job_status / job_download / render_batch) ─────────
+// Extracted so render_batch can poll and finalize jobs with ONE shared lane
+// instance (one ADC token refresh per batch instead of one per poll) while the
+// MCP tools keep their exact wire contracts.
+
+export interface PollJobWire {
+  job_id: string;
+  status: VideoJobStatus['status'];
+  progress: number;
+  error_verbatim?: string;
+  expires_in_hours: number | null;
+}
+
+export interface DownloadJobWire {
+  job_id: string;
+  status: 'completed';
+  artifact_path: string;
+  artifact_id: string;
+  artifact_uri: string;
+  artifact_sha256: string;
+  artifact_metadata_uri: string;
+  actual_cost_usd?: number;
+  real_length_s?: number;
+  width?: number;
+  height?: number;
+  has_audio: boolean;
+  fps: number;
+  resolution?: string;
+  duration_s: number;
+  qc_verdict: 'kept' | 'rejected' | 'needs_review';
+  qc_score: number | null;
+  qc_method: 'signal' | 'signal+vlm';
+  qc_issues: string[];
+  warning?: string;
+}
+
+function jobRefOf(entry: VideoJobEntry) {
+  return {
+    jobId: entry.job_id,
+    ...(entry.requested_duration_s !== undefined ? { durationS: entry.requested_duration_s } : {}),
+    ...(entry.quality !== undefined ? { quality: entry.quality } : {}),
+  };
+}
+
+/** Poll one job with a caller-supplied lane: status → refund on dead →
+ *  jobs.json in place. Returns the exact job_status wire payload plus the
+ *  refund note when one fired. */
+export async function pollJobWithLane(opts: {
+  paths: StudioPaths;
+  filmId: string;
+  entry: VideoJobEntry;
+  lane: VideoLane;
+  toolName?: string;
+}): Promise<{ wire: PollJobWire; refund_note?: string }> {
+  const { paths, filmId, entry, lane } = opts;
+  const st = await lane.status(jobRefOf(entry));
+
+  // the refund law (reserve at submit → refund on failure): a dead job never
+  // bills — release the reserved estimate onto the film (negative spend) and
+  // record it append-only (note 'refund'). Idempotent via the ledger scan.
+  let refundNote: string | undefined;
+  if (st.status === 'failed' || st.status === 'cancelled' || st.status === 'expired') {
+    refundNote = await refundDeadJob(paths, filmId, entry.job_id, opts.toolName ?? 'job_status');
+  }
+
+  // jobs.json: status in place; error_verbatim on FAILED only — a completed
+  // entry must not keep a stale failure text; the refund note rides only when
+  // a refund actually fired.
+  const updated = await updateJob(paths, filmId, entry.job_id, (e) => {
+    const next = { ...e, status: st.status };
+    if (st.status === 'failed' && st.errorVerbatim !== undefined) {
+      next.error_verbatim = st.errorVerbatim;
+    } else {
+      delete next.error_verbatim;
+    }
+    if (refundNote !== undefined) next.note = refundNote;
+    return next;
+  });
+
+  return {
+    wire: {
+      job_id: updated.job_id,
+      status: st.status,
+      progress: st.progress,
+      ...(st.errorVerbatim !== undefined ? { error_verbatim: st.errorVerbatim } : {}),
+      expires_in_hours: hoursUntil(st.expiresAt),
+    },
+    ...(refundNote !== undefined ? { refund_note: refundNote } : {}),
+  };
+}
+
+/** Full job_status body (resolves the handle + lane, then pollJobWithLane). */
+export async function pollJobStatus(opts: {
+  studioRoot: string;
+  filmId: string;
+  jobId: string;
+  toolName?: string;
+}): Promise<PollJobWire> {
+  const paths = studioPaths(opts.studioRoot);
+  const entry = await jobEntryOrThrow(paths, opts.filmId, opts.jobId);
+  if (entry.lane === 'external_import') {
+    throw errValidation(`job "${entry.job_id}" is an external_import and is already completed`, 'use entry.artifact_path directly');
+  }
+  const lane = await resolveVideoLane(
+    opts.studioRoot,
+    entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr',
+  );
+  const { wire } = await pollJobWithLane({
+    paths,
+    filmId: opts.filmId,
+    entry,
+    lane,
+    toolName: opts.toolName ?? 'job_status',
+  });
+  return wire;
+}
+
+/** The post-result half of job_download: reconcile → write mp4 → probe →
+ *  tail frame → QC → jobs.json completed → take → artifact registry. The lane
+ *  has already returned the completed artifact (art.costUsd = actual charge). */
+export async function finalizeJobDownload(opts: {
+  studioRoot: string;
+  paths: StudioPaths;
+  filmId: string;
+  entry: VideoJobEntry;
+  st: VideoJobStatus;
+  art: VideoArtifact;
+  toolName?: string;
+}): Promise<DownloadJobWire> {
+  const { studioRoot, paths, filmId, entry, st, art } = opts;
+  const toolName = opts.toolName ?? 'job_download';
+
+  // 6. RECONCILE ACCRUAL (the async money law): delta = actual − NET
+  //    reservation (a refunded job's estimate is back in the film's pocket,
+  //    so its reconcile accrues the ACTUAL in full — the ledger per job sums
+  //    to the truth: estimate − refund + reconcile = actual);
+  //    |delta| > 0.001 → recordSpend(delta) + the delta line (the append-only
+  //    record — the original estimate line cannot be edited). recordSpend
+  //    precedes the artifact write (money truth, billed.ts law): a failed
+  //    mp4 write can never lose the charged delta. A prior reconcile line
+  //    (the crash window above) skips the accrual — never double it.
+  await reconcileJobDownload(paths, filmId, entry.job_id, art.costUsd, toolName);
+
+  // 7. the artifact: <filmDir>/renders/<job_id>/shot.mp4
+  const jobDir = `${paths.filmDir(filmId)}/renders/${entry.job_id}`;
+  const artifactPath = `${jobDir}/shot.mp4`;
+  await ensureDir(jobDir);
+  await writeFile(artifactPath, art.data);
+
+  // 7b. post-download decode verification via ffprobe before ever marking completed
+  const probe = await probeMedia(artifactPath);
+  if (
+    !probe.exists ||
+    !probe.hasVideo ||
+    probe.width <= 0 ||
+    probe.height <= 0 ||
+    probe.durationS <= 0.05 ||
+    (probe.nbFrames > 0 && probe.nbFrames < 2)
+  ) {
+    await rename(artifactPath, `${jobDir}/shot.corrupt.mp4`).catch(() => {});
+    await updateJob(paths, filmId, entry.job_id, (e) => {
+      const next: VideoJobEntry = {
+        ...e,
+        status: 'failed',
+        error_verbatim: 'downloaded video failed ffprobe decode validation',
+        actual_cost_usd: art.costUsd,
+      };
+      delete next.artifact_path;
+      delete next.note;
+      return next;
+    });
+    throw errLaneDown(
+      `downloaded video failed probeMedia decode validation (${probe.error ?? 'invalid video stream'})`,
+      're-render with repair_shot',
+    );
+  }
+
+  // Auto-extract tail frame for instant continuous chaining
+  const tailFramePath = `${jobDir}/tail_frame.png`;
+  try {
+    await execFileAsync('ffmpeg', ['-y', '-sseof', '-0.1', '-i', artifactPath, '-frames:v', '1', '-q:v', '2', tailFramePath]);
+  } catch {}
+
+  // 7c. QC via auditTake: deterministic FFmpeg/FFprobe signal gate first,
+  //     then the structured VLM critic when GEMINI_API_KEY is configured.
+  const shot = await shotShow(paths, filmId, entry.shot_id).catch(() => undefined);
+  const { referenceSheetPath, referenceSheetPaths, referencePlatePath, stagedPlatePath, successorPlatePath } =
+    await resolveShotAuditRefs(paths, filmId, shot?.refs ?? [], shot?.id ?? entry.shot_id);
+  const criticAuth = await resolveCriticAuth(studioRoot);
+  const qc = await auditTake({
+    mp4Path: artifactPath,
+    shotId: entry.shot_id,
+    expectedAction: shot?.action ?? '',
+    referenceSheetPath,
+    referenceSheetPaths,
+    referencePlatePath,
+    stagedPlatePath,
+    successorPlatePath,
+    dialogueLines: (shot?.audioBlock?.dialogue ?? []).map((d) => d.line),
+    durationS: probe.durationS || shot?.durationS || 5,
+    ...criticAuth,
+  });
+  await billCriticAudit(paths, filmId, entry.shot_id, entry.job_id, qc);
+
+  const fps = probe.fps;
+  const reportedWidth = probe.width > 0 ? probe.width : art.width;
+  const reportedHeight = probe.height > 0 ? probe.height : art.height;
+  const resolution =
+    reportedWidth && reportedHeight ? `${reportedWidth}x${reportedHeight}` : undefined;
+  const durationS = Number(probe.durationS.toFixed(2));
+  const hasAudio = art.hasAudio ?? probe.hasAudio;
+
+  // 8. jobs.json: the completed entry carries the artifact + the actual facts;
+  //    the refund note and any failure text described interim states — the
+  //    reconcile supersedes them
+  const updated = await updateJob(paths, filmId, entry.job_id, (e) => {
+    const next: VideoJobEntry = {
+      ...e,
+      status: 'completed',
+      artifact_path: artifactPath,
+      actual_cost_usd: art.costUsd,
+      ...(art.realSeconds !== undefined ? { real_seconds: art.realSeconds } : {}),
+      ...(reportedWidth !== undefined ? { width: reportedWidth } : {}),
+      ...(reportedHeight !== undefined ? { height: reportedHeight } : {}),
+      has_audio: hasAudio,
+      fps,
+      ...(resolution !== undefined ? { resolution } : {}),
+      duration_s: durationS,
+      qc_verdict: qc.verdict,
+      qc_score: qc.score,
+      qc_method: qc.qcMethod,
+      qc_issues: qc.reasons,
+    };
+    delete next.note;
+    delete next.error_verbatim;
+    return next;
+  });
+
+  // 8b. ledger #9: the download is a TAKE on the shot, not only a jobs.json
+  //     entry. Verdict comes from QC: kept/rejected when the VLM judged the
+  //     take, pending when the signal-only gate deferred to review.
+  await upsertTake(paths, filmId, entry.shot_id, {
+    jobId: entry.job_id,
+    verdict: takeVerdictFor(qc.verdict),
+    costUsd: art.costUsd,
+  });
+
+  // 8c. artifact registry: canonical record (sha256, duration, metadata).
+  const artifact = await registerArtifact(paths, filmId, artifactPath, {
+    kind: 'video',
+    assetId: entry.job_id,
+    metadata: {
+      shot_id: entry.shot_id,
+      qc_verdict: qc.verdict,
+      qc_score: qc.score,
+      qc_method: qc.qcMethod,
+      qc_issues: qc.reasons,
+      duration_s: durationS,
+    },
+  });
+
+  // 9. snake_case wire output; retention: Vultr keeps content 7 days —
+  //    warn under 48h remaining so the take is re-downloaded, not lost
+  const expiresIn = hoursUntil(st.expiresAt);
+  return {
+    job_id: updated.job_id,
+    status: 'completed',
+    artifact_path: updated.artifact_path!,
+    artifact_id: artifact.asset_id,
+    artifact_uri: artifact.uri,
+    artifact_sha256: artifact.sha256,
+    artifact_metadata_uri: artifact.metadata_uri,
+    actual_cost_usd: updated.actual_cost_usd,
+    ...(art.realSeconds !== undefined ? { real_length_s: art.realSeconds } : {}),
+    ...(reportedWidth !== undefined ? { width: reportedWidth } : {}),
+    ...(reportedHeight !== undefined ? { height: reportedHeight } : {}),
+    has_audio: hasAudio,
+    fps,
+    ...(resolution !== undefined ? { resolution } : {}),
+    duration_s: durationS,
+    qc_verdict: qc.verdict,
+    qc_score: qc.score,
+    qc_method: qc.qcMethod,
+    qc_issues: qc.reasons,
+    ...(expiresIn !== null && expiresIn < 48
+      ? { warning: `content expires in ${expiresIn}h — download or re-render` }
+      : {}),
+  };
+}
+
+/** Full job_download body: resolve handle → gate → status → result → finalize. */
+export async function downloadJob(opts: {
+  studioRoot: string;
+  filmId: string;
+  jobId: string;
+  toolName?: string;
+}): Promise<DownloadJobWire> {
+  const paths = studioPaths(opts.studioRoot);
+  const filmId = opts.filmId;
+  const entry = await jobEntryOrThrow(paths, filmId, opts.jobId);
+
+  // 3. one download per job: a second pass would reconcile the SAME charge
+  //    twice. (A retry after a failed artifact write stays reachable — the
+  //    entry gets no artifact_path until the write lands, and the ledger
+  //    reconcile note keeps that path from double-accruing.)
+  if (entry.artifact_path !== undefined) {
+    throw errValidation(
+      `job "${entry.job_id}" is already downloaded — artifact at ${entry.artifact_path}`,
+      'use the stored artifact; re-running job_download would double the reconcile accrual',
+    );
+  }
+
+  // 4. STUDIO_LIVE gate + lane — poll FIRST: content exists only on completed
+  if (entry.lane === 'external_import') {
+    throw errValidation(`job "${entry.job_id}" is already an imported video artifact`, 'use entry.artifact_path directly');
+  }
+  const lane = await resolveVideoLane(
+    opts.studioRoot,
+    entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr',
+  );
+  const jobRef = jobRefOf(entry);
+  const st = await lane.status(jobRef);
+  if (st.status !== 'completed') {
+    if (st.status === 'failed') {
+      // truthfulness: the refund law lives ONLY in job_status — this tool
+      // cannot know whether the agent polled, so the NEXT points at the
+      // (idempotent) poll instead of claiming a refund already ran
+      throw errValidation(
+        'job is failed, not completed',
+        'failed jobs bill $0 — poll job_status to release the reserved estimate; re-render via repair_shot',
+      );
+    }
+    if (st.status === 'cancelled' || st.status === 'expired') {
+      // same truthfulness, dead-but-not-failed: job_status releases the
+      // reserve (idempotent); this tool only refuses the download
+      throw errValidation(
+        `job is ${st.status}, not completed`,
+        `${st.status} jobs bill $0 — poll job_status to release any reserved estimate`,
+      );
+    }
+    throw errValidation(
+      `job is ${st.status}, not completed — poll again`,
+      'poll job_status until completed, then job_download',
+    );
+  }
+
+  // 5. the download — usage.cost is the ACTUAL charge (the lane refuses a
+  //    completed payload without it: money truth never silently zero)
+  const art = await lane.result(jobRef);
+  return finalizeJobDownload({
+    studioRoot: opts.studioRoot,
+    paths,
+    filmId,
+    entry,
+    st,
+    art,
+    toolName: opts.toolName ?? 'job_download',
+  });
 }
 
 export function registerVideoTools(server: McpServer, studioRoot: string): void {
@@ -838,55 +1201,10 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     await initStudio(paths);
     const filmId = a.film_id ?? (await getActiveFilm(paths));
     await filmMetaOrThrow(paths, filmId);
-    const entry = await jobEntryOrThrow(paths, filmId, a.job_id);
 
-    // 3. STUDIO_LIVE gate + lane (lazily, per call) — the gate precedes any fetch
-    if (entry.lane === 'external_import') {
-      throw errValidation(`job "${entry.job_id}" is an external_import and is already completed`, 'use entry.artifact_path directly');
-    }
-    const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
-    const jobRef = {
-      jobId: entry.job_id,
-      ...(entry.requested_duration_s !== undefined ? { durationS: entry.requested_duration_s } : {}),
-      ...(entry.quality !== undefined ? { quality: entry.quality } : {}),
-    };
-    const st = await lane.status(jobRef);
-
-    // 4. the refund law (reserve at submit → refund on failure): a dead job
-    //    never bills — release the reserved estimate onto the film (negative
-    //    spend) and record it append-only (tool 'job_status', note 'refund').
-    //    Idempotent via the same ledger scan the reconcile uses: a prior
-    //    'refund' line means the reserve is already back in the film's pocket;
-    //    a prior 'reconcile' line means the job billed before dying (defensive
-    //    — terminal statuses cannot follow a completed download).
-    let refundNote: string | undefined;
-    if (st.status === 'failed' || st.status === 'cancelled' || st.status === 'expired') {
-      refundNote = await refundDeadJob(paths, filmId, entry.job_id, 'job_status');
-    }
-
-    // 5. jobs.json: status in place; error_verbatim on FAILED only — a
-    //    completed entry must not keep a stale failure text; the refund note
-    //    rides only when a refund actually fired.
-    const updated = await updateJob(paths, filmId, entry.job_id, (e) => {
-      const next = { ...e, status: st.status };
-      if (st.status === 'failed' && st.errorVerbatim !== undefined) {
-        next.error_verbatim = st.errorVerbatim;
-      } else {
-        delete next.error_verbatim;
-      }
-      if (refundNote !== undefined) next.note = refundNote;
-      return next;
-    });
-
-    // 6. snake_case wire output — expires_in_hours from the payload's
-    //    expires_at (null when the provider sent none)
-    return out({
-      job_id: updated.job_id,
-      status: st.status,
-      progress: st.progress,
-      ...(st.errorVerbatim !== undefined ? { error_verbatim: st.errorVerbatim } : {}),
-      expires_in_hours: hoursUntil(st.expiresAt),
-    });
+    // 3–6. shared lifecycle core (pollJobWithLane): status → refund on dead →
+    //      jobs.json in place → snake_case wire output
+    return out(await pollJobStatus({ studioRoot, filmId, jobId: a.job_id, toolName: 'job_status' }));
   }));
 
   // The download: gate on completed → lane.result (content + usage.cost) →
@@ -906,214 +1224,10 @@ export function registerVideoTools(server: McpServer, studioRoot: string): void 
     await initStudio(paths);
     const filmId = a.film_id ?? (await getActiveFilm(paths));
     await filmMetaOrThrow(paths, filmId);
-    const entry = await jobEntryOrThrow(paths, filmId, a.job_id);
 
-    // 3. one download per job: a second pass would reconcile the SAME charge
-    //    twice. (A retry after a failed artifact write stays reachable — the
-    //    entry gets no artifact_path until the write lands, and the ledger
-    //    reconcile note keeps that path from double-accruing.)
-    if (entry.artifact_path !== undefined) {
-      throw errValidation(
-        `job "${entry.job_id}" is already downloaded — artifact at ${entry.artifact_path}`,
-        'use the stored artifact; re-running job_download would double the reconcile accrual',
-      );
-    }
-
-    // 4. STUDIO_LIVE gate + lane — poll FIRST: content exists only on completed
-    if (entry.lane === 'external_import') {
-      throw errValidation(`job "${entry.job_id}" is already an imported video artifact`, 'use entry.artifact_path directly');
-    }
-    const lane = await resolveVideoLane(studioRoot, entry.lane === 'omni' ? 'omni' : entry.lane === 'vertex' ? 'vertex' : 'vultr');
-    const jobRef = {
-      jobId: entry.job_id,
-      ...(entry.requested_duration_s !== undefined ? { durationS: entry.requested_duration_s } : {}),
-      ...(entry.quality !== undefined ? { quality: entry.quality } : {}),
-    };
-    const st = await lane.status(jobRef);
-    if (st.status !== 'completed') {
-      if (st.status === 'failed') {
-        // truthfulness: the refund law lives ONLY in job_status — this tool
-        // cannot know whether the agent polled, so the NEXT points at the
-        // (idempotent) poll instead of claiming a refund already ran
-        throw errValidation(
-          'job is failed, not completed',
-          'failed jobs bill $0 — poll job_status to release the reserved estimate; re-render via repair_shot',
-        );
-      }
-      if (st.status === 'cancelled' || st.status === 'expired') {
-        // same truthfulness, dead-but-not-failed: job_status releases the
-        // reserve (idempotent); this tool only refuses the download
-        throw errValidation(
-          `job is ${st.status}, not completed`,
-          `${st.status} jobs bill $0 — poll job_status to release any reserved estimate`,
-        );
-      }
-      throw errValidation(
-        `job is ${st.status}, not completed — poll again`,
-        'poll job_status until completed, then job_download',
-      );
-    }
-
-    // 5. the download — usage.cost is the ACTUAL charge (the lane refuses a
-    //    completed payload without it: money truth never silently zero)
-    const art = await lane.result(jobRef);
-
-    // 6. RECONCILE ACCRUAL (the async money law): delta = actual − NET
-    //    reservation (a refunded job's estimate is back in the film's pocket,
-    //    so its reconcile accrues the ACTUAL in full — the ledger per job sums
-    //    to the truth: estimate − refund + reconcile = actual);
-    //    |delta| > 0.001 → recordSpend(delta) + the delta line (the append-only
-    //    record — the original estimate line cannot be edited). recordSpend
-    //    precedes the artifact write (money truth, billed.ts law): a failed
-    //    mp4 write can never lose the charged delta. A prior reconcile line
-    //    (the crash window above) skips the accrual — never double it.
-    await reconcileJobDownload(paths, filmId, entry.job_id, art.costUsd, 'job_download');
-
-    // 7. the artifact: <filmDir>/renders/<job_id>/shot.mp4
-    const jobDir = `${paths.filmDir(filmId)}/renders/${entry.job_id}`;
-    const artifactPath = `${jobDir}/shot.mp4`;
-    await ensureDir(jobDir);
-    await writeFile(artifactPath, art.data);
-
-    // 7b. post-download decode verification via ffprobe before ever marking completed
-    const probe = await probeMedia(artifactPath);
-    if (
-      !probe.exists ||
-      !probe.hasVideo ||
-      probe.width <= 0 ||
-      probe.height <= 0 ||
-      probe.durationS <= 0.05 ||
-      (probe.nbFrames > 0 && probe.nbFrames < 2)
-    ) {
-      await rename(artifactPath, `${jobDir}/shot.corrupt.mp4`).catch(() => {});
-      await updateJob(paths, filmId, entry.job_id, (e) => {
-        const next: VideoJobEntry = {
-          ...e,
-          status: 'failed',
-          error_verbatim: 'downloaded video failed ffprobe decode validation',
-          actual_cost_usd: art.costUsd,
-        };
-        delete next.artifact_path;
-        delete next.note;
-        return next;
-      });
-      throw errLaneDown(
-        `downloaded video failed probeMedia decode validation (${probe.error ?? 'invalid video stream'})`,
-        're-render with repair_shot',
-      );
-    }
-
-    // Auto-extract tail frame for instant continuous chaining
-    const tailFramePath = `${jobDir}/tail_frame.png`;
-    try {
-      await execFileAsync('ffmpeg', ['-y', '-sseof', '-0.1', '-i', artifactPath, '-frames:v', '1', '-q:v', '2', tailFramePath]);
-    } catch {}
-
-    // 7c. QC via auditTake: deterministic FFmpeg/FFprobe signal gate first,
-    //     then the structured VLM critic when GEMINI_API_KEY is configured.
-    const shot = await shotShow(paths, filmId, entry.shot_id).catch(() => undefined);
-    const { referenceSheetPath, referenceSheetPaths, referencePlatePath, stagedPlatePath, successorPlatePath } =
-      await resolveShotAuditRefs(paths, filmId, shot?.refs ?? [], shot?.id ?? entry.shot_id);
-    const criticAuth = await resolveCriticAuth(studioRoot);
-    const qc = await auditTake({
-      mp4Path: artifactPath,
-      shotId: entry.shot_id,
-      expectedAction: shot?.action ?? '',
-      referenceSheetPath,
-      referenceSheetPaths,
-      referencePlatePath,
-      stagedPlatePath,
-      successorPlatePath,
-      dialogueLines: (shot?.audioBlock?.dialogue ?? []).map((d) => d.line),
-      durationS: probe.durationS || shot?.durationS || 5,
-      ...criticAuth,
-    });
-    await billCriticAudit(paths, filmId, entry.shot_id, entry.job_id, qc);
-
-    const fps = probe.fps;
-    const reportedWidth = probe.width > 0 ? probe.width : art.width;
-    const reportedHeight = probe.height > 0 ? probe.height : art.height;
-    const resolution =
-      reportedWidth && reportedHeight ? `${reportedWidth}x${reportedHeight}` : undefined;
-    const durationS = Number(probe.durationS.toFixed(2));
-    const hasAudio = art.hasAudio ?? probe.hasAudio;
-
-    // 8. jobs.json: the completed entry carries the artifact + the actual facts;
-    //    the refund note and any failure text described interim states — the
-    //    reconcile supersedes them
-    const updated = await updateJob(paths, filmId, entry.job_id, (e) => {
-      const next: VideoJobEntry = {
-        ...e,
-        status: 'completed',
-        artifact_path: artifactPath,
-        actual_cost_usd: art.costUsd,
-        ...(art.realSeconds !== undefined ? { real_seconds: art.realSeconds } : {}),
-        ...(reportedWidth !== undefined ? { width: reportedWidth } : {}),
-        ...(reportedHeight !== undefined ? { height: reportedHeight } : {}),
-        has_audio: hasAudio,
-        fps,
-        ...(resolution !== undefined ? { resolution } : {}),
-        duration_s: durationS,
-        qc_verdict: qc.verdict,
-        qc_score: qc.score,
-        qc_method: qc.qcMethod,
-        qc_issues: qc.reasons,
-      };
-      delete next.note;
-      delete next.error_verbatim;
-      return next;
-    });
-
-    // 8b. ledger #9: the download is a TAKE on the shot, not only a jobs.json
-    //     entry. Verdict comes from QC: kept/rejected when the VLM judged the
-    //     take, pending when the signal-only gate deferred to review.
-    await upsertTake(paths, filmId, entry.shot_id, {
-      jobId: entry.job_id,
-      verdict: takeVerdictFor(qc.verdict),
-      costUsd: art.costUsd,
-    });
-
-    // 8c. artifact registry: canonical record (sha256, duration, metadata).
-    const artifact = await registerArtifact(paths, filmId, artifactPath, {
-      kind: 'video',
-      assetId: entry.job_id,
-      metadata: {
-        shot_id: entry.shot_id,
-        qc_verdict: qc.verdict,
-        qc_score: qc.score,
-        qc_method: qc.qcMethod,
-        qc_issues: qc.reasons,
-        duration_s: durationS,
-      },
-    });
-
-    // 9. snake_case wire output; retention: Vultr keeps content 7 days —
-    //    warn under 48h remaining so the take is re-downloaded, not lost
-    const expiresIn = hoursUntil(st.expiresAt);
-    return out({
-      job_id: updated.job_id,
-      status: 'completed',
-      artifact_path: updated.artifact_path,
-      artifact_id: artifact.asset_id,
-      artifact_uri: artifact.uri,
-      artifact_sha256: artifact.sha256,
-      artifact_metadata_uri: artifact.metadata_uri,
-      actual_cost_usd: updated.actual_cost_usd,
-      ...(art.realSeconds !== undefined ? { real_length_s: art.realSeconds } : {}),
-      ...(reportedWidth !== undefined ? { width: reportedWidth } : {}),
-      ...(reportedHeight !== undefined ? { height: reportedHeight } : {}),
-      has_audio: hasAudio,
-      fps,
-      ...(resolution !== undefined ? { resolution } : {}),
-      duration_s: durationS,
-      qc_verdict: qc.verdict,
-      qc_score: qc.score,
-      qc_method: qc.qcMethod,
-      qc_issues: qc.reasons,
-      ...(expiresIn !== null && expiresIn < 48
-        ? { warning: `content expires in ${expiresIn}h — download or re-render` }
-        : {}),
-    });
+    // 3–9. shared lifecycle core (downloadJob): gate → status → result →
+    //      reconcile → mp4 → probe → tail frame → QC → take → artifact
+    return out(await downloadJob({ studioRoot, filmId, jobId: a.job_id, toolName: 'job_download' }));
   }));
 
   // The repair: v1 modes ONLY — extend (the agent's parent final-frame becomes

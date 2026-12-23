@@ -33,7 +33,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `MCP_HTTP_TOKEN` | yes, for non-loopback `sse` | Bearer token for HTTP routes (minimum 16 characters whenever set); server refuses to start without it off-loopback. Generate: `openssl rand -hex 32` |
 | `BRIDGE_PORT` | no | Local Chrome bridge port in `stdio` mode (default `8081`; `disabled` to omit) |
 
-## Tools (71)
+## Tools (72)
 
 ### Registry Core (8)
 
@@ -69,11 +69,12 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `staging_build` | Optional billed two-character spatial composition onto a location plate before video generation. |
 | `storyboard_build` | Optional billed `2x2` / `2x3` / `2x4` sequence storyboard contact sheet generation. |
 
-### Video Lane — Vultr MiniMax H3 (4)
+### Video Lane — Vultr MiniMax H3 / Vertex / Omni (5)
 
 | Tool | Description |
 | --- | --- |
 | `render_shot` | Async I2V render (`minimax-h3`, 4–15s): verifies model catalog, reserves `$0.06/s` (`turbo`), `$0.09/s` (`standard` 768p default), `$0.18/s` (`max`/`2K`/`4K`), or `$0.30/s` (`ultra`), and auto-chains parent `tail_frame.png` when `chain_from_shot_id` or `continuity: 'continuous'` is set. |
+| `render_batch` | Bounded-concurrency (`1–12`, default `4`), resumable batch render for a whole film: skips completed takes with living artifacts, adopts in-flight jobs, waits for `continuous` parents' `tail_frame.png`, polls + downloads + QC + reconciles each job through one shared lane instance, retakes QC-rejected takes (`max_retakes`), and stops cleanly on budget exhaustion. |
 | `job_status` | Polls Vultr job status + progress + `expires_in_hours`; automatically issues an idempotent `refund` line if a job failed, expired, or was cancelled. |
 | `job_download` | Downloads finished MP4, validates stream via `ffprobe`, runs automated FFmpeg signal/motion QC (`auditTake` `>= 8.5` for `kept`), extracts `tail_frame.png`, and reconciles actual `usage.cost`. |
 | `repair_shot` | Submits billed child render (`extend` from parent final frame or `restyle` from plate) with `parent_job_id` lineage. |
@@ -172,6 +173,35 @@ is the supply-chain gate: 0 vulnerabilities at time of writing.
 - `GET /readyz`: Readiness probe (ffmpeg/ffprobe present, studio root writable, disk above `MCP_MIN_FREE_BYTES` floor; unauthenticated like `/health`, boolean checks only)
 
 See [docs/CODEX_DIRECTING_GUIDE.md](docs/CODEX_DIRECTING_GUIDE.md) for Codex `mcpServers` JSON/TOML snippets, Chrome Extension setup, and DaVinci Resolve FCPXML import steps.
+
+## Batch Rendering & VPS Endpoint
+
+The production server runs on the ToolzHub VPS behind nginx at
+`http://104.105.201.108/mcp` (health: `/mcp/health`, artifacts:
+`/mcp/artifacts/...`, Streamable HTTP MCP: `/mcp/mcp`). All data routes require
+`Authorization: Bearer <MCP_HTTP_TOKEN>`. See
+[docs/DEPLOY_VPS_MCP.md](docs/DEPLOY_VPS_MCP.md) for the full URL map.
+
+```bash
+# 1. Bounded-concurrency, resumable batch render over the VPS endpoint
+#    (MCP_HTTP_TOKEN must be set; never printed)
+npm run batch:vps -- --film-id my_film --concurrency 4 --max-retakes 1 --assemble
+
+# 2. Full pipeline: film_create → shot_create → optional render_batch →
+#    film_assemble → film_publish → link-lane delivery
+npm run pipeline:vps -- --film-id my_film --title "..." --logline "..." \
+  --shots shots.json --budget-usd 150 --render --allow-unkept
+
+# 3. GCS lifecycle cleanup for Omni delivery=uri renders (gs://<bucket>/omni/)
+npm run gcs:lifecycle -- --bucket toolzhub-studio-omni --age-days 7 --prefix omni/
+```
+
+`render_batch` is idempotent across runs: completed takes with living artifacts
+are skipped, in-flight provider jobs are adopted and polled, and only missing
+shots are submitted. A 30-minute film (~450 × 4s shots) at `concurrency 4` and
+~40s per shot completes in roughly 75 minutes of wall time; at Omni 720p
+(`$0.07/s`, ~`$0.28` per 4s shot) the provider cost is roughly `$126` — the
+batch stops cleanly when the film's `budget_usd` cap is reached.
 
 ## Studio Workspace Layout
 

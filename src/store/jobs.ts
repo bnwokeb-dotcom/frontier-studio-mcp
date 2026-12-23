@@ -7,7 +7,7 @@
 // prompt_version } — status uses the Vultr six-enum; the lifecycle tools fill
 // the observation fields in place (error_verbatim on failed entries only, the
 // download facts on completed ones).
-import { readJson, writeJsonAtomic } from './fs.js';
+import { readJson, withKeyLock, writeJsonAtomic } from './fs.js';
 import { StudioError, errNotFound } from '../errors.js';
 import type { StudioPaths } from './paths.js';
 import type { VideoQuality } from '../lanes/video.js';
@@ -57,8 +57,11 @@ export async function readJobs(paths: StudioPaths, filmId: string): Promise<Vide
 // Read-modify-write via writeJsonAtomic (the film.json pattern); entries are
 // appended in submit order.
 export async function appendJob(paths: StudioPaths, filmId: string, entry: VideoJobEntry): Promise<void> {
-  const jobs = await readJobs(paths, filmId);
-  await writeJsonAtomic(paths.jobsPath(filmId), [...jobs, entry]);
+  const key = `jobs:${paths.jobsPath(filmId)}`;
+  await withKeyLock(key, async () => {
+    const jobs = await readJobs(paths, filmId);
+    await writeJsonAtomic(paths.jobsPath(filmId), [...jobs, entry]);
+  });
 }
 
 // In-place entry update for the lifecycle tools (M3 Task 4): patch maps the
@@ -71,12 +74,15 @@ export async function updateJob(
   jobId: string,
   patch: (entry: VideoJobEntry) => VideoJobEntry,
 ): Promise<VideoJobEntry> {
-  const jobs = await readJobs(paths, filmId);
-  const idx = jobs.findIndex((j) => j.job_id === jobId);
-  if (idx === -1) {
-    throw errNotFound(`no such job "${jobId}"`, 'check render_shot output');
-  }
-  const next = jobs.map((j, i) => (i === idx ? patch(j) : j));
-  await writeJsonAtomic(paths.jobsPath(filmId), next);
-  return next[idx];
+  const key = `jobs:${paths.jobsPath(filmId)}`;
+  return withKeyLock(key, async () => {
+    const jobs = await readJobs(paths, filmId);
+    const idx = jobs.findIndex((j) => j.job_id === jobId);
+    if (idx === -1) {
+      throw errNotFound(`no such job "${jobId}"`, 'check render_shot output');
+    }
+    const next = jobs.map((j, i) => (i === idx ? patch(j) : j));
+    await writeJsonAtomic(paths.jobsPath(filmId), next);
+    return next[idx];
+  });
 }

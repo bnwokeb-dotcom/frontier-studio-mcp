@@ -35,6 +35,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY web ./web
 COPY data ./data
+COPY scripts ./scripts
 
 # Create persistent storage folder and set ownership to unprivileged node user
 RUN mkdir -p /data/studio && chown -R node:node /app /data

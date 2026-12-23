@@ -130,7 +130,7 @@ function tokenMatches(provided: string, expected: string): boolean {
 export function createHttpServer(opts: HttpServerOptions): StudioHttpServer {
   assertSseTransportSecured({ mcpTransport: opts.transport ?? 'sse', host: opts.host ?? '127.0.0.1' });
   const root = resolve(opts.studioRoot);
-  const version = opts.version || '1.1.0';
+  const version = opts.version || '1.2.0';
   const sessions = new Map<string, { transport: SSEServerTransport; mcpServer: McpServer }>();
   const streamableSessions = new Map<string, { transport: StreamableHTTPServerTransport; mcpServer: McpServer; lastActivity: number }>();
   const pendingStreamableTransports = new Set<StreamableHTTPServerTransport>();

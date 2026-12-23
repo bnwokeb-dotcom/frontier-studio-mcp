@@ -1,5 +1,5 @@
 // src/store/film.ts
-import { readJson, writeJsonAtomic } from './fs.js';
+import { readJson, withKeyLock, writeJsonAtomic } from './fs.js';
 import { errValidation, errNotFound } from '../errors.js';
 import type { StudioPaths } from './paths.js';
 
@@ -60,8 +60,11 @@ export async function filmShow(paths: StudioPaths, filmId: string): Promise<Film
 }
 
 export async function patchFilmMeta(paths: StudioPaths, filmId: string, patch: (m: FilmMeta) => FilmMeta): Promise<FilmMeta> {
-  const meta = await filmMetaOrThrow(paths, filmId);
-  const next = patch(structuredClone(meta));
-  await writeJsonAtomic(paths.filmJson(filmId), next);
-  return next;
+  const key = `film:${paths.filmJson(filmId)}`;
+  return withKeyLock(key, async () => {
+    const meta = await filmMetaOrThrow(paths, filmId);
+    const next = patch(structuredClone(meta));
+    await writeJsonAtomic(paths.filmJson(filmId), next);
+    return next;
+  });
 }

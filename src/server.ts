@@ -7,6 +7,7 @@ import { log } from './log.js';
 import { registerRegistryTools } from './tools/registry.js';
 import { registerImageTools } from './tools/image.js';
 import { registerVideoTools } from './tools/video.js';
+import { registerBatchTools } from './tools/batch.js';
 import { registerAudioTools } from './tools/audio.js';
 import { registerStagingTools } from './tools/staging.js';
 import { registerStoryboardTools } from './tools/storyboard.js';
@@ -21,10 +22,11 @@ import { startHttpServer } from './http.js';
 import { WebBridgeServer, getSharedBridgeQueue } from './bridge/web_bridge_server.js';
 
 export function buildServer(opts: { studioRoot: string }): McpServer {
-  const server = new McpServer({ name: 'frontier-studio-mcp', version: '1.1.0' });
+  const server = new McpServer({ name: 'frontier-studio-mcp', version: '1.2.0' });
   registerRegistryTools(server, opts.studioRoot);
   registerImageTools(server, opts.studioRoot);
   registerVideoTools(server, opts.studioRoot);
+  registerBatchTools(server, opts.studioRoot);
   registerAudioTools(server, opts.studioRoot);
   registerStagingTools(server, opts.studioRoot);
   registerStoryboardTools(server, opts.studioRoot);

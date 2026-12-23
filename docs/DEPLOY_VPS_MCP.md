@@ -70,18 +70,60 @@ Fix in the Cloudflare dashboard (requires operator access):
 ## Public IP access (no SSH needed)
 
 `/etc/nginx/sites-available/mcp-ip.conf` (enabled) serves the IP literal on
-port 80:
+port 80, stripping the `/mcp/` prefix before proxying to `127.0.0.1:8090`:
 
-- `http://104.105.201.108/mcp/studio` — studio console (prompts for token)
-- `http://104.105.201.108/mcp/health` — health (open)
-- `http://104.105.201.108/mcp/api/...`, `/mcp/sse`, `/mcp/messages`,
-  `/mcp/artifacts/...` — require `Authorization: Bearer <MCP_HTTP_TOKEN>`
-- `/mcp/bridge/*` is denied from the public internet (local write path)
+| Public URL | Origin route | Auth | Purpose |
+| --- | --- | --- | --- |
+| `http://104.105.201.108/mcp/health` | `/health` | open | Liveness (`{"status":"ok","version":...}`) |
+| `http://104.105.201.108/mcp/readyz` | `/readyz` | open | Readiness (ffmpeg/ffprobe/disk) |
+| `http://104.105.201.108/mcp/api/info` | `/api/info` | bearer | Service discovery |
+| `http://104.105.201.108/mcp/mcp` | `/mcp` | bearer | Streamable HTTP MCP endpoint (initialize → `Mcp-Session-Id` → `tools/call`) |
+| `http://104.105.201.108/mcp/sse` + `/mcp/messages` | `/sse` + `/messages` | bearer | Legacy SSE transport |
+| `http://104.105.201.108/mcp/artifacts/...` | `/artifacts/...` | bearer | Static media streaming (MP4/PNG/WAV, range requests) |
+| `http://104.105.201.108/mcp/studio` | `/studio` | open (prompts) | Studio console |
 
-Token: `ssh ops-vps "grep MCP_HTTP_TOKEN /srv/toolzhub/mcp/.env"`.
-Caveat: plain HTTP, so the token travels unencrypted; acceptable while
-`STUDIO_LIVE=0` and no provider keys are on the box. Move to the
-Cloudflare HTTPS hostname for production use.
+- `/mcp/bridge/*` is denied from the public internet (local write path).
+- Token: `ssh ops-vps "grep MCP_HTTP_TOKEN /srv/toolzhub/mcp/.env"` (never commit
+  or print it; send as `Authorization: Bearer <token>` or `X-Mcp-Token`).
+- Caveat: plain HTTP, so the token travels unencrypted. Move to the Cloudflare
+  HTTPS hostname once the tunnel routes nginx.
+
+## Client CLIs & batch rendering
+
+`scripts/lib/mcp_client.mjs` speaks the Streamable HTTP transport (initialize
+handshake, `Mcp-Session-Id`, JSON/SSE responses, 404 session re-init). Both CLIs
+default to the VPS base URL and read `MCP_URL` / `MCP_HTTP_TOKEN` from the env.
+
+```bash
+# Resumable, bounded-concurrency batch render (default lane omni, concurrency 4)
+node scripts/film-batch.mjs --film-id my_film --concurrency 4 --max-retakes 1 --assemble
+
+# Full pipeline (film_create → shot_create → optional render_batch → assemble →
+# publish → link lane); downloads the rough cut via /artifacts/* for the sidecar
+node scripts/film-pipeline.mjs --film-id my_film --title "..." --logline "..." \
+  --shots shots.json --budget-usd 150 --render --allow-unkept --deliver-channel <id>
+
+# Dry-run plans need no token or network
+node scripts/film-batch.mjs --film-id my_film --dry-run
+```
+
+`render_batch` skips completed shots with living artifacts, adopts in-flight
+jobs, waits for `continuous` parents' `tail_frame.png`, retakes QC-rejected
+takes up to `max_retakes`, and stops on budget exhaustion. Pass `--submit-only`
+to submit handles and poll later.
+
+## GCS lifecycle for Omni renders
+
+Omni `delivery=uri` writes finished videos to `gs://toolzhub-studio-omni/omni/`.
+Apply a 7-day delete rule (run on the VPS where ADC is mounted, or locally with
+`GOOGLE_APPLICATION_CREDENTIALS`):
+
+```bash
+node scripts/gcs-lifecycle.mjs --bucket toolzhub-studio-omni --age-days 7 --prefix omni/
+```
+
+The script refreshes an ADC access token (authorized_user or service_account),
+`PATCH`es the bucket lifecycle, and verifies with `GET`; tokens are never printed.
 
 ## Verified locally on the box
 

@@ -50,7 +50,7 @@ describe('StudioHttpServer', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.status).toBe('ok');
-    expect(data.version).toBe('1.1.0');
+    expect(data.version).toBe('1.2.0');
     expect(data.studioRoot).toBeUndefined();
   });
 
@@ -494,7 +494,7 @@ describe('StudioHttpServer', () => {
     expect(body).toEqual({
       service: 'frontier-studio-mcp',
       mode: 'hybrid-studio-and-mcp',
-      version: '1.1.0',
+      version: '1.2.0',
       endpoints: {
         studio_ui: '/studio',
         landing_ui: '/landing',
@@ -541,7 +541,7 @@ describe('StudioHttpServer', () => {
     await client.connect(transport);
     try {
       const listed = await client.listTools();
-      expect(listed.tools.length).toBe(71);
+      expect(listed.tools.length).toBe(72);
       const created = await client.callTool({
         name: 'film_create',
         arguments: { film_id: 'film_sse', title: 'SSE Test', logline: 'Headless SSE roundtrip', budget_usd: 10 },
@@ -560,7 +560,7 @@ describe('StudioHttpServer', () => {
     await client.connect(transport);
     try {
       const listed = await client.listTools();
-      expect(listed.tools.length).toBe(71);
+      expect(listed.tools.length).toBe(72);
       const created = await client.callTool({
         name: 'film_create',
         arguments: { film_id: 'film_streamable', title: 'Streamable Test', logline: 'Headless streamable roundtrip', budget_usd: 10 },
