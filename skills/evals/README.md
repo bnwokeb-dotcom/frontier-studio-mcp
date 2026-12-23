@@ -1,10 +1,11 @@
-# Directing-skill evals
+# Production-skill evals
 
-Deterministic eval definitions for the five directing skills in
-`.agents/skills/` (mythic-story-architect, mythic-cinematographer-dp,
-subtext-screenplay-writer, soundstage-post-supervisor,
-youtube-thumbnail-packaging-director) — the counterpart to
-`skills/grand-dialogue/evals/`, but machine-gradable.
+Deterministic eval definitions for the seven production skills in
+`.agents/skills/` (mythic-story-architect, creature-character-designer,
+subtext-screenplay-writer, mythic-cinematographer-dp,
+soundstage-post-supervisor, youtube-packaging-director,
+frontier-mcp-producer) — machine-gradable, the counterpart to
+`skills/grand-dialogue/evals/`.
 
 ## Layout
 
@@ -12,6 +13,8 @@ youtube-thumbnail-packaging-director) — the counterpart to
   and `checks` (`contains` / `not_contains` / `regex`, case-insensitive).
   Checks use positive, skill-law vocabulary so a faithful output can pass
   them; they pin presence of the law's artifacts, not prose quality.
+- Trigger-accuracy matrix: `.agents/skills/trigger_evals.json`
+  (20 prompts: positive + near-miss distractors across all 7 skills).
 
 ## Running
 
@@ -31,14 +34,18 @@ youtube-thumbnail-packaging-director) — the counterpart to
 
 ## Status
 
-Definitions + grader shipped with tests (`test/skills-eval.test.ts`).
+Definitions + grader shipped with tests (`test/skills-eval.test.ts`,
+`test/skills-scripts.test.ts`).
 
-First partial run filed at `skills/eval-runs/2026-12-21-partial/`: 3 of 10
-outputs captured (all baseline/without-skill; the with-skill generations hit
-a provider usage limit). Baseline scored 9/34 checks; with-skill is 0/10
-present. **No with-vs-without conclusion exists yet** — rerun generation
-when quota is available and grade with
-`node scripts/skills-eval.mjs skills/eval-runs/<date>/`.
+- 2026-12-21: eval definitions + grader shipped for the original five skills.
+- 2026-12-22 measured run: 34/34 checks with-skill vs 27/34 baseline; the full
+  run lives under `skills/eval-runs/` (the first partial capture at
+  `skills/eval-runs/2026-12-21-partial/` has all baseline outputs and no
+  with-skill outputs because generation hit a provider usage limit).
+- 2026-12-23: the two new skills (`creature-character-designer`,
+  `frontier-mcp-producer`) received eval definitions, and the YouTube skill
+  evals moved to `youtube-packaging-director`; **live generation for these
+  new cases is pending**.
 
 Run outputs live under `skills/eval-runs/` (never inside `skills/evals/`:
 the grader treats every directory there as a skill definition).

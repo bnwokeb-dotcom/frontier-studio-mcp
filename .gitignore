@@ -13,3 +13,6 @@ studio_data/
 .worktrees/
 # Local-only clones/sfx-kit runtime cache (never tracked)
 clones/
+# Python bytecode from skill gate scripts
+__pycache__/
+*.pyc

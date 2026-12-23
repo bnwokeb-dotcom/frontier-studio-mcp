@@ -1,34 +1,37 @@
 ---
 name: subtext-screenplay-writer
-description: Use when scripting dialogue, action lines, cold opens, or beat-by-beat scenes for grand Dark Mythological films before Shot Table Paper-Render or TTS synthesis.
+description: Use when writing or rewriting a dialogue scene, spoken lines, a tense exchange, a silent visual sequence, or deciding whether a scene should be silent at all, for dark mythological films before voice synthesis or shot prompting. Also use when stripping AI aphorisms or stiff speech out of existing lines. Do not use for act structure, beat sheets, camera lens tables, titles, or thumbnails.
 ---
 
-# Subtext Screenplay Writer (Anti-Aphorism & Anti-Uncanny Edition)
+# Subtext Screenplay Writer (Visual-First & Natural Human Speech)
 
-## Overview
-Write lean, mute-readable theatrical cinema built on **70% physical action & ritual weight and 30% tactic-driven dialogue**. Every scene flips power; characters speak only to gain leverage, conceal guilt, or mask terror — never to recite lore or trailer slogans.
+Write **mute-readable cinema** where **70–85% of runtime works with zero language** (proving global reach like *Relatos de Eterya*'s `6.86M` non-verbal hit). When characters *do* speak, write **plain, uneven, natural human conversation** — never AI trailer aphorisms, never `"not X, but Y"` antitheses, never symmetrical speeches.
 
-## Iron Laws — No Exceptions
-1. **70/30 Action-to-Dialogue Rule:** ~70% of runtime MUST play cleanly muted (forging, blood-sealing, weight-bearing, eye shifts, breath vapor, silence). Zero "talking heads in rooms."
-2. **Scene Turn Grid First:** Before writing a single line, declare `Objective`, `Obstacle/Tactic`, `Suppressed Physical Behavior`, `Value Before -> Value After`, and exact `Turn`. If polarity does not flip, cut the scene.
-3. **Zero Exposition, Zero LLM Mottoes, Zero Purple Prose:**
-   - **BANNED:** `"In a world..."`, `"As you know..."`, `"For centuries..."`, symmetrical antitheses (`"X does not die… it dies when…"`), generic gravity clichés (`"This ends tonight"`, `"Look at me"`), and emotion-summary verbs (`her face fell`, `he felt dread`).
-   - **REQUIRED:** Concrete tools, numbers, wounds, names, and physical consequences (`"The silver cooled before the seal set. Reheat the crucible."`).
-4. **Anti-Uncanny Dialogue Blocking:** Never write a multi-sentence monologue while a character stares straight at lens. Pair every spoken beat (`<= 18` words per shot) with **physical task business**, **OTS/profile staging**, or **listener reaction cuts** (`others_idle_business` always populated).
-5. **Hard Validation:** Every sequence MUST compile cleanly through `scanDialogueLine`, `shot_table_validate`, and `sequence_state_plan`.
+## Scene Construction Recipe (In Order)
+1. **Silent-First Test:** Decide first if the scene needs *any* dialogue. If physical action, props, and eye contact tell the turn cleanly, write **0 lines** (`[NON-VERBAL]` — global reach, zero lip-flap uncanny valley).
+2. **Scene Turn Grid (Required if speaking):** Declare `Objective` · `Obstacle/Tactic` · `Physical Task Business` · `Value Before -> After` · `Single Knife Beat` (the one line or gesture where the real stake lands).
+3. **Natural Human Dialogue Rules:**
+   - **Contractions & Friction:** Use plain spoken English (`didn't`, `won't`, `look`, `hold on`), **unfinished sentences** when pressured, **interruptions**, and **1- to 8-word fragments**.
+   - **Answer Sideways:** Powerful speakers answer a *different* question or state a mundane task; desperate speakers answer too fast.
+   - **Concrete Over Abstract:** Talk about *tangible objects, numbers, wounds, dates, wet ink, ash, locks* — never abstract essays about `"destiny"`, `"mercy"`, `"the leash"`, or `"the blight"`.
+   - **One Task Per Line:** Give every speaker and listener physical hand business while talking (scraping wax, pulling a rope, tending a burn).
 
-## Three Permitted Voice Registers
-- **Calculated Authority (Institutional / Prelate):** Unhurried protocol or historical tradecraft hiding a lethal trap (`"Fourteenth-dynasty foundrymen removed their helms before crossing the threshold. Molten iron seals visor slits in three seconds."`).
-- **Laconic Grit (Hunter / Soldier):** Under 8 words; concrete physical stakes (`"The ash is cold."` / `"Open the grate."`).
-- **Pure Physical Behavior:** Zero words; camera holds on scarred fingers wiping soot off a silver reliquary clasp.
+## Deterministic AI-Slop Scanner Gate (Mandatory)
+Every spoken scene MUST be checked with the bundled zero-dependency scanner before locking:
+```bash
+python scripts/dialogue_scanner.py --file <scene_lines.txt> --max-words 18
+```
+- **Zero tolerance** for `antithesis-motto` (`"not X, but Y"` / `"You're not starving a monster; you're renewing your leash"`), `abstract-motto`, `banned-lexicon`, `exposition-to-intimate`, or `too-long` (`> 18` words/take).
+- **Blind Attribution Check:** Strip speaker names; a cold reader must correctly identify speakers with `<= 1` error (if every character sounds equally articulate, rewrite voices immediately).
 
-## Red Flags — Rewrite Immediately If Caught
-| AI Slop Failure | Fix |
+## Hard Prohibitions & Baseline Rationalization Table
+| Baseline Failure Found in RED Eval | Fix |
 | --- | --- |
-| Opening narration summarizing 500 years of war | Cut VO; open Shot 01 on an irreversible ritual or physical breach. |
-| Character naming feelings (`she looks terrified`) | Physical indicator (`knuckles whiten on wool cloak; breath catches in cold air`). |
-| Every character speaks in identically polished sentences | Differentiate via `DialogueDNA`: one clipped, one evasive/procedural, one halting under guilt. |
-| Static 2-person conversation with empty background | Assign live physical business to both speaker and listener (`blacksmith plunges tongs into oil; apprentice shifts lantern`). |
+| *"These aren't containment seals, Kaer. They're tap-lines."* | Classic AI `"not X, Y"` reveal. Show the pipe pumping golden sap; let her say *"Look under the seam."* |
+| *"Every whisper down here was shaped to sound like mercy..."* | Trailer aphorism / purple prose. Replace with plain human warning: *"Stop touching it."* |
+| *"That silver burned at Ashenford. Who robbed her pyre?"* | Stiff lore-exposition line. Replace with reaction + 4 plain words: *"Where'd you get that?"* |
+| Every character delivers polished 12-word complete sentences | Break loser sentences, add `[BEAT — no answer]`, differentiate cadence sharply. |
 
-**WORKED EXAMPLES:** Load [worked-script-rewrites.md](references/worked-script-rewrites.md) for Amateur-to-Theatrical diffs and phonetic `[breath]`/`[pause:]` markup.  
-**NEXT REQUIRED SKILL:** `mythic-cinematographer-dp` once `shot_table_validate` returns `passed: true`.
+**References:** [worked-script-rewrites.md](references/worked-script-rewrites.md) (before/after diffs + TTS cues) · [ai-phrase-banlist.md](references/ai-phrase-banlist.md).  
+**Evals:** Golden test cases in [../../../skills/evals/subtext-screenplay-writer/evals.json](../../../skills/evals/subtext-screenplay-writer/evals.json).  
+**Next Skill:** `mythic-cinematographer-dp` once scanner returns `passed: true`.

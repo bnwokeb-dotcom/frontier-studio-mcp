@@ -10,10 +10,12 @@ const grader = resolve(process.cwd(), 'scripts/skills-eval.mjs');
 const evalsRoot = resolve(process.cwd(), 'skills/evals');
 const EXPECTED_SKILLS = [
   'mythic-story-architect',
-  'mythic-cinematographer-dp',
+  'creature-character-designer',
   'subtext-screenplay-writer',
+  'mythic-cinematographer-dp',
   'soundstage-post-supervisor',
-  'youtube-thumbnail-packaging-director',
+  'youtube-packaging-director',
+  'frontier-mcp-producer',
 ];
 
 async function runGrader(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -27,7 +29,7 @@ async function runGrader(args: string[]): Promise<{ code: number; stdout: string
 }
 
 describe('skills eval definitions', () => {
-  it('ships valid deterministic evals for all five directing skills', async () => {
+  it('ships valid deterministic evals for all seven production skills', async () => {
     const dirs = (await readdir(evalsRoot, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
     expect(dirs).toEqual([...EXPECTED_SKILLS].sort());
     for (const skill of EXPECTED_SKILLS) {

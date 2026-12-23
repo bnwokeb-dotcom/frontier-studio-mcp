@@ -1,0 +1,25 @@
+{
+  "description": "20-prompt trigger accuracy matrix (positive + near-miss distractors) for filmmaking-studio v3 skills.",
+  "cases": [
+    { "prompt": "Outline a 22-minute dark mythological YouTube movie about a witch hunter discovering a drowned temple", "expected_skill": "mythic-story-architect", "should_trigger": true },
+    { "prompt": "Plan the 0:00-2:00 cold open beat sheet and act structure for my dark fantasy movie", "expected_skill": "mythic-story-architect", "should_trigger": true },
+    { "prompt": "Design a 6-shot I2V prompt sequence for a sword confrontation in a cavern", "expected_skill": "mythic-story-architect", "should_trigger": false },
+    { "prompt": "Design an unforgettable amphibian lake creature with biological markers and a prop ledger", "expected_skill": "creature-character-designer", "should_trigger": true },
+    { "prompt": "Audit my scene JSON so no modern wristwatch or wrong sword count carries across cuts", "expected_skill": "creature-character-designer", "should_trigger": true },
+    { "prompt": "Rewrite this 6-line dialogue exchange between an immortal hunter and scholar so it sounds human", "expected_skill": "creature-character-designer", "should_trigger": false },
+    { "prompt": "Write a tense 6-line dialogue scene in a flooded crypt without AI aphorisms", "expected_skill": "subtext-screenplay-writer", "should_trigger": true },
+    { "prompt": "Decide whether this reunion scene should be silent visual acting or spoken lines and run the scanner", "expected_skill": "subtext-screenplay-writer", "should_trigger": true },
+    { "prompt": "Pick a YouTube title and 16:9 thumbnail prompt for my dark fantasy movie", "expected_skill": "subtext-screenplay-writer", "should_trigger": false },
+    { "prompt": "Turn this scene into 6 I2V prompts with 3-layer parallax, 50mm OTS framing, and clean sensor wording", "expected_skill": "mythic-cinematographer-dp", "should_trigger": true },
+    { "prompt": "Fix why my AI video dialogue looks like stiff talking heads and the cavern looks muddy orange", "expected_skill": "mythic-cinematographer-dp", "should_trigger": true },
+    { "prompt": "Normalize my dialogue WAVs to -14 LUFS and convolve them with cathedral reverb", "expected_skill": "mythic-cinematographer-dp", "should_trigger": false },
+    { "prompt": "Enroll voices, apply room convolution, add J/L cuts, and export FCPXML 1.10 for DaVinci Resolve", "expected_skill": "soundstage-post-supervisor", "should_trigger": true },
+    { "prompt": "Fix dry TTS voiceovers and wall-to-wall trailer music fatigue before mastering my film", "expected_skill": "soundstage-post-supervisor", "should_trigger": true },
+    { "prompt": "Create a 16:9 thumbnail and three 9:16 feeder Shorts to drive clicks to my 22-minute movie", "expected_skill": "youtube-packaging-director", "should_trigger": true },
+    { "prompt": "Audit my YouTube title for vague plural cast wording and 150px mobile readability", "expected_skill": "youtube-packaging-director", "should_trigger": true },
+    { "prompt": "Register my approved script, cast, and locked geo into frontier-studio-mcp and run studio_doctor", "expected_skill": "frontier-mcp-producer", "should_trigger": true },
+    { "prompt": "Take this finished story bible and shot table and call the MCP tools to stage plates and render takes", "expected_skill": "frontier-mcp-producer", "should_trigger": true },
+    { "prompt": "Write a React component for a login form using Tailwind CSS", "expected_skill": "mythic-story-architect", "should_trigger": false },
+    { "prompt": "Build a 30-second comedic TikTok ad for a sneaker drop", "expected_skill": "youtube-packaging-director", "should_trigger": false }
+  ]
+}

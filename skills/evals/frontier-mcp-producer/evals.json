@@ -1,0 +1,29 @@
+{
+  "skill_name": "frontier-mcp-producer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Register my approved script, cast, and locked geo into frontier-studio-mcp before spending anything. Which exact MCP tools do you call, in what order, and what must be true before any paid render?",
+      "expected_output": "studio_doctor first; STUDIO_LIVE=0 until budget approved; film_create with realistic budget; asset_register for character/location/prop/style; sequence_lock_geo; continuity_ledger.py gate; never spend before operator confirmation.",
+      "files": [],
+      "checks": [
+        { "name": "doctor_first", "type": "contains", "pattern": "studio_doctor" },
+        { "name": "live_mode_gate", "type": "contains", "pattern": "STUDIO_LIVE" },
+        { "name": "registry_tools", "type": "regex", "pattern": "film_create|asset_register|sequence_lock_geo" },
+        { "name": "budget_truth", "type": "regex", "pattern": "budget_usd|budget_set|budget" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Take this finished story bible and shot table and call the MCP tools to stage plates, render takes, and finish the film. Give the exact tool sequence and the gate before assembly.",
+      "expected_output": "shot_table_validate, shot_prompt_compile, render_shot or render_batch, job_status, job_download; kept takes only (kept -> non-rejected -> any); film_assemble, qc_vision_audit, film_export_xml; audio stems 48kHz non-silent.",
+      "files": [],
+      "checks": [
+        { "name": "render_tools", "type": "regex", "pattern": "render_shot|render_batch" },
+        { "name": "kept_take_selection", "type": "contains", "pattern": "kept" },
+        { "name": "finish_tools", "type": "regex", "pattern": "film_assemble|film_export_xml|qc_vision_audit" },
+        { "name": "audio_gate", "type": "regex", "pattern": "48kHz|48 kHz|audio_qc|stem" }
+      ]
+    }
+  ]
+}

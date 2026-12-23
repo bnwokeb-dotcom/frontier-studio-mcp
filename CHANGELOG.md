@@ -6,6 +6,50 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Production skill chain v3 under `.agents/skills/`: seven skills covering
+  story → creature/character → script → camera/prompts → audio/post →
+  YouTube packaging → MCP production (`mythic-story-architect`,
+  `creature-character-designer`, `subtext-screenplay-writer`,
+  `mythic-cinematographer-dp`, `soundstage-post-supervisor`,
+  `youtube-packaging-director`, `frontier-mcp-producer`), each with a
+  deterministic zero-dependency Python gate: `retention_scorer.py`,
+  `continuity_ledger.py`, `bond_ledger.py`, `dialogue_scanner.py`,
+  `prompt_compiler.py`, `audio_qc.py`, `title_generator.py`.
+- Golden eval definitions for the two new skills
+  (`skills/evals/creature-character-designer/`,
+  `skills/evals/frontier-mcp-producer/`) and the 20-prompt trigger matrix
+  `.agents/skills/trigger_evals.json`.
+- `test/skills-scripts.test.ts`: executes every Python gate against fixtures
+  (pass and fail paths, exit codes) and validates `trigger_evals.json`.
+
+### Changed
+
+- `youtube-thumbnail-packaging-director` replaced by
+  `youtube-packaging-director` (title generator, 27-check thumbnail gate,
+  feeder funnel).
+- `frontier-mcp-producer` tool map corrected to the complete **72-tool**
+  inventory with per-lane pricing (Nano Banana 3 1K/2K/4K, Gemini image,
+  Omni Flash 360p–4K, Veo 3.1, Vultr tiers, TTS lanes).
+- `README.md` tool reference expanded from 45 to all 72 tools across 9 lanes,
+  plus a Production Skills section.
+- `skills/evals/README.md` updated to seven skills and honest run status.
+
+### Fixed
+
+- Broken eval link in `subtext-screenplay-writer/SKILL.md`.
+- `bond_ledger.py` AFFECTION_PATTERNS mojibake entry and stale
+  `VIRAL_ENGINE.md` docstring references in `bond_ledger.py` /
+  `retention_scorer.py`.
+
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- `render_batch` bounded-concurrency resumable batch render loop, Streamable
+  HTTP MCP client, VPS batch/pipeline CLIs, and GCS lifecycle tooling.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

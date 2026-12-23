@@ -1,0 +1,29 @@
+{
+  "skill_name": "creature-character-designer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Design an iconic amphibian lake creature that can bond with a lone fisherman for a 22-minute dark mythological film. Give the 5-block dossier: descriptor, creature anatomy, biological_markers, voice/acting, and the prop/wardrobe ledger rules.",
+      "expected_output": "Face-first bondable anatomy with wet reflective eyes (no glowing LED eyes); biological_markers with iris_hex, bone_structure, signature_marks, ancestry, locomotion, height_cm; 5 named gestures; prop math in + gained - lost - destroyed == out; anachronism/wardrobe ledger; continuity_ledger.py gate.",
+      "files": [],
+      "checks": [
+        { "name": "biological_markers_block", "type": "regex", "pattern": "biological_markers|iris_hex|bone_structure" },
+        { "name": "gesture_library", "type": "regex", "pattern": "gesture" },
+        { "name": "prop_math_ledger", "type": "regex", "pattern": "in\\s*\\+\\s*gained|prop math|continuity_ledger" },
+        { "name": "no_glowing_orb_eyes", "type": "not_contains", "pattern": "glowing eyes" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Audit this scene ledger before sheet generation: scene 1 has 3 falcons in, 1 destroyed, out 2; scene 2 has 2 falcons in, 1 lost, out 2; the mother wears a modern wristwatch while caught in the fishing net; 5 characters stand in the foreground.",
+      "expected_output": "Flags the scene 2 prop math mismatch (2-1=1 != 2), the modern wristwatch anachronism on the mother, and the >3 foreground subject cap; prescribes running continuity_ledger.py and bond_ledger.py.",
+      "files": [],
+      "checks": [
+        { "name": "prop_math_error", "type": "regex", "pattern": "2\\s*-\\s*1\\s*=\\s*1|mismatch|carry-over" },
+        { "name": "anachronism_caught", "type": "regex", "pattern": "watch|anachron" },
+        { "name": "foreground_cap", "type": "regex", "pattern": "foreground|max 3|1-2|1\\u20132" },
+        { "name": "names_gate_script", "type": "regex", "pattern": "continuity_ledger\\.py|bond_ledger\\.py" }
+      ]
+    }
+  ]
+}

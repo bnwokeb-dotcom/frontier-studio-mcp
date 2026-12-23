@@ -35,7 +35,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 
 ## Tools (72)
 
-### Registry Core (8)
+### Registry Core & Pre-Flight (12)
 
 | Tool | Description |
 | --- | --- |
@@ -47,18 +47,23 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `shot_update` | Patch a shot (`id` is immutable; geo locks re-verify verbatim; `audio_block` merges per-key; unknown patch keys are refused). |
 | `shot_show` | Read the full shot record (status, geo, refs, camera, cinematics, audio, takes). |
 | `sequence_lock_geo` | Lock a sequence's spatial `geo_block` verbatim across every shot in the sequence. |
+| `budget_set` | Sets or updates the hard budget cap (`budget_usd`) on a film record so pre-flight spend limits stay accurate. |
+| `asset_list` | Lists all registered characters, locations, props, and styles in the film with sheet/plate/voice-lock readiness flags. |
+| `shot_list` | Lists registered shots in the film (optionally filtered by sequence or status) with continuity chaining and latest QC verdict. |
+| `studio_doctor` | Runs a pre-flight production environment diagnostic checking FFmpeg/FFprobe, writable `STUDIO_ROOT`, active credentials, Chrome Bridge status, and active film health. |
 
-### Zero-API Google AI Pro Bridge & Prompt Tools (5)
+### Zero-API Google AI Pro Bridge & Prompt Tools (6)
 
 | Tool | Description |
 | --- | --- |
 | `flow_prompt_sheet` | Compiles a 4K `#e8e8e8` headless 3-panel character turnaround prompt for `flow.google` (Nano Banana 2.5) with biological markers; optionally queues to `frontier-flow-bridge`. |
 | `flow_prompt_plate` | Compiles a 2.39:1 Panavision C-Series motivated-light master location plate prompt with `geo_block.md`; optionally queues to Chrome bridge. |
+| `flow_prompt_video` | Compiles a zero-API Veo/Flow video generation prompt from a registered shot (sequence/location `geo_block`, stripped TTS dialogue tags, sheet/plate attach paths); optionally queues to Chrome bridge. |
 | `studio_prompt_dialogue` | Compiles a Reddington-cadence `[breath]` / `[pause: 800ms]` vocal script for `aistudio.google.com` (`Charon`, `Fenrir`, `Aoede`, `Puck`, `Kore`); optionally queues to Chrome bridge. |
 | `bridge_status` | Reports live `frontier-flow-bridge` extension connectivity, heartbeats, and pending/claimed/completed job counts. |
-| `bridge_job_result` | Polls a queued Chrome bridge job (`flow_sheet`, `flow_plate`, `aistudio_voice`) for saved `output_path`, dimensions/sample-rate, and `artifact_url`. |
+| `bridge_job_result` | Polls a queued Chrome bridge job (`flow_sheet`, `flow_plate`, `flow_video`, `aistudio_voice`) for saved `output_path`, dimensions/sample-rate, and `artifact_url`. |
 
-### Image, Pre-Vis & Staging Lane (6)
+### Image, Pre-Vis & Staging Lane (9)
 
 | Tool | Description |
 | --- | --- |
@@ -67,9 +72,12 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `character_sheet_build` | Optional billed Gemini 3-panel headless turnaround sheet generation (`sheet.png` + `interaction.md`). |
 | `keyframe_build` | Optional billed Gemini motivated-light location plate generation (`plate.png` + `interaction.md`). |
 | `staging_build` | Optional billed two-character spatial composition onto a location plate before video generation. |
-| `storyboard_build` | Optional billed `2x2` / `2x3` / `2x4` sequence storyboard contact sheet generation. |
+| `storyboard_packet` | Builds a story-mode storyboard packet for a sequence: requires a dramatic question, assigns beat functions per shot, compiles first/last-frame panel prompts through the render compiler. |
+| `storyboard_build` | Optional billed `2x2` / `2x3` / `2x4` sequence storyboard contact sheet generation, optionally sliced into panels. |
+| `previz_submit` | Queues a Blender previz render (Colab T4 worker) for a shot over the GCS render queue; zero generation cost. |
+| `previz_fetch` | Polls the GCS queue for a previz job; downloads `previz.mp4` + `camera.json` into the film renders dir and probes the video. |
 
-### Video Lane — Vultr MiniMax H3 / Vertex / Omni (5)
+### Video Lane — Vultr MiniMax H3 / Vertex / Omni (6)
 
 | Tool | Description |
 | --- | --- |
@@ -78,18 +86,49 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `job_status` | Polls Vultr job status + progress + `expires_in_hours`; automatically issues an idempotent `refund` line if a job failed, expired, or was cancelled. |
 | `job_download` | Downloads finished MP4, validates stream via `ffprobe`, runs automated FFmpeg signal/motion QC (`auditTake` `>= 8.5` for `kept`), extracts `tail_frame.png`, and reconciles actual `usage.cost`. |
 | `repair_shot` | Submits billed child render (`extend` from parent final frame or `restyle` from plate) with `parent_job_id` lineage. |
+| `video_import` | Ingests an externally rendered MP4/MOV take (Google Flow Veo, BytePlus Lumina Seedance) at `$0` API cost; validates via `ffprobe` and extracts `tail_frame.png` for chaining. |
 
-### Audio & Soundstage Lane (5)
+### Continuity & Paper-Render Lane (6)
+
+| Tool | Description |
+| --- | --- |
+| `sequence_state_plan` | Initializes or updates Sequence Project State, enforces Director's Read, validates the Shot Table Paper-Render against Three-Tier Action Hierarchy and Direction Traps. |
+| `sequence_take_record` | Records take review (`accept`, `accept_with_deviation`, `repair`, `reject`) with `observed_end_state`, updating canonical continuity and whether the next shot chains via tail frame or re-anchors. |
+| `shot_prompt_compile` | Compiles a Lumina / Seedance 2.5 prompt with verbatim `@character` / `@Image` / `@Video` / `@Audio` Transfer & Ignore contracts, checks Direction Traps, and injects Sequence Project State continuity locks. |
+| `character_voice_enroll` | Locks a character's permanent Dual-Anchor Vocal Identity (`voice_sample.wav` normalized to 48kHz PCM mono + `voice_profile.json` + optional ElevenLabs clone ID). |
+| `shot_table_validate` | Runs Paper-Render continuity linting over a proposed Shot Table (floor plan, 7-cell completeness, Three-Tier Action Hierarchy, Direction Traps, Director Read) before creating shots. |
+| `director_desk_stage` | Compiles 3D Director's Desk character marks and camera positions into a cardinal spatial `geo_block` draft and validates 180-degree Line-of-Action side preservation. |
+
+### Audio, Voice & Captions Lane (16)
 
 | Tool | Description |
 | --- | --- |
 | `dialogue_import` | Zero-API ingestion of `aistudio.google.com` or local captures (`.wav`/`.mp3`/`.ogg`/`.webm`/`.m4a`/`.flac`): verifies non-silent audio via `ffprobe`/`volumedetect` (`> -75 dB`) and normalizes to `-16 LUFS`, `48kHz` 16-bit mono PCM WAV. |
 | `dialogue_render` | Optional billed 48kHz WAV vocal synthesis via Google Cloud TTS or ElevenLabs mapped to character `voice_profile.json`. |
+| `dialogue_table_read` | Table-reads a sequence: estimates every dialogue line duration, scans lines against the kill list, measures existing stems via `ffprobe`, flags shots whose dialogue overflows their duration. |
 | `soundscape_build` | Synthesizes sculpted ambient room-tone & Foley beds via FFmpeg `anoisesrc` filters (or loops `source_audio_path`) into 48kHz stereo WAV. |
 | `acoustic_match` | Convolves dialogue stems with physical room filters (`snow_forest`, `stone_cavern`, `wooden_cabin`, `interior_hall`, `open_field`) and normalizes to `-14 LUFS`. |
 | `score_arrange_dynamic` | Executes FFmpeg `filter_complex` multi-state stem mixing (`felt_whisper`, `creeping_dread`, `epic_swell`, `vacuum_silence`) with EBU R128 `-23 LUFS` mastering (`score_master.wav`). |
+| `music_bridge_dispatch` | Compiles dramatic tension-state prompts for Suno/Udio stems under `audio/stems/`, optionally queuing jobs to the bridge so `score_arrange_dynamic` mixes real stems. |
+| `voice_enroll_character` | Enrolls a character voice: validates a reference stem, normalizes to 24kHz mono LINEAR16, registers it as an artifact and appends an immutable versioned `voice_lock_id` to the Voice Bible. |
+| `voice_list_locks` | Lists the Voice Bible locks of one character (or every enrolled character in the film), marking the active lock. |
+| `voice_verify_asset` | Checks that an audio file IS a character reference stem for a voice lock (sha256 + duration; byte identity only). |
+| `voice_synthesize_line` | Synthesizes one dialogue line with a character voice lock enforced: refuses without a valid lock, applies the lock provider/voice, bills and ledgers the call, registers the stem carrying the lock id. |
+| `audio_package_scene_stems` | Bundles a scene audio package with exact timeline offsets (ms): per-shot dialogue stems, soundscapes, score master, and duck windows for music under dialogue. |
+| `dialogue_transcribe` | Word-level transcript of a dialogue stem: forced-aligns a known TTS script offline (WER 0 by construction) or transcribes with Gemini. |
+| `captions_build` | Builds word-timed captions from a transcript: SRT plus kinetic ASS (3-word punch phrasing, spring pop, hook card) for Shorts/Reels/TikTok. |
+| `captions_verify` | Verifies a transcript against the known TTS text: word error rate with substitution/insertion/deletion counts; passes only at WER 0. |
+| `film_caption` | Attaches captions to a cut: writes an SRT sidecar next to the video, or burns the kinetic ASS captions into a new MP4 with FFmpeg. |
 
-### Cutting Room, Editorial & QC (6)
+### SFX Lane (3)
+
+| Tool | Description |
+| --- | --- |
+| `sfx_search` | Searches the 320-sound CC0 48kHz Studio SFX Kit and Viral Creator Preset Pack by on-screen moment, category, or viral preset. |
+| `sfx_fetch_api` | Generates custom AI sound effects via ElevenLabs Sound Effects API v2 OR searches & downloads real organic SFX via Freesound API v2 / SFX Kit CDN, normalized to 48kHz stereo WAV. |
+| `sfx_spot_video` | Spots multiple sound effects onto a video or audio file at exact sync-point timestamps (automatic speech ducking + EBU R128 mastering) via FFmpeg. |
+
+### Cutting Room, Editorial, Visual QC & Publish (12)
 
 | Tool | Description |
 | --- | --- |
@@ -98,7 +137,34 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `film_grade` | Applies Hollywood film stock emulation (`kodak_vision3_500t`, `arri_alexa35_logc4`, `fuji_eterna`, `bleach_bypass`, `tri_x_35mm`), photochemical grain, era styling, and aspect ratio masking via FFmpeg. |
 | `shot_lipsync` | Synchronizes and multiplexes 48kHz dialogue WAV stems onto rendered shot MP4s via FFmpeg. |
 | `shot_continuity_plan` | Evaluates camera vectors, framing, and 180-degree eyeline axis between shots to advise `CHAIN_TAIL_FRAME` vs `CUT_TO_STAGING_PLATE`. |
+| `qc_lint_shot` | Lints a shot contract before generation: rejects conflicting camera moves, speaking shots without character refs, unverified voice locks, stuffed anatomy negatives, and incomplete lighting contracts. |
+| `project_get_manifest` | Exports the project manifest as JSON: film meta, assets, shots with resolved takes, clips, audio stems, and capability flags for the lock subsystems. |
+| `visual_lock_bible` | Declares (or re-declares) a scene lighting contract as an immutable version: key direction, color temperature, shadow hardness, exposure lock, and forbidden shifts; returns the stable `lighting_hash`. |
+| `visual_check_lighting` | Measures a candidate render against a baseline frame (approved keyframe or plate) with FFmpeg `signalstats` and names only the lighting shifts the scene contract forbids. |
+| `visual_approve_keyframe` | Approves a still as the shot keyframe under the scene active lighting contract: measures frame statistics, registers it as an artifact, and records `lighting_hash` + sha256. |
 | `qc_vision_audit` | Runs automated `ffprobe` + FFmpeg `blackdetect` / `freezedetect` stream integrity verification on rendered MP4s and rough cuts. |
+| `film_publish` | Uploads assembled masters, graded clips, or FCPXML/OTIO timelines from `STUDIO_ROOT` to Cloudflare R2 CDN via SigV4 PUT and returns shareable public URLs. |
+
+### Feeder Shorts (2)
+
+| Tool | Description |
+| --- | --- |
+| `clip_plan_viral` | Scores highlight virality, generates 3 A/B opening hook variants, computes dead-air jump cuts, calculates smooth exponential 9:16 dynamic reframe keyframes, and compiles an FFmpeg Viral Short production plan. |
+| `clip_render_viral` | Executes end-to-end 9:16 viral vertical clip rendering via FFmpeg: piecewise-interpolated dynamic subject crop, kinetic word-level ASS subtitle burn-in, automated sync-point trending SFX spotting, EBU R128 `-14 LUFS`. |
+
+## Production Skills (Story → Finished Prompts)
+
+Seven production skills ship under [`.agents/skills/`](.agents/skills/), each with a deterministic zero-dependency Python gate and golden evals in [`skills/evals/`](skills/evals/README.md):
+
+1. `mythic-story-architect` → `retention_scorer.py` (score beat sheet before spend)
+2. `creature-character-designer` → `continuity_ledger.py` + `bond_ledger.py`
+3. `subtext-screenplay-writer` → `dialogue_scanner.py`
+4. `mythic-cinematographer-dp` → `prompt_compiler.py` (per-model payloads: Omni Flash, Veo 3.1, Nano Banana 3, MiniMax H3)
+5. `soundstage-post-supervisor` → `audio_qc.py`
+6. `youtube-packaging-director` → `title_generator.py`
+7. `frontier-mcp-producer` → 7-tier MCP execution sequence + [`mcp-tool-map.md`](.agents/skills/frontier-mcp-producer/references/mcp-tool-map.md)
+
+Skill-trigger matrix: [`.agents/skills/trigger_evals.json`](.agents/skills/trigger_evals.json).
 
 ## Directorial MCP Prompts (5)
 

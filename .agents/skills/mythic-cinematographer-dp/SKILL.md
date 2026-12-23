@@ -1,32 +1,83 @@
 ---
 name: mythic-cinematographer-dp
-description: Use when translating scripted scenes into camera blocking, creature visuals, lighting setups, Shot Table rows, or AI image/video prompts for grand Dark Mythological films.
+description: Use when turning scripted scenes into camera blocking, shot plans, framing, lens choice, lighting setups, or image-to-video (I2V) prompts for dark mythological AI films. Also use when diagnosing why footage looks wrong: stiff talking heads, muddy or orange lighting, floating camera, flat depth, flickering, or generic-looking renders. Do not use for story outlining, dialogue line polishing, or YouTube thumbnail titles.
 ---
 
-# Mythic Cinematographer (DoP — Theatrical Anti-Uncanny Standard)
+# Mythic Cinematographer (DoP — Anti-Uncanny & Fast-Cut I2V Standard)
 
-## Overview
-Eliminate "plastic AI uncanny valley", muddy black gloom, and rubber fight-morphing by combining **Roger Deakins' surgical contrast (*Sicario*)**, **Greig Fraser's monumental architectural scale (*Dune*)**, **Robert Eggers' tactile mud-and-iron realism (*The Northman*)**, and **3-layer parallax blocking** across discrete `3–5s` real-time clips.
+Produce **theatrical, uncanny-free AI cinematography** (*Sicario* × *Dune* × *The Northman*) structured for fast `3–5s` real-time YouTube editing and clean **Nano Banana 3 + Omni Flash 1.2 / Veo 3.1 / MiniMax H3** generation.
 
-## Iron Laws — No Exceptions
-1. **Kill Black-Mud Lighting:** Default exterior scenes to **high overcast chalk daylight (`5600K`)** or directional stone skylight shafts (`8:1` ratio). Never drown scenes in unmotivated orange campfire haze + neon fog; cap secondary brazier/torch bounce strictly `< 15%` key luminance so frames stay crisp at every screen size.
-2. **Locked 5-Surface Mineral Palette:** Obsidian Basalt (`#0D0F12`), Weathered Limestone (`#9B978C`), Oxidized Bronze (`#8C6B3F`), Parchment/Bone (`#D6CEBE`), and max ONE saturated anomaly accent (`<= 5%` frame).
-3. **Anti-Uncanny Human & Skin Law:** Never prompt *"flawless, stunning, model, photorealistic, hyperrealistic"*. Always specify **human imperfection**: uneven pores, chapped lips, wind-reddened knuckles, dark under-eye fatigue, stray damp hair, asymmetric scar tension, and sweat/soot in collar creases.
-4. **Anti-Uncanny Dialogue Camera Blocking:** NEVER shoot `10s` frontal talking heads (exposes AI jaw/lip stiffness). Shoot dialogue through **Over-The-Shoulder (`50mm` OTS)**, **3/4 profile**, **silhouetted doorway frames**, **reaction close-ups**, and **physical task business** (binding leather, sharpening steel, pouring ash) with `0.3s` J/L audio cuts.
-5. **Three-Layer Parallax & One Mechanical Vector Per `3–5s` Real-Time Clip:**
-   - Every moving shot defines **foreground occluder** (wet pillar, hanging chain, rain-blurred doorframe) + **midground subject** + **deep architectural background**.
-   - Max **one camera move** and **one primary mechanical action** per `3–5s` real-time clip (slow-motion combat is banned). Split action across `24mm Wide Geography -> 50mm Tactical Objective -> 50mm/85mm Macro Impact -> 50mm Reaction`.
-6. **Anatomical Creatures + Wet Reflective Eyes:** Ban glowing LED monster eyes and smooth rubber slime. Require deeply recessed wet corneal lenses reflecting overcast sky/flame, localized crevice oil sheen vs dusty chitin/bone plates, and backlit translucent membranes.
-7. **Purge Prompt Salad & Crowds:** NEVER write `65mm`, `8K`, `masterpiece`, `Unreal Engine`, `hyperrealistic`, `trending on ArtStation`. Cap foreground bodies to `1–2` hero subjects (`0` chaotic multi-limb crowd swarms) and close with `clean 35mm anamorphic digital sensor capture, zero cross-hatching or mesh lines`.
-8. **Spatial & MCP Staging Discipline:** Lock 3D coordinates via `director_desk_stage`, freeze set geometry via `sequence_lock_geo`, pass content-QC-gated 3-panel headless turnarounds + world-scale staged keyframes (`strict_staging`) before any video render, and never exceed chain depth `2–3` without canonical re-anchor.
+## Required Shot Plan Structure (Every Shot)
+1. **Lens & Cut Job:** `24mm` Wide Geography · `35mm` Moving/Interior Two-Shot · `50mm` OTS / Procedure / Macro-Safe Insert (prefer `50mm` over `85mm` when models flicker `3x` on tight macro).
+2. **Spatial & Continuity Lock:** State `sequence` `geo_block`, `camera_side` (`180°` preserved), `eyeline_target`, `seed` (locked per sequence), and `max_foreground_subjects <= 2` (`0` crowd blobs).
+3. **3-Layer Parallax:** Specify `Foreground Occluder` + `Midground Subject` + `Deep Background` on every moving shot so footage never floats like drone CGI.
+4. **Lighting & Sensor Hygiene:**
+   - Default to **overcast `5600K` daylight** or **single high directional skylight shaft** (`8:1` contrast, pale background mist for `50%+` silhouette legibility — **NO teal/orange cave mud**).
+   - Close stills with: `clean 35mm anamorphic digital sensor capture, uneven weathered skin with pores and fatigue, damp material wear, zero cross-hatching, zero mesh lines`.
+   - **BANNED TOKENS:** `8K`, `65mm`, `masterpiece`, `hyperrealistic`, `Unreal Engine`, `glowing runes`, `flawless skin`, `dramatic`, `cinematic lighting`.
+5. **I2V Motion-Only 3-Channel Format (For Staged First Frames):**
+   When animating a locked `plate.png` / staged first frame, write **ONLY motion** — never re-describe the room:
+   - `Camera:` one single move (or `locked tripod`)
+   - `Subject:` one clear real-time mechanical verb (zero slow-mo brawls)
+   - `Environment:` wind, rain, dust motes, cloak hem, flame flicker
+   - `Audio:` separate sentence describing ambient/Foley; speech uses **colon form without quotes** (`Kaelen says: Stop touching it.`)
+   - `Negative:` bare nouns only (`blur, extra fingers, flickering, glowing eyes, cross-hatching` — never `"no/don't"`).
 
-## Red Flags — Reject Prompt If Caught
-| Uncanny / Slop Pattern | Why It Fails | Exact Fix |
-| --- | --- | --- |
-| *"Hero stands centered talking to camera for 8 seconds"* | Triggers dead-eye AI lip-flap uncanny valley | Switch to `50mm OTS` or profile mid-task + reaction cut + `0.3s` J/L audio overlap |
-| *"Warrior blocks sword, spins, disarms two guards in slow motion"* | Multi-verb slow-mo causes limb fusion and rubber smear | Split into 4 real-time `3–4s` cuts via `shot_create` |
-| *"Dark moody fog with glowing red eyes, 8K hyperrealistic"* | Crushes contrast to grey mud + triggers cross-hatching grid | Overcast chalk/skylight beam + wet sky-reflecting cornea + clean sensor suffix |
-| *"Flawless face, smooth lighting"* | Plastic CGI skin | Prompt uneven pores, fatigue shadows, damp wool, cold breath vapor |
+## Deterministic Prompt Compiler (Mandatory — Never Hand-Write A Payload)
 
-**OPTICAL & CREATURE SPEC SHEETS:** Read [optical-and-creature-specs.md](references/optical-and-creature-specs.md).  
-**NEXT REQUIRED SKILLS:** `youtube-thumbnail-packaging-director` & `soundstage-post-supervisor`.
+Prose guidance cannot guarantee a model-optimal prompt. Compile it:
+
+```bash
+python scripts/prompt_compiler.py <shot.json> --model all
+```
+
+The compiler refuses any shot that violates the schema, and emits genuinely different payloads per lane:
+
+| Model | Payload shape it enforces |
+| --- | --- |
+| **Omni Flash 1.2** | Scope → subject → action → setting → camera → lighting → **explicit audio** (omit audio and the model invents generic ambience) |
+| **Veo 3.1** | With first+last frame, describes **only the transition** — re-describing frames triggers a cheap crossfade fallback |
+| **Nano Banana 3** | Narrative brief + explicit layer decomposition + hex palette + references assigned jobs by index |
+| **MiniMax H3** | Motion only — subject → environment reaction → camera **sentence** → lighting (bracket tags are legacy syntax) |
+
+**Hard refusals (the compiler exits non-zero):**
+- more than one `camera_move` or more than one `subject_verb` in a single clip
+- a moving shot with no `parallax` layers
+- a creature shot with no `gesture_id`
+- `chain_depth > 3`
+- any banned token anywhere in the shot object
+
+**Shot object schema (minimum):** `shot_id`, `lens_job` (`geography|two_shot|dialogue|insert|reaction|scale|intimacy`), `camera_move`, `subject_verb`, `parallax{foreground,midground,background}`, `lighting`, `duration_s`, `seed`, `has_creature`, `gesture_id`, `chain_depth`.
+
+## Camera Language Library (Pick By Emotional Job, Not By Look)
+
+Thirty named setups are catalogued with lens, height, movement, emotional job, the specific way each one fails in AI generation, and a ready-to-emit prompt fragment. Cover: reveal, dread, intimacy, scale, pursuit, aftermath, decision, betrayal, mercy, threshold.
+
+**The four rules that make them work:**
+1. One setup per clip — two camera ideas in one `3–5s` generation produces mush.
+2. Locked is a choice, not a default — 19 of the 30 are locked, because stillness is the cheapest realism you can buy.
+3. Never describe the room in an I2V prompt — the plate already carries it, and re-describing causes drift.
+4. Motivated over impressive — if you cannot name why the camera moves in one sentence, use a locked frame.
+
+## Anti-Uncanny Dialogue Blocking (Kill Portrait Lip-Flap)
+- **BANNED:** Two consecutive `4.5s+` chest-up frontal talking portraits (`65mm` face-on reciting lines).
+- **REQUIRED:** Shoot `>= 50%` of spoken lines via **`50mm` OTS**, **3/4 profile**, **mid-task hands/body**, or **listener reaction cuts** with `0.3s` J/L audio pre-lap.
+- **Chain Cap:** Never chain `> 2–3` consecutive `tail_frame.png` extensions without re-anchoring to a canonical staged frame.
+
+## Baseline Failure Counters
+| RED Baseline Mistake | Required Fix |
+| --- | --- |
+| `85mm` macro with `smooth rack focus` between blade & moving charm | Split into two clean `50mm` locked cuts (`Insert A: blade mark` -> `Insert B: relic`). |
+| Dark cave + blue shaft + bright orange torches | Single cool skylight shaft against pale wet limestone mist; brazier bounce `< 15%`. |
+| Stacking sword draw + glare + push-in + coat flare in one shot | One mechanical verb + one camera move per `3–5s` clip. |
+| Re-describing costume and room in an I2V prompt | Motion only; the plate carries identity. |
+
+## Red Flags — Stop And Re-Plan
+- A shot object with two camera moves, or two subject verbs
+- Any creature shot with no `gesture_id`
+- `8K`, `masterpiece`, `hyperrealistic`, `Unreal Engine`, `glowing runes`, `flawless skin` anywhere in a prompt
+- More than two foreground subjects in a `150px`-legible composition
+- A push-in you cannot justify in one sentence
+
+**Reference:** Load [camera_language_library.md](references/camera_language_library.md) for the 30 named setups and the setup→`lens_job` mapping, and [optical-and-creature-specs.md](references/optical-and-creature-specs.md) for lighting suffixes and combat-by-cut matrices.  
+**Next Skills:** `soundstage-post-supervisor` & `youtube-packaging-director`.
