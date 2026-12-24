@@ -27,7 +27,7 @@ import {
   formatBiologicalMarkersClause,
   readBiologicalMarkers,
 } from '../store/asset.js';
-import { GeminiLane, createImageLane } from '../lanes/gemini.js';
+import { createImageLane } from '../lanes/gemini.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { assetTurnaroundPrompt, keyframePrompt } from './prompts.js';
 import { guard, out } from './registry.js';
@@ -179,6 +179,29 @@ export function registerImageTools(server: McpServer, studioRoot: string): void 
       ...(a.previous_interaction_id ? { previousInteractionId: a.previous_interaction_id } : {}),
     };
 
+    // 4b. capability truth: refuse a request the resolved lane cannot honour
+    // BEFORE the budget check (no spend, no provider call).
+    if (lane.capabilities) {
+      if (!lane.capabilities.sizes.includes(req.imageSize)) {
+        throw errValidation(
+          `image_size "${req.imageSize}" is not supported by the ${lane.name} lane`,
+          `supported sizes: ${lane.capabilities.sizes.join(', ')}`,
+        );
+      }
+      if (!lane.capabilities.aspects.includes(req.aspectRatio)) {
+        throw errValidation(
+          `aspect_ratio "${req.aspectRatio}" is not supported by the ${lane.name} lane`,
+          `supported aspects: ${lane.capabilities.aspects.join(', ')}`,
+        );
+      }
+      if (!lane.capabilities.refImages && req.refImages.length > 0) {
+        throw errValidation(
+          `reference images are not supported by the ${lane.name} lane`,
+          'remove ref_image_paths, or unset IMAGE_LANE=generate to use the Gemini lane',
+        );
+      }
+    }
+
     // 5. the money law, ONE copy (billed.ts): price → ensureBudget → submit →
     // result → recordSpend → artifact → ledger
     const take = await runBilledTake({
@@ -253,8 +276,9 @@ export function registerImageTools(server: McpServer, studioRoot: string): void 
     const prompt = assetTurnaroundPrompt(descriptor, anatomyProfile);
 
     // 5. STUDIO_LIVE gate + lane (lazily, per call) — sheets are 1K, 16:9 by
-    // law; the gate fires before the lane exists
-    const lane = await GeminiLane.fromConfigOrAdc(liveLaneConfig(studioRoot));
+    // law; the gate fires before the lane exists. createImageLane honors
+    // IMAGE_LANE=generate (the ADC-backed Generate API) like image_generate.
+    const lane = await createImageLane(liveLaneConfig(studioRoot));
     const req = { prompt, refImages: [], aspectRatio: '16:9', imageSize: '1K' as const };
 
     // 6. the money law, ONE copy (billed.ts): price → ensureBudget → submit →
@@ -348,8 +372,9 @@ export function registerImageTools(server: McpServer, studioRoot: string): void 
     const prompt = keyframePrompt({ descriptor, geoBlock, lightStatement: a.light_statement });
 
     // 6. STUDIO_LIVE gate + lane (lazily, per call) — keyframes are 1K, 16:9 by
-    // law; the gate fires before the lane exists
-    const lane = await GeminiLane.fromConfigOrAdc(liveLaneConfig(studioRoot));
+    // law; the gate fires before the lane exists. createImageLane honors
+    // IMAGE_LANE=generate (the ADC-backed Generate API) like image_generate.
+    const lane = await createImageLane(liveLaneConfig(studioRoot));
     const req = { prompt, refImages: [], aspectRatio: '16:9', imageSize: '1K' as const };
 
     // 7. the money law, ONE copy (billed.ts): price → ensureBudget → submit →

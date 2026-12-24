@@ -64,6 +64,7 @@ vi.mock('../../src/store/fs.js', async (importOriginal) => {
 // tests prove spend/ledger carry the charged cost, never the pre-submit quote.
 function scriptedLane(): ImageLane {
   return {
+    name: 'gemini',
     cameraVocabulary: 'prose',
     price: vi.fn(() => {
       h.events.push('price');

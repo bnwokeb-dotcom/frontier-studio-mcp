@@ -99,7 +99,7 @@ describe.skipIf(!LIVE)('Gemini live smoke (STUDIO_LIVE=1, real API, one billed c
     const lines = raw.trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lines).toHaveLength(1);
     expect(lines[0].tool).toBe('image_generate');
-    expect(lines[0].lane).toBe('gemini');
+    expect(lines[0].lane).toBe(process.env.IMAGE_LANE === 'generate' ? 'generate' : 'gemini');
     expect(lines[0].film_id).toBe('live_smoke');
     expect(lines[0].cost_usd).toBe(PRICE_1K);
     expect(lines[0].interaction_id).toBe(o.interaction_id);

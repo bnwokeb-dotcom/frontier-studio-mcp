@@ -27,6 +27,8 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `STUDIO_ROOT` | yes | Absolute path to the studio workspace folder (created on demand) |
 | `VULTR_INFERENCE_API_KEY` | no | Vultr video lane (`minimax-h3`) — required only for billed video renders |
 | `GEMINI_API_KEY` | no | Optional paid Gemini image / Google Cloud TTS lanes (not needed with `frontier-flow-bridge`) |
+| `IMAGE_LANE` | no | `gemini` (default) or `generate` — routes every billed image tool (`image_generate`, `character_sheet_build`, `keyframe_build`, `staging_build`, `storyboard_build`) through the ADC-backed Generate API instead of the Gemini API |
+| `GENERATE_API_URL` / `GENERATE_API_KEY` | with `IMAGE_LANE=generate` | Base URL + bearer key for the Cloud Run AdLab Generate API (the ADC app). The Generate lane is prompt-only: reference images are refused or auto-fall back to `prompt_only`/bridge before any spend |
 | `ELEVENLABS_API_KEY` | no | Optional ElevenLabs vocal synthesis lane |
 | `STUDIO_LIVE` | no | `1` = live generation lanes enabled; `0` = registry/bridge/FFmpeg post only |
 | `MCP_TRANSPORT` | no | `stdio` (default) or `sse` for remote HTTP/SSE daemon |

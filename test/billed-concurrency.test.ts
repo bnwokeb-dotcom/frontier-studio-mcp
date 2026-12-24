@@ -13,6 +13,7 @@ it('does not submit two concurrent paid takes that together exceed the budget', 
     await filmCreate(studioPaths(root), 'film_race', { title: 'Race', logline: 'Budget test', budgetUsd: 1 });
     let submitted = 0;
     const lane: ImageLane = {
+      name: 'gemini',
       cameraVocabulary: 'prose',
       price: () => 0.75,
       submit: async () => { submitted++; await new Promise(resolve => setTimeout(resolve, 100)); return { interactionId: 'test' }; },

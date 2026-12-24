@@ -11,7 +11,7 @@ import { formatBiologicalMarkersClause, readBiologicalMarkers } from '../store/a
 import { ensureBudget, recordSpend } from '../budget.js';
 import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
-import { GeminiLane } from '../lanes/gemini.js';
+import { createImageLane } from '../lanes/gemini.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
 import { guard, out } from './registry.js';
 
@@ -121,17 +121,39 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
         ].join('\n');
 
         const cfg = loadConfig();
-        const hasGeminiCreds = Boolean(cfg.geminiApiKey || cfg.googleApplicationCredentials);
+        const generateConfigured =
+          process.env.IMAGE_LANE === 'generate' && Boolean(process.env.GENERATE_API_URL && process.env.GENERATE_API_KEY);
+        const geminiConfigured = Boolean(cfg.geminiApiKey || cfg.googleApplicationCredentials);
+        const hasLiveLane = generateConfigured || geminiConfigured;
         const selectedMode = a.mode ?? (a.dispatch_to_bridge ? 'bridge' : 'auto');
 
-        if (selectedMode === 'gemini' && !hasGeminiCreds) {
+        if (selectedMode === 'gemini' && !hasLiveLane) {
           throw errValidation(
             'missing GEMINI_API_KEY and GOOGLE_APPLICATION_CREDENTIALS for staging plate generation',
             'set GEMINI_API_KEY or GOOGLE_APPLICATION_CREDENTIALS in .env, or use dispatch_to_bridge: true',
           );
         }
 
-        if (selectedMode === 'bridge' || selectedMode === 'prompt_only' || (!hasGeminiCreds && selectedMode === 'auto')) {
+        // Capability truth: the Generate lane (IMAGE_LANE=generate) takes a
+        // prompt only — it cannot honour the pixel-anchored reference sheets
+        // staging depends on. In auto mode fall back to the prompt/bridge
+        // branch; in explicit gemini mode refuse loudly before any spend.
+        const generateLaneSelected =
+          generateConfigured && selectedMode !== 'bridge' && selectedMode !== 'prompt_only';
+        const generateLaneCannotAnchor = generateLaneSelected && refImages.length > 0;
+        if (generateLaneCannotAnchor && selectedMode === 'gemini') {
+          throw errValidation(
+            'the generate lane (IMAGE_LANE=generate) does not support reference images for staging',
+            'use mode: "bridge" or "prompt_only" for pixel-anchored staging, or unset IMAGE_LANE=generate to use the Gemini lane',
+          );
+        }
+
+        if (
+          selectedMode === 'bridge' ||
+          selectedMode === 'prompt_only' ||
+          (!hasLiveLane && selectedMode === 'auto') ||
+          (generateLaneCannotAnchor && selectedMode === 'auto')
+        ) {
           const queue = getSharedBridgeQueue(studioRoot);
           const bridgeJob =
             a.dispatch_to_bridge || selectedMode === 'bridge'
@@ -166,13 +188,19 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
         }
 
         if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
-        const lane = await GeminiLane.fromConfigOrAdc(cfg);
+        const lane = await createImageLane(cfg);
         const req = {
           prompt: stagingPrompt,
           refImages,
           aspectRatio: '16:9',
           imageSize: a.image_size ?? '2K',
         };
+        if (lane.capabilities && !lane.capabilities.sizes.includes(req.imageSize)) {
+          throw errValidation(
+            `image_size "${req.imageSize}" is not supported by the ${lane.name} lane`,
+            `supported sizes: ${lane.capabilities.sizes.join(', ')}`,
+          );
+        }
 
         return serializeFilmSubmission(studioRoot, filmId, async () => {
         const price = lane.price(req);
@@ -191,7 +219,7 @@ export function registerStagingTools(server: McpServer, studioRoot: string): voi
         const ledgerLine = (path: string) => JSON.stringify({
           ts: new Date().toISOString(),
           tool: 'staging_build',
-          lane: 'gemini',
+          lane: lane.name,
           film_id: filmId,
           cost_usd: artifact.priceUsd,
           verdict: 'kept',

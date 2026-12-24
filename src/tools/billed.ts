@@ -90,13 +90,13 @@ export async function runBilledTake(opts: {
   await recordSpend(paths, filmId, artifact.priceUsd);
 
   // the 8-key ledger line builder; cost_usd is the ACTUAL charged cost from
-  // result, never the pre-submit quote. lane is 'gemini' — the only billed lane
-  // today.
+  // result, never the pre-submit quote. lane is the lane's own name ('gemini'
+  // or 'generate') so the ledger is truthful about which provider charged.
   const ledgerLine = (artifactPath: string) =>
     JSON.stringify({
       ts: new Date().toISOString(),
       tool,
-      lane: 'gemini',
+      lane: lane.name,
       film_id: filmId,
       cost_usd: artifact.priceUsd,
       verdict: 'pending',

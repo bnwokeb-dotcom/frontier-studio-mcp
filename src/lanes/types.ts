@@ -28,8 +28,18 @@ export interface ImageArtifact {
   priceUsd: number;
 }
 
+export interface LaneCapabilities {
+  sizes: string[];
+  aspects: string[];
+  refImages: boolean;
+}
+
 export interface ImageLane {
+  /** Ledger lane name: 'gemini' or 'generate'. */
+  readonly name: string;
   readonly cameraVocabulary: 'prose';
+  /** Optional capability truth: absent means the lane honours every request shape. */
+  readonly capabilities?: LaneCapabilities;
   price(req: ImageLaneRequest): number;
   submit(req: ImageLaneRequest): Promise<LaneInteraction>;
   /** Images are synchronous: always `{ done: true }`. */

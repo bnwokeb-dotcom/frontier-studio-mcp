@@ -44,8 +44,15 @@ Definitions + grader shipped with tests (`test/skills-eval.test.ts`,
   with-skill outputs because generation hit a provider usage limit).
 - 2026-12-23: the two new skills (`creature-character-designer`,
   `frontier-mcp-producer`) received eval definitions, and the YouTube skill
-  evals moved to `youtube-packaging-director`; **live generation for these
-  new cases is pending**.
+  evals moved to `youtube-packaging-director`; full measured run captured at
+  `skills/eval-runs/2026-12-23-full/` — **44/50 checks with-skill (88%) vs
+  30/50 baseline (60%)**. Per skill (with / without): `creature-character-designer`
+  7/8 vs 3/8, `frontier-mcp-producer` 8/8 vs 2/8, `soundstage-post-supervisor`
+  6/6 vs 3/6, `youtube-packaging-director` 6/6 vs 5/6,
+  `mythic-cinematographer-dp` 7/8 vs 7/8, `mythic-story-architect` 5/7 vs 5/7,
+  `subtext-screenplay-writer` 5/7 vs 5/7. Remaining with-skill misses are
+  output-capture gaps (prop-math ledger, breath markup, one-verb rule), not
+  missing skill law.
 
 Run outputs live under `skills/eval-runs/` (never inside `skills/evals/`:
 the grader treats every directory there as a skill definition).

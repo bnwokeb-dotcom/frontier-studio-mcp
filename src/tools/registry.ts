@@ -673,8 +673,17 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
         if (!cfg.vultrApiKey) {
           recommendations.push('Set VULTR_INFERENCE_API_KEY + STUDIO_LIVE=1 for live MiniMax H3 video generation (or use video_import with Flow/Lumina MP4s).');
         }
-        if (!cfg.geminiApiKey && bridgeStatus.connectedClients === 0) {
-          recommendations.push('Either set GEMINI_API_KEY for API image/TTS calls OR connect the Chrome extension (extension/) for zero-API Google AI Pro captures.');
+        const generateLaneConfigured =
+          process.env.IMAGE_LANE === 'generate' &&
+          Boolean(process.env.GENERATE_API_URL && process.env.GENERATE_API_KEY);
+        const geminiLaneConfigured = Boolean(cfg.geminiApiKey || cfg.googleApplicationCredentials);
+        const imageLaneReady = process.env.IMAGE_LANE === 'generate' ? generateLaneConfigured : geminiLaneConfigured;
+        if (!imageLaneReady && bridgeStatus.connectedClients === 0) {
+          recommendations.push(
+            process.env.IMAGE_LANE === 'generate'
+              ? 'IMAGE_LANE=generate is set but GENERATE_API_URL / GENERATE_API_KEY are missing — set both for the ADC-backed Generate API, OR connect the Chrome extension (extension/).'
+              : 'Either set GEMINI_API_KEY (or GOOGLE_APPLICATION_CREDENTIALS) for API image/TTS calls, set IMAGE_LANE=generate + GENERATE_API_URL/GENERATE_API_KEY, OR connect the Chrome extension (extension/) for zero-API Google AI Pro captures.',
+          );
         }
 
         const ok = Boolean(ffmpegVersion && ffprobeVersion && studioRootWritable);
@@ -685,8 +694,12 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
           binaries: { ffmpeg: ffmpegVersion, ffprobe: ffprobeVersion },
           lanes: {
             studio_live: cfg.studioLive,
+            image_lane: process.env.IMAGE_LANE === 'generate' ? 'generate' : 'gemini',
+            image_lane_ready: imageLaneReady,
+            generate_api: generateLaneConfigured,
             vultr_minimax_h3: Boolean(cfg.vultrApiKey),
             gemini_api: Boolean(cfg.geminiApiKey),
+            google_adc: Boolean(cfg.googleApplicationCredentials),
             elevenlabs_api: Boolean(cfg.elevenLabsApiKey),
             freesound_api: Boolean(cfg.freesoundApiKey),
             synclabs_api: Boolean(cfg.syncLabsApiKey),

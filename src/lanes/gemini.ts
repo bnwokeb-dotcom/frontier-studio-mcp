@@ -50,6 +50,7 @@ export class GeminiLane implements ImageLane {
   static readonly MODEL = 'gemini-3-pro-image';
   static readonly API_REVISION = '2026-05-20';
 
+  readonly name = 'gemini';
   readonly cameraVocabulary = 'prose' as const;
 
   private cache = new Map<string, GeminiResponseBody>();

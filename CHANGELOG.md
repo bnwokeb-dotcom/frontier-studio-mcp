@@ -38,6 +38,16 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `IMAGE_LANE=generate` now routes **every** billed image tool
+  (`image_generate`, `character_sheet_build`, `keyframe_build`,
+  `staging_build`, `storyboard_build`) through the ADC-backed Generate API
+  lane instead of silently calling the Gemini API lane. Ledger lines carry
+  the lane's own name (`generate` / `gemini`) and `studio_doctor` reports
+  `image_lane`, `image_lane_ready`, `generate_api`, and `google_adc`.
+  Capability truth is enforced before any spend: the Generate lane is
+  prompt-only, so reference images are refused (explicit `mode: "gemini"`) or
+  auto-fall back to `prompt_only`/bridge, and unsupported sizes/aspects are
+  rejected.
 - Broken eval link in `subtext-screenplay-writer/SKILL.md`.
 - `bond_ledger.py` AFFECTION_PATTERNS mojibake entry and stale
   `VIRAL_ENGINE.md` docstring references in `bond_ledger.py` /

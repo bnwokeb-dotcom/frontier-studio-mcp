@@ -4,6 +4,7 @@ import type {
   ImageArtifact,
   ImageLane,
   ImageLaneRequest,
+  LaneCapabilities,
   LaneInteraction,
   LaneStatus,
 } from './types.js';
@@ -11,11 +12,7 @@ import type {
 /** Single honest per-image price: the backend does not sell size tiers. */
 export const GENERATE_PRICE_USD = 0.0336;
 
-export interface LaneCapabilities {
-  sizes: string[];
-  aspects: string[];
-  refImages: boolean;
-}
+export type { LaneCapabilities } from './types.js';
 
 /**
  * AdLab Generate API lane — the Cloud Run "ADC app" (SA sa-adlab-api on
@@ -27,6 +24,7 @@ export interface LaneCapabilities {
  * requests it cannot honour rather than silently ignoring them.
  */
 export class GenerateLane implements ImageLane {
+  readonly name = 'generate';
   readonly cameraVocabulary = 'prose' as const;
   readonly capabilities: LaneCapabilities = {
     sizes: ['1K', '2K'],
