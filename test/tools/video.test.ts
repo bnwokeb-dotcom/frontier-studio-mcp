@@ -579,18 +579,31 @@ describe('render_shot refusals (each with fetchNever)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('VULTR_INFERENCE_API_KEY missing → AUTH naming the env var', async () => {
+  it('explicit lane=vultr with VULTR_INFERENCE_API_KEY missing → AUTH naming the env var', async () => {
     vi.stubEnv('VULTR_INFERENCE_API_KEY', '');
     vi.stubGlobal('fetch', fetchNever);
     await seedShot();
 
-    const res = await rpc('render_shot', { shot_id: 's1' });
+    const res = await rpc('render_shot', { shot_id: 's1', lane: 'vultr' });
     expect(isError(res)).toBe(true);
     expect(JSON.stringify(res)).toMatch(/VULTR_INFERENCE_API_KEY is not set/);
     expect(JSON.stringify(res)).toMatch(/NEXT: /);
     expect(calls).toHaveLength(0);
     await expect(readFile(join(root, 'films', 'film_x', 'ledger.jsonl'), 'utf8'))
       .rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('no Vultr key and no ADC → defaults to omni (ADC) and names GCP_PROJECT_ID', async () => {
+    vi.stubEnv('VULTR_INFERENCE_API_KEY', '');
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '');
+    vi.stubEnv('GCP_PROJECT_ID', '');
+    vi.stubGlobal('fetch', fetchNever);
+    await seedShot();
+
+    const res = await rpc('render_shot', { shot_id: 's1' });
+    expect(isError(res)).toBe(true);
+    expect(JSON.stringify(res)).toMatch(/GCP_PROJECT_ID is not set/);
+    expect(calls).toHaveLength(0);
   });
 
   it('8000-char overflow → VALIDATION naming the H3 cap (composeH3Prompt propagation)', async () => {

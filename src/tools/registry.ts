@@ -670,8 +670,36 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
         if (!ffmpegVersion || !ffprobeVersion) {
           recommendations.push('Install ffmpeg and ffprobe onto PATH for audio normalization, rough cuts, and QC.');
         }
-        if (!cfg.vultrApiKey) {
-          recommendations.push('Set VULTR_INFERENCE_API_KEY + STUDIO_LIVE=1 for live MiniMax H3 video generation (or use video_import with Flow/Lumina MP4s).');
+        // ADC truth: Vertex TTS (generateContent) and Omni video both run on
+        // GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID — no API key needed.
+        const adcCreds = Boolean(cfg.googleApplicationCredentials && (await existsReadable(cfg.googleApplicationCredentials)));
+        const adcProject = Boolean(cfg.gcpProjectId);
+        const vertexTts = adcCreds && adcProject;
+        const omniAdc = adcCreds && adcProject;
+        const ttsLane: 'gemini' | 'google' | 'vertex' | 'none' = cfg.geminiApiKey
+          ? 'gemini'
+          : vertexTts
+            ? 'vertex'
+            : 'none';
+        const ttsReady = ttsLane !== 'none';
+        const videoLane: 'vultr' | 'omni' | 'none' = cfg.vultrApiKey ? 'vultr' : omniAdc ? 'omni' : 'none';
+        const videoLaneReady = videoLane !== 'none';
+        const musicLane: 'lyria' | 'none' = adcCreds && adcProject ? 'lyria' : 'none';
+        const musicReady = musicLane !== 'none';
+        if (!musicReady) {
+          recommendations.push(
+            'Set GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID (ADC) to enable the Lyria music lane for music_bridge_dispatch(engine="lyria").',
+          );
+        }
+        if (!videoLaneReady) {
+          recommendations.push(
+            'Set GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID (ADC, preferred — powers Omni video and Vertex TTS) or VULTR_INFERENCE_API_KEY + STUDIO_LIVE=1 for live video generation (or use video_import with Flow/Lumina MP4s).',
+          );
+        }
+        if (!ttsReady) {
+          recommendations.push(
+            'Set GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID for ADC Vertex TTS (preferred), or GEMINI_API_KEY for Gemini/Google TTS.',
+          );
         }
         const generateLaneConfigured =
           process.env.IMAGE_LANE === 'generate' &&
@@ -697,6 +725,14 @@ export function registerRegistryTools(server: McpServer, studioRoot: string): vo
             image_lane: process.env.IMAGE_LANE === 'generate' ? 'generate' : 'gemini',
             image_lane_ready: imageLaneReady,
             generate_api: generateLaneConfigured,
+            tts_lane: ttsLane,
+            tts_ready: ttsReady,
+            vertex_tts: vertexTts,
+            video_lane: videoLane,
+            video_lane_ready: videoLaneReady,
+            omni_adc: omniAdc,
+            music_lane: musicLane,
+            music_ready: musicReady,
             vultr_minimax_h3: Boolean(cfg.vultrApiKey),
             gemini_api: Boolean(cfg.geminiApiKey),
             google_adc: Boolean(cfg.googleApplicationCredentials),

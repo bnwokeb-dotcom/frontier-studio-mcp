@@ -137,6 +137,7 @@ interface SignalDiagnostics {
   maxYAvgJump: number;
   meanYdif: number;
   maxYdif: number;
+  spikeCount: number;
   frameMotionCount: number;
 }
 
@@ -438,8 +439,13 @@ async function analyzeVideoSignals(mp4Path: string, durationS: number): Promise<
   const yDifsAfterFirst = yDifs.length > 1 ? yDifs.slice(1) : yDifs;
 
   let maxYAvgJump = 0;
-  for (let i = 1; i < yAvgs.length; i++) {
-    maxYAvgJump = Math.max(maxYAvgJump, Math.abs(yAvgs[i] - yAvgs[i - 1]));
+  let spikeCount = 0;
+  const sampleCount = Math.max(yAvgs.length, yDifs.length);
+  for (let i = 1; i < sampleCount; i++) {
+    const jump = i < yAvgs.length ? Math.abs(yAvgs[i] - yAvgs[i - 1]) : 0;
+    const ydif = i < yDifs.length ? yDifs[i] : 0;
+    maxYAvgJump = Math.max(maxYAvgJump, jump);
+    if (jump > 35 || ydif > 35) spikeCount += 1;
   }
 
   const safeDur = Math.max(durationS, 0.1);
@@ -452,6 +458,7 @@ async function analyzeVideoSignals(mp4Path: string, durationS: number): Promise<
     maxYAvgJump,
     meanYdif: mean(yDifsAfterFirst),
     maxYdif: yDifsAfterFirst.length > 0 ? Math.max(...yDifsAfterFirst) : 0,
+    spikeCount,
     frameMotionCount: yDifsAfterFirst.length,
   };
 }
@@ -477,9 +484,9 @@ function detectSignalDefects(diag: SignalDiagnostics): string[] {
   const isFlatFrame = diag.yRangeAvg < 12 || (diag.yInnerRangeAvg < 4 && diag.yRangeAvg < 20);
   const hasBlackFrames = diag.blackRatio > 0.05 || (diag.meanYAvg < 20 && diag.yRangeAvg < 20);
   const isFrozen = diag.freezeRatio >= 0.4 || (diag.frameMotionCount > 0 && diag.meanYdif < 0.02);
-  const hasFlickerSpike = diag.maxYAvgJump > 35 || diag.maxYdif > 35;
+  const hasFlickerSpike = diag.spikeCount >= 3 || diag.meanYdif > 35;
   const isOverexposed = !hasBlackFrames && diag.meanYAvg > 242;
-  const hasExcessiveMotion = diag.meanYdif > 35 || diag.maxYdif > 45;
+  const hasExcessiveMotion = diag.meanYdif > 35 || (diag.maxYdif > 45 && diag.spikeCount >= 3);
 
   if (isFlatFrame) reasons.push('uniform_blank_frames');
   if (hasBlackFrames) reasons.push('black_frames_detected');

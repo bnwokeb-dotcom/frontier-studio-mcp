@@ -581,4 +581,88 @@ describe('render_batch', () => {
     expect(isError(res)).toBe(true);
     expect(textOf(res)).toContain('has no shots');
   });
+
+  it('use_identity_refs passes approved character sheet + location plate to unchained Omni shots while chained shots stay on tail_frame', async () => {
+    await setupFilm('film_refs');
+    const regChar = await rpc('asset_register', {
+      kind: 'character',
+      asset_id: 'hero_a',
+      descriptor: 'Weathered boatman in a faded blue wool coat.',
+      voice: 'Low, steady.',
+      acting: 'Restrained.',
+    });
+    expect(isError(regChar), textOf(regChar)).toBe(false);
+    const charDir = join(root, 'films', 'film_refs', 'assets', 'characters', 'hero_a');
+    await mkdir(charDir, { recursive: true });
+    await writeFile(join(charDir, 'sheet.png'), REAL_PNG_BYTES);
+
+    await addShot('film_refs', 's01', 'The boatman steps onto the dock.', {
+      refs: [
+        { asset_id: 'hero_a', role: 'character' },
+        { asset_id: 'loc_a', role: 'location' },
+      ],
+    });
+    await addShot('film_refs', 's02', 'The boatman raises his lantern.', {
+      refs: [
+        { asset_id: 'hero_a', role: 'character' },
+        { asset_id: 'loc_a', role: 'location' },
+      ],
+      continuity: 'continuous',
+      chain_from_shot_id: 's01',
+    });
+
+    const res = await rpc('render_batch', {
+      film_id: 'film_refs',
+      lane: 'omni',
+      use_identity_refs: true,
+      concurrency: 2,
+      poll_interval_ms: 50,
+      timeout_s: 30,
+    });
+    expect(isError(res), textOf(res)).toBe(false);
+    const summary = jsonOf(res);
+    expect(summary.completed).toBe(2);
+    expect(fake.state.submits).toHaveLength(2);
+    // s01 (unchained) carries referenceImages and NO firstFrame.
+    const sub1 = fake.state.submits[0];
+    expect(Array.isArray(sub1.referenceImages)).toBe(true);
+    expect((sub1.referenceImages as unknown[]).length).toBe(2);
+    expect(sub1.firstFrame).toBeUndefined();
+    // s02 (chained) carries firstFrame (tail_frame.png) and NO referenceImages.
+    const sub2 = fake.state.submits[1];
+    expect(sub2.firstFrame).toBeDefined();
+    expect(sub2.referenceImages).toBeUndefined();
+  }, 30_000);
+
+  it('submit_only submits shots concurrently up to concurrency', async () => {
+    await setupFilm('film_fast_submit');
+    for (let i = 1; i <= 4; i += 1) {
+      await addShot('film_fast_submit', `s0${i}`, `Action beat ${i}.`);
+    }
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const origSubmit = fake.lane.submit;
+    fake.lane.submit = async (req: Record<string, unknown>) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 80));
+      try {
+        return await origSubmit(req);
+      } finally {
+        inFlight -= 1;
+      }
+    };
+
+    const res = await rpc('render_batch', {
+      film_id: 'film_fast_submit',
+      lane: 'omni',
+      submit_only: true,
+      concurrency: 4,
+    });
+    expect(isError(res), textOf(res)).toBe(false);
+    const summary = jsonOf(res);
+    expect(summary.submitted).toBe(4);
+    expect(summary.pending).toBe(4);
+    expect(maxInFlight).toBeGreaterThanOrEqual(2);
+  }, 30_000);
 });

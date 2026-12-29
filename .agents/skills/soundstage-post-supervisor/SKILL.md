@@ -5,59 +5,22 @@ description: Use when fixing dry TTS voiceovers, enrolling or locking character 
 
 # Soundstage & Post-Production Supervisor
 
-Eliminate the **three fastest audio tells of cheap AI cinema**: dry studio-booth TTS pasted over wet architecture, stock lion/crocodile roars, and wall-to-wall `-12dB` orchestral walls.
+Kill the three tells of cheap AI cinema: dry booth TTS over wet architecture, stock predator roars, wall-to-wall -12 dB orchestral.
 
-## Required Finishing Sequence (Exact Order)
-1. **Voice Identity Lock (`character_voice_enroll`):**
-   - Enroll a permanent `48kHz` mono 16-bit `voice_sample.wav` + `voice_profile.json` per speaker (consent-gated for real voices; synthetic origin noted for fictional).
-   - **Gemini 3.8 TTS hygiene:** Spoken text = verbatim transcript ONLY. Sustained delivery goes in `speech_metadata.style`; momentary cues use inline angle tags (`<breath>`, `<sigh>`, `<short pause>`). **Never** meta-instruct `"maintain identical timbre"` (causes drift).
-   - **Intelligent creatures:** Calm, measured baritone or close-mic sub-tracheal clicks — **never stock predator roars**.
-2. **Acoustic Space Matching (`acoustic_match`):**
-   - Convolve every spoken stem into the set's real impulse (`stone_cavern`, `cathedral_vault`, `snow_forest`, `wooden_cabin`, `concrete_room`) so voices share reflections with the `-24 dBFS` room-tone bed (`soundscape_build`).
-3. **Dynamic Score & `vacuum_silence` (`score_arrange_dynamic`):**
-   - Cold Open (`0:00–0:24`): low `35Hz` architectural drone only — zero orchestral melody.
-   - Pre-Reveal: hard **`1.0–2.0s` `vacuum_silence` drop** immediately before major turns or creature contact.
-   - Duck SFX/score `-4dB` under active voiceover.
-4. **Cuts, Grade & Mastering:**
-   - Lead picture cuts by **`0.3s` (`7–12` frames) J/L audio pre-lap** so `3–5s` AI clips stitch seamlessly.
-   - Mux/sync via `shot_lipsync` (be honest: `ffmpeg_mux` is stem mux, not generative lip movement).
-   - Grade via `film_grade` (`kodak_vision3_500t`, `2.39_anamorphic`, `subtle` 35mm grain to break digital plastic sheen).
-   - Assemble via `film_assemble` taking **`kept -> non-rejected -> any`** takes; master to **`-14 LUFS` web / `-23 LUFS` cinema, `-1.0 dBTP` true-peak ceiling**.
-5. **QC & NLE Handoff:** Verify zero black/freeze tears + audio peak compliance via `qc_vision_audit`, then export editable `V1 + A1–A3` tracks via `film_export_xml` (`FCPXML 1.10` + `OTIO` + `EDL`).
+## Finishing sequence (exact order)
+1. **Voice lock** — `character_voice_enroll`: 48 kHz mono 16-bit `voice_sample.wav` + `voice_profile.json` per speaker. TTS text = verbatim transcript only; sustained delivery in `speech_metadata.style`; inline tags `<breath>`, `<sigh>`, `<short pause>`. Never meta-instruct "maintain identical timbre". Creatures: calm baritone or sub-tracheal clicks — no stock roars.
+2. **Acoustic match** — `acoustic_match` every spoken stem into the set's impulse (`stone_cavern`, `cathedral_vault`, `snow_forest`, `wooden_cabin`, `concrete_room`) over a `-24 dBFS` room-tone bed (`soundscape_build`).
+3. **Score** — `score_arrange_dynamic`: cold open = 35 Hz drone, no melody; 1.0–2.0 s `vacuum_silence` before each major turn or creature contact; duck SFX/score −4 dB under voice.
+4. **Cuts, grade, master** — 0.3 s J/L audio pre-lap across picture cuts; `shot_lipsync` for lip movement (not `ffmpeg_mux`); `film_grade` (`kodak_vision3_500t`, `2.39_anamorphic`, subtle grain); `film_assemble` takes `kept -> non-rejected -> any`; master −14 LUFS web / −23 LUFS cinema, ≤ −1.0 dBTP.
+5. **QC & handoff** — `qc_vision_audit` (zero black/freeze frames); export V1 + A1–A3 via `film_export_xml` (FCPXML + OTIO + EDL).
 
-## Deterministic Audio Gate (Mandatory — Before Any Upload)
-
-Prose cannot catch a silent placeholder stem. A script can. Run this before `film_assemble` and again before upload:
-
+## Audio gate (mandatory, before assemble and before upload)
 ```bash
-python scripts/audio_qc.py <stem.wav> [<stem2.wav> ...] --master <final.mp4> --target-lufs -14
+python scripts/audio_qc.py <stem.wav> [...] --master <final.mp4> --target-lufs -14
 ```
+Stems: E001 missing stream · E002 silent (≤ −75 dB) · E003 not 48 kHz · E004 zero duration · E005 byte-identical duplicate. Master: E010 no audio · E011 > 1.5 LU off target · E012 true peak > −1.0 dBTP. `exit 0` = cleared; never ship past a failed gate.
 
-**Per-stem checks:**
+Red flags: silent or duplicated stems · hard audio cuts on every picture cut · dry TTS over outdoor ambience · no editable timeline backup · master off target.
 
-| Code | Catches | Why it matters |
-| --- | --- | --- |
-| `E001` | Missing or unreadable audio stream | A stem that does not exist is a silent hole in the mix |
-| `E002` | Silent stem (max volume `<= -75 dB`) | The classic AI placeholder: a WAV file with nothing in it |
-| `E003` | Wrong sample rate (not `48kHz`) | Resampling drift and lip-sync slip |
-| `E004` | Zero or near-zero duration | Truncated render |
-| `E005` | Byte-identical duplicate of another stem | Copy-pasted placeholder across shots — the tell viewers hear as "the same sound twice" |
-
-**Master checks (with `--master`):**
-
-| Code | Catches |
-| --- | --- |
-| `E010` | Master missing or has no readable audio |
-| `E011` | Integrated loudness more than `1.5 LU` off target |
-| `E012` | True peak above `-1.0 dBTP` |
-
-`exit 0` = cleared for upload. `exit 1` = fix the listed stems; never ship past a failed gate.
-
-## Red Flags — Hold Upload If Caught
-- Any WAV stem silent (`<= -75 dB`) or byte-duplicated placeholder across shots
-- Hard audio cuts synchronized strictly to every video cut (no J/L overlap)
-- Unconvolved dry TTS voice sitting on top of outdoor/vault ambience
-- Flattened MP4 with no `.fcpxml`/`.otio` editable timeline backup
-- Master off target by more than `1.5 LU`, or peaking above `-1.0 dBTP`
-
-**Reference:** Load [audio-mix-and-post-qc.md](references/audio-mix-and-post-qc.md) for the 6-layer bus hierarchy and finishing order.
+**Reference:** [audio-mix-and-post-qc.md](references/audio-mix-and-post-qc.md)
+**Next:** `youtube-packaging-director`.

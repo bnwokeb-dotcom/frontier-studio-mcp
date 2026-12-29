@@ -175,6 +175,43 @@ describe('VLM Critic Gate (honest signal gate + critic v2)', () => {
     expect(res.verdict).toBe('rejected');
   });
 
+  it('does not falsely flag 1-2 clean editorial hard cuts as flicker_spike_detected', async () => {
+    const segA = join(root, 'seg_a.mp4');
+    const segB = join(root, 'seg_b.mp4');
+    const listFile = join(root, 'multishot.txt');
+    const multiPath = join(root, 'multishot.mp4');
+
+    await execFile('ffmpeg', [
+      '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=0.6',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', segA,
+    ]);
+    await execFile('ffmpeg', [
+      '-y', '-f', 'lavfi', '-i', 'color=c=0x1e2832:size=320x180:rate=24:duration=0.6',
+      '-vf', 'drawbox=x=10:y=10:w=80:h=60:color=0xd8c8a0:t=fill',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', segB,
+    ]);
+    await writeFile(
+      listFile,
+      [
+        `file '${segA.replace(/\\/g, '/')}'`,
+        `file '${segB.replace(/\\/g, '/')}'`,
+        `file '${segA.replace(/\\/g, '/')}'`,
+      ].join('\n'),
+      'utf8',
+    );
+    await execFile('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', multiPath]);
+
+    const res = await auditTake({
+      mp4Path: multiPath,
+      shotId: 'shot_multishot_cuts',
+      expectedAction: 'Three-shot multishot sequence with two clean straight cuts',
+      durationS: 1.8,
+    });
+
+    expect(res.reasons).not.toContain('flicker_spike_detected');
+    expect(res.verdict).toBe('needs_review');
+  });
+
   it('signal-only gate NEVER returns kept: clean moving clip → needs_review with score null', async () => {
     const movingPath = join(root, 'moving.mp4');
     await execFile('ffmpeg', [

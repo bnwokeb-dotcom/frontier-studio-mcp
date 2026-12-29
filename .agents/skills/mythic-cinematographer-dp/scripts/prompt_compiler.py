@@ -119,10 +119,10 @@ def validate_shot(shot):
     if shot.get("chain_depth", 0) > 3:
         errs.append(f"chain_depth {shot['chain_depth']} exceeds 3; re-anchor to a canonical plate")
 
-    # fast-cut duration: 3-5s doctrine, default 4s when omitted
+    # duration: 1-15s (the lane holds 15s; blocks may be one continuous take or 1-2 clean cuts)
     dur = shot.get("duration_s")
-    if dur is not None and (not isinstance(dur, (int, float)) or dur < 1 or dur > 5):
-        errs.append(f"duration_s {dur!r} outside 1-5s fast-cut window (default 4s)")
+    if dur is not None and (not isinstance(dur, (int, float)) or dur < 1 or dur > 15):
+        errs.append(f"duration_s {dur!r} outside 1-15s window (default 4s)")
 
     # banned tokens anywhere in free text (word boundaries: '8k' never matches '18k')
     blob = json.dumps(shot).lower()
@@ -173,7 +173,6 @@ def compile_omni_flash(shot):
                       [Camera] + [Lighting] + [Audio]
     Native audio must be explicit or the model invents generic ambience.
     """
-    scope = "In a single continuous shot, no scene cuts."
     subject = shot.get("subject_descriptor", "")
     action = shot.get("subject_verb", "")
     setting = shot.get("setting", "")
@@ -182,11 +181,13 @@ def compile_omni_flash(shot):
     light = shot.get("lighting", "cold diffused overcast 5600K daylight")
     audio = shot.get("audio", "")
 
-    parts = [scope, subject, action, setting, camera]
+    # No fixed scope sentence ("single continuous shot, no scene cuts"): it forced
+    # every clip into one static take and forbade the lane's 15s/multishot blocks.
+    # No SENSOR_SUFFIX either: the same 24 words on every prompt made alike frames.
+    parts = [subject, action, setting, camera]
     if parallax:
         parts.append(f"Spatial layers: {parallax}.")
     parts.append(f"Lighting: {light}.")
-    parts.append(f"{SENSOR_SUFFIX}.")
     if audio:
         parts.append(f"Audio: {audio}")
 
@@ -228,7 +229,6 @@ def compile_veo31(shot):
             _move_sentence(shot),
             _parallax_clause(shot),
             f"Lighting: {shot.get('lighting','cold diffused overcast 5600K daylight')}.",
-            SENSOR_SUFFIX + ".",
         ] if x)
         mode = "image_to_video" if shot.get("first_frame") else "text_to_video"
 
@@ -278,7 +278,7 @@ def compile_nanobanana3(shot):
     )
 
     prompt = " ".join(x for x in [
-        shot.get("purpose", "A theatrical 16:9 key-art still."),
+        shot.get("purpose", ""),
         shot.get("subject_descriptor", ""),
         shot.get("subject_verb", ""),
         shot.get("setting", ""),
@@ -287,7 +287,6 @@ def compile_nanobanana3(shot):
         ref_text,
         f"Lighting: {shot.get('lighting','cold diffused overcast 5600K daylight')}.",
         palette_text,
-        SENSOR_SUFFIX + ".",
     ] if x)
 
     return {

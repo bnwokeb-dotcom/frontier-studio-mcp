@@ -19,7 +19,7 @@ export interface AudioArtifact {
 }
 
 export interface AudioLane {
-  readonly kind: 'google' | 'elevenlabs' | 'gemini';
+  readonly kind: 'google' | 'elevenlabs' | 'gemini' | 'vertex';
   price(request: AudioLaneRequest): number;
   synthesize(request: AudioLaneRequest): Promise<AudioArtifact>;
 }

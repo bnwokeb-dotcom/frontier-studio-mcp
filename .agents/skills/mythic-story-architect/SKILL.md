@@ -5,57 +5,27 @@ description: Use when conceiving, outlining, or breaking a 16-30 minute dark myt
 
 # Mythic Story Architect
 
-Build **grand dark mythological storytelling** (*The Last Witch Hunter*, *Dune*, *The Northman*, *Avatar*) paired with **fast YouTube retention pacing** (*Relatos de Eterya* `6.8M–27M` view pattern): deep bond, ancient mystery, irreversible sacrifice, and an unforgettable encounter delivered before `2:00`.
+One solo human. One taboo place. One woman-creature with a claim on him — on screen inside 1:30, and the claim never lets go. Numbers: `eterra-bench`.
 
-**Violating the letter of these rules breaks retention and mythic weight.**
+## Story contract (in order)
+1. **Premise & bond core** — named solitary human + taboo place/relic + mythic force + a bond under threat. No plural casts.
+2. **Cold open (bench O1–O5)** — creature or its eye on screen by 0:40 · a human face reacting by 0:20 · first turn inside 1:30 · zero text cards · open on an image, never narration. Then the direct face-to-face reveal before 2:00.
+3. **Pressure map (17–22 min)** — a reversal every 90–120 s · midpoint flip at ~50% · false sanctuary at ~75% · a climax cost the lead cannot refund · an unpaid debt in the last 30 s.
+4. **Continuity math** — headcounts and props per scene: `../creature-character-designer/scripts/continuity_ledger.py`.
 
-## Mandatory Story Output Contract (In Order)
-1. **Premise & Bond Core:** Named solitary human + taboo place/relic + distinct nonhuman/mythic force + emotional bond under mortal threat.
-2. **Mythic World OS (7 Vectors):** Fill the table from [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md) (`Order · Ancient Pact · Relic/Craft · Biological Cost · Sacred Threshold · Moral Hypocrisy · Irreversible Price`).
-3. **2-Minute Fast Cold Open (Zero Black Screen, Zero Creed VO):**
-   - `0:00–0:05`: Wide establishing `2.39:1` location frame (real scale & weather).
-   - `0:05–0:10`: Tactile macro prop insert (grounds physical reality immediately).
-   - `0:10–0:18`: Human vulnerability / rapport beat (`4–5s` cuts).
-   - `0:18–1:15`: First mystery breach (physical anomaly breaks expectations).
-   - `1:15–2:00`: **Direct face-to-face creature/force reveal** — NEVER end `2:00` on a cut-to-black title card before the viewer sees the creature.
-4. **20–24 Minute Pressure Map:** Visual/moral reversals every `90–120s`, Midpoint Truth Flip (`~50%`), False Sanctuary Trap (`~75%`), devastating climax cost, and surviving world residue (`universeLinks`).
-5. **Prop & Cast Continuity Math Ledger:** Hand off exact headcounts/relics (validated via `../creature-character-designer/scripts/continuity_ledger.py` before scripting).
+Optional depth, not a gate: the 7-vector world OS in [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md).
 
-## Hard Prohibitions & Rationalization Table
-- **NO** cute baby-pet monsters hidden under floorboards, tame dragon buddies, or legal-clerk loophole gotchas (`"Clause Four says three inches"`).
-- **NO** vague plural casts (`"2 Friends"`, `"a group of explorers"`), generic `"Creatures"`, or `"Nothing Is as It Seems"` twists.
-- **NO** narrated lore dumps (`"For 800 years..."`, `"Starve the root, spare the city"`) or `DO NOT UNSEAL` cliché warning signs.
+## Banned
+- plural casts ("2 Friends", "a group of explorers"), generic "Creatures", "Nothing Is as It Seems"
+- narrated lore dumps, "DO NOT UNSEAL" signs, legal-clerk loopholes
+- cute pet monsters, tame dragon buddies, crowd battles, faceless glowing cores
+- an ending with nothing owed — no unpaid debt, no episode 2
 
-| Baseline Excuse | Reality & Required Fix |
-| --- | --- |
-| *"A cut-to-black title card at 2:00 builds suspense."* | Viewers click away before the monster even appears. Deliver direct creature eye-contact inside `1:15–2:00`. |
-| *"A recited creed voiceover explains the Order fast."* | Instant AI-slop tell. Show the Order's hypocrisy physically (e.g., fresh warm blood inside a sealed iron coffin). |
-| *"Two friends discovering creatures feels grounded."* | On *Relatos de Eterya*, vague `"2 Friends / Creatures"` got **115K** views vs **6.8M–27M** for specific solo-human + iconic-creature hooks. |
-
-## Red Flags — Stop and Re-Break
-- Outline opens with `BLACK`, narration, or slow lore history
-- Creature stays hidden past `2:00`
-- Conflict relies on a technical/contractual loophole instead of human bond, oath, or betrayal
-- Ending kills off all surviving world mystery instead of leaving `1` unpaid debt for Episode 2
-
-## Deterministic Retention Gate (Mandatory — Run Before Any Spend)
-
-A beat sheet that has not been scored is a guess. Score it before a single render dollar is committed:
-
+## Retention gate (mandatory, before any spend)
 ```bash
 python scripts/retention_scorer.py <beats.json> --min-score 70
 ```
+Enforces: wrongness beat inside 15 s · direct reveal before 2:00 · a new question every ≤ 90 s, never more than 5 open · 3 plants and 3 payoffs · no exposition block > 15 s · 2 cost beats before the first care beat · unpaid debt last. `exit 0` = cleared to script.
 
-The scorer enforces the mechanics that actually hold viewers:
-- **Wrongness beat** inside the first `15s` — one small physical impossibility (ice that will not melt, a boat with no wake). Highest-ROI beat in the film.
-- **Direct reveal** before `2:00`.
-- **Loop density** — never more than `90s` with zero open questions, never more than `5` open at once.
-- **Rewatch bait** — at least `3` plants and `3` payoffs, each payoff after its plant, never explained.
-- **Exposition leakage** — no block over `15s`.
-- **Cost before care** — at least `2` cost beats before the first `care_labour` beat.
-- **Unpaid debt** at the end.
-
-`exit 0` = cleared to script. `exit 1` = the beat sheet will lose viewers; fix it before writing scenes.
-
-**Reference:** Load [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md) for the full 7-vector template and `20–24 min` beat table.  
-**Next Skills:** **REQUIRED:** `creature-character-designer` (dossier + ledger), then `subtext-screenplay-writer`.
+**Reference:** [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md)
+**Next:** `creature-character-designer`, then `subtext-screenplay-writer`.

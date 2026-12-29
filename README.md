@@ -111,7 +111,7 @@ Requires **Node >= 20** and **FFmpeg / FFprobe** on `PATH`.
 | `soundscape_build` | Synthesizes sculpted ambient room-tone & Foley beds via FFmpeg `anoisesrc` filters (or loops `source_audio_path`) into 48kHz stereo WAV. |
 | `acoustic_match` | Convolves dialogue stems with physical room filters (`snow_forest`, `stone_cavern`, `wooden_cabin`, `interior_hall`, `open_field`) and normalizes to `-14 LUFS`. |
 | `score_arrange_dynamic` | Executes FFmpeg `filter_complex` multi-state stem mixing (`felt_whisper`, `creeping_dread`, `epic_swell`, `vacuum_silence`) with EBU R128 `-23 LUFS` mastering (`score_master.wav`). |
-| `music_bridge_dispatch` | Compiles dramatic tension-state prompts for Suno/Udio stems under `audio/stems/`, optionally queuing jobs to the bridge so `score_arrange_dynamic` mixes real stems. |
+| `music_bridge_dispatch` | Writes tension-state stems under `audio/stems/` (`felt_whisper`, `creeping_dread`, `epic_swell`, `vacuum_silence` skipped) from `theme_melody`: `engine: 'lyria'` synthesizes real 32s instrumental WAVs live over Google ADC (`LyriaMusicLane`, ~`$0.06`/clip, ledgered, requires `STUDIO_LIVE=1`), while `'suno'`/`'udio'` compile prompts and optionally queue bridge jobs. Feed the results to `score_arrange_dynamic`. |
 | `voice_enroll_character` | Enrolls a character voice: validates a reference stem, normalizes to 24kHz mono LINEAR16, registers it as an artifact and appends an immutable versioned `voice_lock_id` to the Voice Bible. |
 | `voice_list_locks` | Lists the Voice Bible locks of one character (or every enrolled character in the film), marking the active lock. |
 | `voice_verify_asset` | Checks that an audio file IS a character reference stem for a voice lock (sha256 + duration; byte identity only). |

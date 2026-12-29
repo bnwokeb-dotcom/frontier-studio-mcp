@@ -131,7 +131,7 @@ async function findPlate(
  * official reference-set law (max 6 images, 3 per character, 2 characters)
  * via buildReferenceSet before any bytes are read.
  */
-async function loadReferenceImages(
+export async function loadReferenceImages(
   paths: StudioPaths,
   filmId: string,
   refs: ShotRef[],
@@ -393,6 +393,7 @@ export async function refundDeadJob(
   filmId: string,
   jobId: string,
   toolName = 'job_status',
+  laneName = 'vultr',
 ): Promise<string | undefined> {
   const { estimate, reconciled, refunded } = await ledgerFactsForJob(paths, filmId, jobId);
   if (!reconciled && !refunded && estimate > 0.001) {
@@ -400,7 +401,7 @@ export async function refundDeadJob(
     await appendLine(paths.ledgerPath(filmId), JSON.stringify({
       ts: new Date().toISOString(),
       tool: toolName,
-      lane: 'vultr',
+      lane: laneName,
       film_id: filmId,
       cost_usd: -estimate,
       verdict: 'pending',
@@ -422,6 +423,7 @@ export async function reconcileJobDownload(
   jobId: string,
   actualCostUsd: number,
   toolName = 'job_download',
+  laneName = 'vultr',
 ): Promise<void> {
   const { estimate, reconciled, refunded } = await ledgerFactsForJob(paths, filmId, jobId);
   const net = refunded ? 0 : estimate;
@@ -431,7 +433,7 @@ export async function reconcileJobDownload(
     await appendLine(paths.ledgerPath(filmId), JSON.stringify({
       ts: new Date().toISOString(),
       tool: toolName,
-      lane: 'vultr',
+      lane: laneName,
       film_id: filmId,
       cost_usd: delta,
       verdict: 'pending',
@@ -468,7 +470,10 @@ export async function submitShotRender(opts: {
   lane?: VideoLane;
 }): Promise<{ jobId: string; estimateUsd: number; durationS: number; realLengthS: number }> {
   const { studioRoot, paths, filmId, shot, quality, tool } = opts;
-  const laneName = opts.laneName ?? 'vultr';
+  // Default lane truth: Vultr MiniMax H3 when VULTR_INFERENCE_API_KEY is set;
+  // otherwise the ADC-only Omni lane (GOOGLE_APPLICATION_CREDENTIALS +
+  // GCP_PROJECT_ID) — no Vultr key required for production renders.
+  const laneName = opts.laneName ?? (liveLaneConfig(studioRoot).vultrApiKey ? 'vultr' : 'omni');
 
   // 1. the picture beat (schema v2; legacy pre-v2 records are refused, never
   //    guessed at — the H3 [Shot N] block renders it verbatim)
@@ -751,7 +756,7 @@ export async function pollJobWithLane(opts: {
   // record it append-only (note 'refund'). Idempotent via the ledger scan.
   let refundNote: string | undefined;
   if (st.status === 'failed' || st.status === 'cancelled' || st.status === 'expired') {
-    refundNote = await refundDeadJob(paths, filmId, entry.job_id, opts.toolName ?? 'job_status');
+    refundNote = await refundDeadJob(paths, filmId, entry.job_id, opts.toolName ?? 'job_status', entry.lane);
   }
 
   // jobs.json: status in place; error_verbatim on FAILED only — a completed
@@ -830,7 +835,7 @@ export async function finalizeJobDownload(opts: {
   //    precedes the artifact write (money truth, billed.ts law): a failed
   //    mp4 write can never lose the charged delta. A prior reconcile line
   //    (the crash window above) skips the accrual — never double it.
-  await reconcileJobDownload(paths, filmId, entry.job_id, art.costUsd, toolName);
+  await reconcileJobDownload(paths, filmId, entry.job_id, art.costUsd, toolName, entry.lane);
 
   // 7. the artifact: <filmDir>/renders/<job_id>/shot.mp4
   const jobDir = `${paths.filmDir(filmId)}/renders/${entry.job_id}`;

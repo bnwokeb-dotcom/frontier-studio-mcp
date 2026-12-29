@@ -36,7 +36,9 @@ import {
   pollJobWithLane,
   finalizeJobDownload,
   jobEntryOrThrow,
+  loadReferenceImages,
 } from './video.js';
+import { MAX_CHARACTERS, MAX_REFERENCE_IMAGES } from '../lanes/reference_set.js';
 import type { VideoLane, VideoQuality } from '../lanes/video.js';
 
 export type BatchLane = 'vultr' | 'vertex' | 'omni';
@@ -57,6 +59,7 @@ export interface RenderBatchOptions {
   submitOnly?: boolean;
   strictStaging?: boolean;
   allowUnanchored?: boolean;
+  useIdentityRefs?: boolean;
   onProgress?: (p: { done: number; total: number; shotId: string; status: string; jobId?: string }) => void;
 }
 
@@ -282,9 +285,34 @@ export async function runRenderBatch(opts: RenderBatchOptions): Promise<RenderBa
     return lane;
   };
 
+  const selectIdentityRefs = (refs: ShotRecord['refs']): ShotRecord['refs'] => {
+    const outRefs: ShotRecord['refs'] = [];
+    const seenChars = new Set<string>();
+    for (const r of refs) {
+      if (outRefs.length >= MAX_REFERENCE_IMAGES) break;
+      if (r.role === 'character') {
+        if (seenChars.has(r.assetId) || seenChars.size < MAX_CHARACTERS) {
+          seenChars.add(r.assetId);
+          outRefs.push(r);
+        }
+      }
+    }
+    for (const r of refs) {
+      if (outRefs.length >= MAX_REFERENCE_IMAGES) break;
+      if (r.role !== 'character') outRefs.push(r);
+    }
+    return outRefs;
+  };
+
   const submitUnit = async (unit: Unit): Promise<void> => {
     const isRetake = unit.parentJobId !== undefined;
-    if (!isRetake) {
+    const isChained = Boolean(unit.parentId || unit.shot.chainFromShotId || unit.shot.continuity === 'continuous');
+    const hasCharacterRef = (unit.shot.refs ?? []).some((r) => r.role === 'character');
+    let referenceImages: Array<{ data: Buffer; mimeType: string }> | undefined;
+    if (opts.useIdentityRefs && laneName === 'omni' && !isRetake && !isChained && hasCharacterRef) {
+      referenceImages = await loadReferenceImages(paths, filmId, selectIdentityRefs(unit.shot.refs));
+    }
+    if (!isRetake && !referenceImages) {
       await assertKeyframeAnchor(paths, filmId, { id: unit.shot.id, sequence: unit.shot.sequence }, opts.allowUnanchored === true);
     }
     const sub = await submitShotRender({
@@ -298,6 +326,7 @@ export async function runRenderBatch(opts: RenderBatchOptions): Promise<RenderBa
       lane: await getLane(),
       ...(opts.strictStaging ? { strictStaging: true } : {}),
       ...(opts.aspectRatio ? { aspectRatio: opts.aspectRatio } : {}),
+      ...(referenceImages ? { referenceImages } : {}),
       ...(isRetake && unit.parentJobId ? { parentJobId: unit.parentJobId } : {}),
     });
     unit.jobId = sub.jobId;
@@ -306,6 +335,8 @@ export async function runRenderBatch(opts: RenderBatchOptions): Promise<RenderBa
   };
 
   if (submitOnly) {
+    // Pre-mark already-inflight units so workers only touch unsubmitted shots.
+    const toSubmit: Unit[] = [];
     for (const unit of units) {
       if (unit.state === 'done') continue;
       if (unit.jobId) {
@@ -313,21 +344,34 @@ export async function runRenderBatch(opts: RenderBatchOptions): Promise<RenderBa
         unit.result = { shot_id: unit.shot.id, status: 'pending', job_id: unit.jobId, reason: 'adopted_inflight' };
         continue;
       }
-      if (budgetExceeded) {
-        unit.state = 'done';
-        unit.result = { shot_id: unit.shot.id, status: 'skipped', reason: 'budget_exceeded', error: 'budget exceeded before submit' };
-        continue;
+      toSubmit.push(unit);
+    }
+    let idx = 0;
+    const workerCount = Math.min(concurrency, toSubmit.length);
+    const submitWorker = async (): Promise<void> => {
+      while (!budgetExceeded) {
+        const i = idx;
+        idx += 1;
+        if (i >= toSubmit.length) break;
+        const unit = toSubmit[i];
+        try {
+          await submitUnit(unit);
+          unit.state = 'done';
+          unit.result = { shot_id: unit.shot.id, status: 'pending', job_id: unit.jobId };
+        } catch (e) {
+          unit.state = 'done';
+          const msg = e instanceof Error ? e.message : String(e);
+          if (e instanceof StudioError && e.code === 'BUDGET') budgetExceeded = true;
+          unit.result = { shot_id: unit.shot.id, status: 'failed', ...(unit.jobId ? { job_id: unit.jobId } : {}), error: msg };
+        }
       }
-      try {
-        await submitUnit(unit);
-        unit.state = 'done';
-        unit.result = { shot_id: unit.shot.id, status: 'pending', job_id: unit.jobId };
-      } catch (e) {
-        unit.state = 'done';
-        const msg = e instanceof Error ? e.message : String(e);
-        if (e instanceof StudioError && e.code === 'BUDGET') budgetExceeded = true;
-        unit.result = { shot_id: unit.shot.id, status: 'failed', ...(unit.jobId ? { job_id: unit.jobId } : {}), error: msg };
-      }
+    };
+    await Promise.all(Array.from({ length: workerCount }, () => submitWorker()));
+    // Mark any unstarted units after budget exhaustion as skipped.
+    for (const unit of toSubmit) {
+      if (unit.state === 'done') continue;
+      unit.state = 'done';
+      unit.result = { shot_id: unit.shot.id, status: 'skipped', reason: 'budget_exceeded', error: 'budget exceeded before submit' };
     }
   } else {
     const runUnit = async (unit: Unit): Promise<void> => {
@@ -533,7 +577,7 @@ export function registerBatchTools(server: McpServer, studioRoot: string): void 
 
   server.tool(
     'render_batch',
-    'Bounded-concurrency, resumable batch render for a film (default lane omni): submits missing shots, adopts in-flight jobs, skips completed takes, waits for continuous-chain parents, polls + downloads + QC + reconciles each job, and optionally retakes QC-rejected takes. Returns a per-shot summary with costs and artifact paths. submit_only submits pending handles immediately and skips polling/dependency waiting.',
+    'Bounded-concurrency, resumable batch render for a film (default lane omni): submits missing shots, adopts in-flight jobs, skips completed takes, waits for continuous-chain parents, polls + downloads + QC + reconciles each job, and optionally retakes QC-rejected takes. Returns a per-shot summary with costs and artifact paths. submit_only submits pending handles concurrently (bounded by concurrency) and skips polling/dependency waiting. use_identity_refs attaches approved character sheets + location plates directly in Omni reference_to_video mode on unchained shots while chained shots stay on parent tail_frame.png.',
     {
       film_id: z.string().optional(),
       shot_ids: z.array(z.string()).optional(),
@@ -549,6 +593,7 @@ export function registerBatchTools(server: McpServer, studioRoot: string): void 
       submit_only: z.boolean().optional(),
       strict_staging: z.boolean().optional(),
       allow_unanchored: z.boolean().optional(),
+      use_identity_refs: z.boolean().optional(),
     },
     async (a, extra) => guard(async () => {
       await initStudio(paths);
@@ -592,6 +637,7 @@ export function registerBatchTools(server: McpServer, studioRoot: string): void 
         ...(a.submit_only !== undefined ? { submitOnly: a.submit_only } : {}),
         ...(a.strict_staging !== undefined ? { strictStaging: a.strict_staging } : {}),
         ...(a.allow_unanchored !== undefined ? { allowUnanchored: a.allow_unanchored } : {}),
+        ...(a.use_identity_refs !== undefined ? { useIdentityRefs: a.use_identity_refs } : {}),
         ...(onProgress ? { onProgress } : {}),
       });
       return out(summary);

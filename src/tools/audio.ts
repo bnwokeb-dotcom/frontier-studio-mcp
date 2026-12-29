@@ -16,6 +16,8 @@ import { serializeFilmSubmission } from './billed.js';
 import { errNotFound, errValidation } from '../errors.js';
 import { GoogleAudioLane, ElevenLabsAudioLane, type AudioLane } from '../lanes/audio.js';
 import { GeminiTTSLane } from '../lanes/gemini_tts.js';
+import { VertexTtsLane } from '../lanes/vertex_tts.js';
+import { LyriaMusicLane } from '../lanes/lyria.js';
 import { getSharedBridgeQueue } from '../bridge/web_bridge_server.js';
 import { probeMedia, type MediaProbeResult } from '../qa/critic.js';
 import { guard, out } from './registry.js';
@@ -430,11 +432,21 @@ function buildScoreFilterGraph(
   return { inputArgs, filterComplex: filterParts.join(';') };
 }
 
-const AUDIO_LANE_KINDS = ['google', 'gemini', 'elevenlabs'] as const;
+const AUDIO_LANE_KINDS = ['google', 'gemini', 'elevenlabs', 'vertex'] as const;
 type AudioLaneKind = (typeof AUDIO_LANE_KINDS)[number];
+
+/** Default TTS lane when the caller does not name one: the API-key lanes when
+ *  GEMINI_API_KEY is present (backward compatible), otherwise the ADC-only
+ *  Vertex lane (GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID). */
+function defaultAudioLaneKind(cfg: ReturnType<typeof loadConfig>): AudioLaneKind {
+  return cfg.geminiApiKey ? 'google' : 'vertex';
+}
 
 /** One constructor for every TTS lane (dialogue_render and voice_synthesize_line). */
 function makeAudioLane(kind: AudioLaneKind, cfg: ReturnType<typeof loadConfig>): AudioLane {
+  if (kind === 'vertex') {
+    return VertexTtsLane.fromConfig(cfg);
+  }
   if (kind === 'gemini') {
     if (!cfg.geminiApiKey) throw errValidation('missing GEMINI_API_KEY for Gemini TTS lane', 'set GEMINI_API_KEY in .env');
     return new GeminiTTSLane(cfg.geminiApiKey);
@@ -453,12 +465,12 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
   server.tool(
     'dialogue_render',
-    'Synthesizes isolated 48kHz broadcast WAV dialogue stems for a shot using Google Text-to-Speech (or ElevenLabs). Billed and ledgered.',
+    'Synthesizes isolated 48kHz broadcast WAV dialogue stems for a shot. Default lane: Vertex Gemini TTS over ADC (GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID) when GEMINI_API_KEY is absent, else Google Text-to-Speech; explicit lane google/gemini/elevenlabs/vertex accepted. Billed and ledgered.',
     {
       shot_id: z.string(),
       film_id: z.string().optional(),
       voice_name: z.string().optional(),
-      lane: z.enum(['google', 'elevenlabs', 'gemini']).optional(),
+      lane: z.enum(['google', 'elevenlabs', 'gemini', 'vertex']).optional(),
     },
     async (a) =>
       guard(async () => {
@@ -474,7 +486,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
         const cfg = loadConfig();
         if (!cfg.studioLive) throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
-        const laneKind = a.lane ?? 'google';
+        const laneKind = a.lane ?? defaultAudioLaneKind(cfg);
 
         const audioLane: AudioLane = makeAudioLane(laneKind, cfg);
 
@@ -515,7 +527,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
             }
           }
 
-          const currentLaneKind = lineLaneKind ?? 'google';
+          const currentLaneKind = lineLaneKind ?? defaultAudioLaneKind(cfg);
           const lineAudioLane = currentLaneKind === audioLane.kind ? audioLane : makeAudioLane(currentLaneKind, cfg);
 
           const estimatedCost = lineAudioLane.price({ dialogue: item.line, voiceId: lineVoiceId });
@@ -875,8 +887,14 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           );
         }
 
-        const melodyStem = stemFiles.find((f) => f.includes('melody') || f.includes('lead') || f.includes('theme')) ?? stemFiles[0];
-        const droneStem = stemFiles.find((f) => f.includes('drone') || f.includes('bass') || f.includes('sub')) ?? null;
+        // State-named stems (written by music_bridge_dispatch engine=lyria) map directly:
+        // felt_whisper = melody bed, creeping_dread = underscore/drone, epic_swell = full mix.
+        const melodyStem = stemFiles.find((f) => f === 'felt_whisper.wav')
+          ?? stemFiles.find((f) => f.includes('melody') || f.includes('lead') || f.includes('theme'))
+          ?? stemFiles[0];
+        const droneStem = stemFiles.find((f) => f === 'creeping_dread.wav')
+          ?? stemFiles.find((f) => f.includes('drone') || f.includes('bass') || f.includes('sub'))
+          ?? null;
 
         let totalDurationS = 0;
         const shotArrangements: ShotScoreArrangement[] = [];
@@ -971,7 +989,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
   server.tool(
     'music_bridge_dispatch',
-    'Compiles dramatic tension-state prompts (felt_whisper, creeping_dread, epic_swell, vacuum_silence) for Suno/Udio stems under audio/stems/, optionally queuing jobs to WebBridgeServer so score_arrange_dynamic can mix real WAV stems.',
+    'Compiles dramatic tension-state prompts (felt_whisper, creeping_dread, epic_swell, vacuum_silence) for stems under audio/stems/ and mixes them via score_arrange_dynamic. engine="lyria" generates real 48kHz WAV stems live over Google ADC (GOOGLE_APPLICATION_CREDENTIALS + GCP_PROJECT_ID, no API key; vacuum_silence is never generated — silence is procedural); engine="suno"|"udio" compile prompts for Suno/Udio and optionally queue jobs to WebBridgeServer.',
     {
       film_id: z.string().optional(),
       theme_melody: z.string(),
@@ -980,7 +998,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
         .default(['felt_whisper', 'creeping_dread', 'epic_swell']),
       instruments: z.array(z.string()).optional(),
       bpm: z.number().optional(),
-      engine: z.enum(['suno', 'udio']).default('suno'),
+      engine: z.enum(['suno', 'udio', 'lyria']).default('suno'),
       dispatch_to_bridge: z.boolean().default(false),
     },
     async (a) =>
@@ -994,23 +1012,114 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
 
         const instrumentsStr = (a.instruments ?? []).join(', ');
         const queue = getSharedBridgeQueue(studioRoot);
-        const specs = a.states.map((st) => {
-          let prompt = '';
-          let bpm = a.bpm ?? 70;
+
+        const promptFor = (st: 'felt_whisper' | 'creeping_dread' | 'epic_swell' | 'vacuum_silence'): { prompt: string; bpm: number } => {
           if (st === 'felt_whisper') {
-            bpm = a.bpm ?? 60;
-            prompt = `Haunting delicate theme based on "${a.theme_melody}". Intimate solo acoustic, ${instrumentsStr || 'felt piano and weeping cello'}, soft melancholic reverb.`;
-          } else if (st === 'creeping_dread') {
-            bpm = a.bpm ?? 70;
-            prompt = `Ominous suspenseful variation on "${a.theme_melody}". Dark analog synth drone, 35Hz sub-bass, ${instrumentsStr || 'dissonant strings'}, ticking tension.`;
-          } else if (st === 'epic_swell') {
-            bpm = a.bpm ?? 88;
-            prompt = `Massive orchestral crescendo on "${a.theme_melody}". Brass Braam, war drums, ${instrumentsStr || 'soaring choir and strings'}, trailer climax.`;
-          } else {
-            bpm = a.bpm ?? 50;
-            prompt = `Total vacuum of silence, isolated sub-harmonic heartbeat pulse on "${a.theme_melody}".`;
+            return {
+              bpm: a.bpm ?? 60,
+              prompt: `Haunting delicate theme based on "${a.theme_melody}". Intimate solo acoustic, ${instrumentsStr || 'felt piano and weeping cello'}, soft melancholic reverb.`,
+            };
+          }
+          if (st === 'creeping_dread') {
+            return {
+              bpm: a.bpm ?? 70,
+              prompt: `Ominous suspenseful variation on "${a.theme_melody}". Dark analog synth drone, 35Hz sub-bass, ${instrumentsStr || 'dissonant strings'}, ticking tension.`,
+            };
+          }
+          if (st === 'epic_swell') {
+            return {
+              bpm: a.bpm ?? 88,
+              prompt: `Massive orchestral crescendo on "${a.theme_melody}". Brass Braam, war drums, ${instrumentsStr || 'soaring choir and strings'}, trailer climax.`,
+            };
+          }
+          return {
+            bpm: a.bpm ?? 50,
+            prompt: `Total vacuum of silence, isolated sub-harmonic heartbeat pulse on "${a.theme_melody}".`,
+          };
+        };
+
+        const promptsManifestPath = join(stemsDir, 'music_bridge_prompts.json');
+
+        if (a.engine === 'lyria') {
+          const cfg = loadConfig();
+          if (!cfg.studioLive) {
+            throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
           }
 
+          const specs: Array<Record<string, unknown>> = [];
+          let totalCostUsd = 0;
+
+          return serializeFilmSubmission(studioRoot, filmId, async () => {
+            const lane = LyriaMusicLane.fromConfig(cfg);
+            for (const st of a.states) {
+              const { prompt, bpm } = promptFor(st);
+              const expectedWavPath = join(stemsDir, `${st}.wav`);
+
+              // Silence is procedural on the master timeline: never spend a generation on it.
+              if (st === 'vacuum_silence') {
+                specs.push({
+                  state: st, suggested_bpm: bpm, prompt, expected_wav_path: expectedWavPath,
+                  generated: false, skipped: 'vacuum_silence is rendered as silence by score_arrange_dynamic',
+                });
+                continue;
+              }
+
+              const estimatedCost = lane.price({ prompt });
+              await ensureBudget(paths, filmId, estimatedCost);
+              const artifact = await lane.synthesize({ prompt: `${prompt} Instrumental score, no vocals, no lyrics.` });
+              await recordSpend(paths, filmId, artifact.costUsd);
+              totalCostUsd += artifact.costUsd;
+
+              const ledgerLine = (artifactPath: string) => JSON.stringify({
+                ts: new Date().toISOString(),
+                tool: 'music_bridge_dispatch',
+                lane: lane.kind,
+                film_id: filmId,
+                state: st,
+                cost_usd: artifact.costUsd,
+                verdict: 'kept',
+                artifact_path: artifactPath,
+              });
+              try {
+                await writeFile(expectedWavPath, artifact.audioData);
+              } catch (error) {
+                await appendLine(paths.ledgerPath(filmId), ledgerLine('')).catch(() => {});
+                throw error;
+              }
+              await appendLine(paths.ledgerPath(filmId), ledgerLine(expectedWavPath));
+
+              specs.push({
+                state: st,
+                suggested_bpm: bpm,
+                prompt,
+                expected_wav_path: expectedWavPath,
+                generated: true,
+                duration_s: artifact.durationS,
+                cost_usd: artifact.costUsd,
+              });
+            }
+
+            await writeFile(
+              promptsManifestPath,
+              JSON.stringify({ film_id: filmId, engine: a.engine, theme_melody: a.theme_melody, total_cost_usd: totalCostUsd, specs }, null, 2),
+              'utf8',
+            );
+
+            return out({
+              film_id: filmId,
+              engine: a.engine,
+              lane: lane.kind,
+              stems_dir: stemsDir,
+              prompts_manifest_path: promptsManifestPath,
+              total_cost_usd: Number(totalCostUsd.toFixed(5)),
+              specs,
+              next_step: `Stems written to ${stemsDir} (48kHz WAV); call score_arrange_dynamic(film_id="${filmId}", stems_dir="${stemsDir}", shots=[...]).`,
+            });
+          });
+        }
+
+        const specs = a.states.map((st) => {
+          const { prompt, bpm } = promptFor(st);
           const bridgeJob = a.dispatch_to_bridge
             ? queue.enqueue({
                 target: 'music_stem',
@@ -1031,7 +1140,6 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           };
         });
 
-        const promptsManifestPath = join(stemsDir, 'music_bridge_prompts.json');
         await writeFile(
           promptsManifestPath,
           JSON.stringify({ film_id: filmId, engine: a.engine, theme_melody: a.theme_melody, specs }, null, 2),
@@ -1154,7 +1262,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
       line_id: z.string().optional(),
       emotion_override: z.string().optional(),
       output_path: z.string().optional(),
-      lane: z.enum(['google', 'gemini', 'elevenlabs']).optional(),
+      lane: z.enum(['google', 'gemini', 'elevenlabs', 'vertex']).optional(),
     },
     async (a) =>
       guard(async () => {
@@ -1171,7 +1279,7 @@ export function registerAudioTools(server: McpServer, studioRoot: string): void 
           throw errValidation('real generation lanes are disabled (STUDIO_LIVE=0)', 'set STUDIO_LIVE=1 to enable billed calls');
         }
 
-        const rawProvider = a.lane ?? lock.provider_config.provider ?? 'google';
+        const rawProvider = a.lane ?? lock.provider_config.provider ?? defaultAudioLaneKind(cfg);
         if (!(AUDIO_LANE_KINDS as readonly string[]).includes(rawProvider)) {
           throw errValidation(
             `unsupported voice provider "${rawProvider}"`,

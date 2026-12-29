@@ -16,7 +16,7 @@ Build sound from physical geometry outward rather than masking weak visuals with
 ## 2. Finishing Order Inside Frontier Studio MCP
 1. `character_voice_enroll` -> verify permanent `voice_sample.wav` (`48kHz`) + `voice_profile.json` per lead.
 2. `dialogue_import` or `dialogue_render` -> `acoustic_match(shot_id, acoustic_profile)`.
-3. `music_bridge_dispatch` (optional Suno/Udio stems) -> `score_arrange_dynamic`.
+3. `music_bridge_dispatch` (live `engine: 'lyria'` over ADC, or Suno/Udio prompts) -> `score_arrange_dynamic`.
 4. `shot_lipsync(shot_id, engine: 'ffmpeg_mux')` (or `synclabs` when `SYNC_API_KEY` + R2 active).
 5. `sfx_spot_video` to lock precision impacts onto shots (`boom-hit-medium`, `click-button-medium`, `riser-2s-strong`).
 6. `film_grade(era: '1970s_panavision', film_stock: 'kodak_vision3_500t', grain: 'subtle', aspect_ratio: '2.39_anamorphic')`.

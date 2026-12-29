@@ -155,56 +155,59 @@ export async function runBilledVideoSubmit(opts: {
   parentJobId?: string; // repair lineage (Task 4)
 }): Promise<BilledVideoSubmitResult> {
   const { studioRoot, filmId, shotId, tool, lane, request, promptVersion, parentJobId } = opts;
-  return serializeFilmSubmission(studioRoot, filmId, async () => {
   const laneName = opts.laneName ?? 'vultr';
   const paths = studioPaths(studioRoot);
 
-  // 1. the quote (estimate) — the only input to the budget hard stop
+  // 1–2. Reserve atomically under the per-film lock (microseconds) so parallel
+  //      batch workers can never overdraw the budget, while slow provider HTTP
+  //      submits run concurrently outside the lock.
   const estimate = lane.estimatePrice(request);
+  await serializeFilmSubmission(studioRoot, filmId, async () => {
+    await ensureBudget(paths, filmId, estimate);
+    await recordSpend(paths, filmId, estimate);
+  });
 
-  // 2. hard stop BEFORE the API call
-  await ensureBudget(paths, filmId, estimate);
+  // 3. Concurrent async submit — if the provider rejects the submit, refund
+  //    the pre-reserved estimate immediately before surfacing the error.
+  let ref: Awaited<ReturnType<VideoLane['submit']>>;
+  try {
+    ref = await lane.submit(request);
+  } catch (e) {
+    await serializeFilmSubmission(studioRoot, filmId, async () => {
+      await recordSpend(paths, filmId, -estimate);
+    }).catch(() => {});
+    throw e;
+  }
 
-  // 3. the async submit — 202 → job ref. The provider charge is NOT knowable
-  //    here, but the quote becomes a RESERVED accrual the moment the provider
-  //    accepts the job (the money model above): recordSpend precedes the local
-  //    ledger/jobs writes — a failed write can never lose the reservation.
-  //    job_download reconciles actual − estimate; job_status refunds the
-  //    reserve when the job dies.
-  const ref = await lane.submit(request);
-  await recordSpend(paths, filmId, estimate);
+  // 4–5. Serialize ledger + jobs.json appends under the per-film lock so
+  //      concurrent workers never race on disk writes.
+  await serializeFilmSubmission(studioRoot, filmId, async () => {
+    await appendLine(paths.ledgerPath(filmId), JSON.stringify({
+      ts: new Date().toISOString(),
+      tool,
+      lane: laneName,
+      film_id: filmId,
+      cost_usd: estimate,
+      verdict: 'pending',
+      job_id: ref.jobId,
+      artifact_path: '',
+      estimated: true,
+      ...(parentJobId !== undefined ? { parent_job_id: parentJobId } : {}),
+    }));
 
-  // 4. the money record: the ledger line carries the ESTIMATE, marked
-  //    `estimated: true`. job_id replaces interaction_id (async jobs have no
-  //    interaction); artifact_path is '' — no living file points anywhere yet.
-  //    Repair submits (repair_shot, Task 4) stamp parent_job_id lineage too.
-  await appendLine(paths.ledgerPath(filmId), JSON.stringify({
-    ts: new Date().toISOString(),
-    tool,
-    lane: laneName,
-    film_id: filmId,
-    cost_usd: estimate,
-    verdict: 'pending',
-    job_id: ref.jobId,
-    artifact_path: '',
-    estimated: true,
-    ...(parentJobId !== undefined ? { parent_job_id: parentJobId } : {}),
-  }));
-
-  // 5. jobs.json: the async handle the lifecycle tools (Task 4) poll and update
-  await appendJob(paths, filmId, {
-    job_id: ref.jobId,
-    shot_id: shotId,
-    lane: laneName,
-    ...(parentJobId !== undefined ? { parent_job_id: parentJobId } : {}),
-    status: 'pending',
-    submitted_ts: new Date().toISOString(),
-    prompt_version: promptVersion,
-    ...(laneName !== 'vultr'
-      ? { requested_duration_s: request.durationS, quality: request.quality }
-      : {}),
+    await appendJob(paths, filmId, {
+      job_id: ref.jobId,
+      shot_id: shotId,
+      lane: laneName,
+      ...(parentJobId !== undefined ? { parent_job_id: parentJobId } : {}),
+      status: 'pending',
+      submitted_ts: new Date().toISOString(),
+      prompt_version: promptVersion,
+      ...(laneName !== 'vultr'
+        ? { requested_duration_s: request.durationS, quality: request.quality }
+        : {}),
+    });
   });
 
   return { jobId: ref.jobId, estimateUsd: estimate };
-  });
 }
