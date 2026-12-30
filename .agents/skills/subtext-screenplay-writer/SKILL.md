@@ -7,10 +7,11 @@ description: Use when writing or rewriting a dialogue scene, spoken lines, a ten
 
 70–85% of the runtime must work with no language. When someone speaks: plain, uneven, 1–8 word human speech.
 
-## Recipe
+## Recipe (directing, not prompting — `eterra-bench` §6)
 1. **Silent-first test** — if a prop, a look or a hand tells the turn, write 0 lines (`[NON-VERBAL]`).
-2. **Turn grid** — objective · obstacle · physical task in the hands · value before → after · the single knife beat.
+2. **Intent & turn grid** — objective (what they want) · obstacle · **suppression** (what they hide) · attention target (where eyes land, half-second late) · physical task in the hands · value before → after · the single knife beat. Never write emotion labels (*"looks sad"*); direct intent + held breath + physical business.
 3. **Speech** — contractions, unfinished sentences, interruptions; answer sideways; concrete nouns (numbers, wounds, dates, ash, rope); one physical task per line.
+4. **Boring-scene test** — a quiet two-person scene must hold tension with zero spectacle before any montage is earned.
 
 ## Gate
 ```bash

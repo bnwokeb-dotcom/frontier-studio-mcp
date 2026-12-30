@@ -10,10 +10,13 @@ Every number lives in `eterra-bench`. Quote nothing that is not there.
 ## Title gate (hard)
 `[Solo human] + [taboo place/force] + [creature woman] + [her claim or plea]` — ≤ 95 chars, hook inside the first 60, no parentheticals.
 - **The claim clause carries the 155× gap (E3):** wouldn't leave · won't let them take him · chooses him · was waiting · asked him … · begged him … · stay.
+- **Psychology (Loewenstein 1994, `eterra-bench` §6):** peak curiosity is a **small, specific, unbridged information gap** (*"caught an amphibian woman — she wouldn't leave"*). Total ignorance (*"Nothing Is as It Seems"*) kills the click.
+- **5 native scroll ingredients (`../eterra-bench/scripts/scroll_test.py`):** Creature · Desire · Errand · Claim · Turn (`but` / `—` / `…`).
 - **Banned (E8):** two-word labels, "2 Friends", "Creatures", "Nothing Is as It Seems", legal nouns.
 
 ```bash
 python scripts/verify_titles.py "A title" "Another"        # or --file titles.txt; exit 0 = all pass
+python ../eterra-bench/scripts/scroll_test.py              # check 5 native scroll ingredients
 python scripts/title_generator.py <story_package.json> --top 10 --min-score 55
 ```
 Generator package fields: `protagonist, place_or_force, creature_or_encounter, specific_detail, contradiction, number, stake` (+ optional `twist, threat, forbidden_rule, deadline, cost`). `exit 1` = the package is too thin — add fields, re-run.

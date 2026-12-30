@@ -7,6 +7,8 @@ description: Use when designing a monster, creature, nonhuman humanoid, or human
 
 The creature is a woman (bench T3): a human face, hair, and ONE wrong part. She must read at 150px and meet the human by eye line.
 
+**Memory law (`eterra-bench` §6):** AI distortion is a *memory* problem — text descriptions fit hundreds of faces. **Consistency and performance are one problem:** a face that drifts resets empathy to zero on every cut. Lock a multi-angle visual identity anchor (`sheet.png`), never re-describe her from scratch in text-only shots.
+
 ## Per-character contract — 5 blocks, before `asset_register`
 1. **Identity & silhouette** — height, asymmetric scars, weathered wardrobe. Humans carry imperfection markers: fatigue, chapped lips, wind-red knuckles, stray damp hair.
 2. **Face first** — wet corneal eyes, readable emotion, no glowing LED eyes, no faceless core. Surface: dry chalk bone against oil sheen, subsurface scatter.

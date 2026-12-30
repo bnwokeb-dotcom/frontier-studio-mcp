@@ -7,7 +7,9 @@ description: Use when turning scripted scenes into camera blocking, shot plans, 
 
 The shot object is the unit of work: one camera move (or `camera_preset`), one playable beat, **3–15 s**. Use `15 s` continuous takes or 1–2 clean editorial cuts inside a block when continuity demands it (never chop a 20-min film into 340 static 4 s orphans).
 
-Every shot record must carry its own picture: `action` = light, object, body, blocking; `camera.reason` = that shot's specific job — **never** a caption plus a sequence-wide preset, and **never** park 90% of shots on `locked`.
+Every shot record must carry its own picture and intent: `action` = light source, corner/depth layers, body tension, what they want/suppress (never captions like *"he pleads; they look away"*); `camera.reason` = that shot's specific job — **never** a sequence-wide preset, and **never** park 90% of shots on `locked`.
+
+**Anti-distortion camera law (`eterra-bench` §6):** drift/morph starts with extreme camera moves and unanchored framing. Keep moves smooth and single-direction (`push_in`, `pull_back`, `sideways_follow`, `crane_reveal`, `tension_tilt`); get energy from edit rhythm and performance. Lock lens, lighting preset, and `seed` per sequence.
 
 ## Shot object & MCP presets
 `shot_id`, `lens_job` (`geography|two_shot|dialogue|insert|reaction|scale|intimacy`), `camera_move` (or `camera_preset`), `subject_verb`, `parallax{foreground,midground,background}`, `lighting`, `duration_s`, `seed`, `has_creature`, `gesture_id`, `chain_depth`.

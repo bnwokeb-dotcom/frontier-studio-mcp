@@ -97,3 +97,9 @@
 - **Result:** PASS on repo health stack; two docs-drift findings fixed before commit
 - **Failing (initial):** docs-accuracy, no-silent-omission (stale installed plugin mirror; "57 tools" drift)
 - **Summary:** Seven production skills (story -> creature -> screenplay -> DP/prompt compiler -> soundstage -> YouTube packaging -> MCP producer) each ship a deterministic zero-dependency Python gate (retention_scorer, continuity_ledger, bond_ledger, dialogue_scanner, prompt_compiler, audio_qc, title_generator), golden evals under skills/evals/, and a 20-prompt trigger matrix. Tool map verified against src/tools: exactly 72 registered tools, 0 missing either way. Installed plugin mirror synced byte-identical (SYNC_DIFF=0, 32 files), all 7 evals.json copied into the plugin, plugin README rewritten (7-gate table, 72 tools), plugin.json bumped to 3.1.0. Verification: tsc --noEmit exit 0, npm run build exit 0, npm audit 0 vulnerabilities, full suite 83 files / 735 passed / 2 skipped, focused skills tests 14/14. Residuals: live generation for the two new eval cases pending; trigger_evals.json is a static test-validated matrix.
+
+## Check #19 - Critique | 2026-12-30 | Eterra bench archive + skill theory upgrade + dead film removal
+- **Result:** PASS on repo health stack + 3-root sync
+- **Failing (initial):** bench scripts hardcoded the deleted film001 path and a machine-local temp dir -> fixed to relative references + tempfile
+- **Summary:** removed the_black_ford (VPS + local film001 -> temp trash); archived external theory + yt bench raw + 3 bench scripts in eterra-bench; upgraded 6 skills with retention/information-gap/memory/intent theory; build exit 0, skills tests 14/14, 8 skills byte-identical across 3 roots.
+

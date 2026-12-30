@@ -9,9 +9,10 @@ One solo human. One taboo place. One woman-creature with a claim on him — on s
 
 ## Story contract (in order)
 1. **Premise & bond core** — named solitary human + taboo place/relic + mythic force + a bond under threat. No plural casts.
-2. **Cold open (bench O1–O5)** — creature or its eye on screen by 0:40 · a human face reacting by 0:20 · first turn inside 1:30 · zero text cards · open on an image, never narration. Then the direct face-to-face reveal before 2:00.
-3. **Pressure map (17–22 min)** — a reversal every 90–120 s · midpoint flip at ~50% · false sanctuary at ~75% · a climax cost the lead cannot refund · an unpaid debt in the last 30 s.
-4. **Continuity math** — headcounts and props per scene: `../creature-character-designer/scripts/continuity_ledger.py`.
+2. **Cold open (bench O1–O4 + retention cliffs)** — defend `0:30` (`60–80%` packaging match) with a human face reacting by `0:20` and creature/eye by `0:40`; defend `1:00` (`50–70%` premise) with the first turn inside `1:30`. Zero text cards; open on an image, never narration. Direct face-to-face reveal before `2:00`.
+3. **Pressure map (17–22 min)** — reversal every `90–120 s` · midpoint flip at `~50%` (holds the `35–55%` cliff) · false sanctuary at `~75%` · climax cost the lead cannot refund · unpaid debt in the last `30 s`.
+4. **The boring-scene test (`eterra-bench` §6):** before committing to spectacle, write one quiet two-person scene where want + suppression carry the tension with zero effects. If it falls flat, the premise is hollow.
+5. **Continuity math** — headcounts and props per scene: `../creature-character-designer/scripts/continuity_ledger.py`.
 
 Optional depth, not a gate: the 7-vector world OS in [treaty-os-and-pressure-map.md](references/treaty-os-and-pressure-map.md).
 

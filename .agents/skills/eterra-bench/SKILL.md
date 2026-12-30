@@ -52,9 +52,17 @@ Clones of the 20M hit sit at 271 and 353 views. The formula is the moat.
 ## 5. Return-viewer mechanic
 - Two hits are numbered episodes ("JINN Ep. 2" 4.8M, "JINN Ep.3" 3M) — series numbering is the channel's only observed return mechanic. Subscribe copy: **craft, not evidence**.
 
-## 6. Re-pull (weekly, before each film)
-- Channel → Popular. Read `ytd-rich-item-renderer.innerText`; the new layout leaves `#video-title` empty. Log views · age · length · title verbatim.
-- Thumbs: `i.ytimg.com/vi/<id>/hq720.jpg`. Openings: `playerStoryboardSpecRenderer` → `storyboard3_L3/M<n>.jpg?sigh=…` (3×3 tiles, 10 s each).
-- Note runtime drift; if the median moves, the target moves. Never edit a law without a number.
+## 6. External Theory (Why the Numbers Work — see [bench_external_2026.md](references/bench_external_2026.md))
+- **vidIQ 500 breakout study (2026-06):** human face rises with breakout size (`69%` all → `75%` top 100 → `80%` top 50); contrast (`46–56%`) is only the floor; **no text is the #1 single pattern (`28%`)**; shock/scream faces are only `5%`. Independently confirms T1–T6.
+- **Loewenstein information-gap theory (1994):** peak curiosity is a **small, specific, unbridged gap** (*"a woman, one wrong part"*), NOT total ignorance (*"Nothing Is as It Seems"* = 155× flop).
+- **Retention cliffs (directional):** `0:30` = `60–80%` (packaging match) · `1:00` = `50–70%` (premise) · `50%` = `35–55%`. Defend `0:30` with the `0:20` face reaction (O2) and `1:00` with the `≤1:30` turn (O3).
+- **AI-distortion memory model (Higgsfield, 2026-07):** drift is a memory failure (face drift, background warp, motion morph). Cure = locked multi-angle visual anchor, smooth single-direction camera, locked lens/light/seed per sequence.
+- **Directing vs prompting (StarTrail, 2026-08):** prompting gives motion; **directing gives acting** — want + suppression + late gaze + the **boring-scene test**. Consistency and performance are one problem: a drifting face resets empathy to zero on every cut.
+
+## 7. Re-pull & Scripts (weekly, before each film)
+- `scripts/yt_pull.py` — scrapes `hq720.jpg` thumbnails + descriptions/chapters from YouTube watch pages into `references/yt_bench_raw.json`.
+- `scripts/yt_open_sheet.py` — extracts `playerStoryboardSpecRenderer` → `storyboard3_L3/M<n>.jpg` (3×3 tiles, 10 s each, `0:00–2:40`) into contact sheets to inspect actual opening cut rhythm & creature entry.
+- `scripts/scroll_test.py` — checks titles against the 5 native scroll ingredients (**Creature · Desire · Errand · Claim · Turn**).
+- On Popular tab, read `ytd-rich-item-renderer.innerText` (new layout leaves `#video-title` empty). Log views · age · length · title verbatim. Never edit a law without a number.
 
 **Citation rule:** no skill may quote a view number absent from this table. Anything without a bench number is **craft, not evidence**.
